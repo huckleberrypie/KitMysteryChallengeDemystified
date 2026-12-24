@@ -228,8 +228,9 @@ static Mod *add_one(const char *path, bool given) {
     if (twin) snprintf(m->id, sizeof m->id, "%.20s?%d", id, m->no); else snprintf(m->id, sizeof m->id, "%s", id); if (m->bad[0]) wf_log("warning: package %s: %s", b, m->bad);
     return m;
 }
+static int SDLCALL by_text(const void *a, const void *b) { return SDL_strcasecmp(*(char *const *)a, *(char *const *)b); }
 void mods_find(const char *dir) {
-    snprintf(folder, sizeof folder, "%s", dir); int n = 0; char **l = SDL_GlobDirectory(dir, "*", 0, &n), p[1200]; /* sorted by name */
+    snprintf(folder, sizeof folder, "%s", dir); int n = 0; char **l = SDL_GlobDirectory(dir, "*", 0, &n), p[1200]; if (l) SDL_qsort(l, (size_t)n, sizeof *l, by_text); /* only Windows gives them sorted */
     for (int i = 0; i < n; i++) { if (strchr(l[i], '/') || l[i][0] == '.') continue; snprintf(p, sizeof p, "%s/%s", dir, l[i]); char x[1240]; snprintf(x, sizeof x, "%s/mod.xml", p); if (is_dir(p) ? SDL_GetPathInfo(x, NULL) : ends(l[i], ".zip")) add_one(p, false); }
     SDL_free(l); mods_choose(chosen);
 }

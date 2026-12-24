@@ -26,9 +26,20 @@ In a terminal, in the folder of this file:
 The first line is needed only once. It ends with "1 file written".
 
 
+MENU AND ICONS
+
+  ./add-to-menu.sh
+
+puts the game into the menu of your desktop, with its icon. File managers that
+allow it, such as those of GNOME and Cinnamon, then also show the icons of the
+three programs. Run it again if you move this folder. To undo it:
+
+  ./add-to-menu.sh --remove
+
+
 IF IT DOES NOT START
 
-- "Permission denied": run  chmod +x kit-mystery kit-extract kit-dstex
+- "Permission denied": run  chmod +x kit-* add-to-menu.sh
 - "GLIBC_2.31 not found", or something similar: this Linux is too old for it.
 - With Wayland, try it through X11, and tell us whether that helps:
       SDL_VIDEO_DRIVER=x11 ./kit-mystery
@@ -63,6 +74,7 @@ The first two or three of these are the most important. Skip what you do not hav
    buttons fit your controller?
 7. Mods in the main menu, if there are any in the folder mods: switch them on,
    then choose Free Play and Meme Plaza.
+8. ./add-to-menu.sh: is the game in the menu, and does its window have the icon?
 
 Please send:
 
@@ -79,7 +91,8 @@ in which the game is. That can include your user name.
 
 REMOVE IT
 
-Delete this folder. Saved games and options are in ~/.local/share/KitNative/Kit
+Run  ./add-to-menu.sh --remove  if you added the game to the menu, then delete this
+folder. Saved games and options are in ~/.local/share/KitNative/Kit
 
 
 LICENCE

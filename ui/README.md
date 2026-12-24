@@ -14,6 +14,7 @@ If a file has a mistake, the game keeps the version it had and shows the file an
 | `patches.lua` | Fixes for bugs in the original scripts, and one rule for the mysteries of packages. The format is explained in the file. It is read when the program starts, not with F5. |
 | `demystified_logo.svg` | The logo on the title screen, see `screens/intro.xml` |
 | `mystery.svg` | The picture for mysteries of packages that have none |
+| `kit-*.png` | The icons of the three programs, see [README.md](../README.md#icons) |
 | `fonts/` | TrueType fonts with their licences |
 
 The build copies this folder to `zig-out/bin/ui`, beside the program, and the game reads that copy. **Make your changes here, not in the copy:** the next build replaces changed files there. Start the game with `zig build run` while you work on these files. It then reads this folder directly, so F5 shows every change. `--ui DIR` does the same for any other folder.

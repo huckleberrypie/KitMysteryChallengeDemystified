@@ -1,7 +1,9 @@
-// What Windows, the volume mixer and recording programs show as the name of the game. The version is that of build.zig.zon.
+// What Windows, the volume mixer and recording programs show for the three programs. The words in capitals come from "describe" in build.zig.
+1 ICON ICON_FILE
+
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION VERSION_NUMBERS
+PRODUCTVERSION VERSION_NUMBERS
 FILEOS 0x40004L
 FILETYPE 0x1L
 BEGIN
@@ -10,13 +12,13 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "ProductName", "Kit Mystery Challenge: Demystified"
-            VALUE "FileDescription", "Kit Mystery Challenge: Demystified"
+            VALUE "FileDescription", ABOUT
             VALUE "CompanyName", "huckleberrypie"
             VALUE "LegalCopyright", "GNU GPL v3, see LICENSE. A fan-made port."
-            VALUE "FileVersion", "0.1.0"
-            VALUE "ProductVersion", "0.1.0"
-            VALUE "InternalName", "kit-mystery"
-            VALUE "OriginalFilename", "kit-mystery.exe"
+            VALUE "FileVersion", VERSION
+            VALUE "ProductVersion", VERSION
+            VALUE "InternalName", PROGRAM
+            VALUE "OriginalFilename", PROGRAM_FILE
         END
     END
     BLOCK "VarFileInfo"

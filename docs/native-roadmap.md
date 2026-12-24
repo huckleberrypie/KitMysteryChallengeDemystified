@@ -129,7 +129,7 @@ Goal: everything that the original plays can be heard. Reached on 2026-12-23. Th
 
 | Task | Size | Note |
 |---|---|---|
-| Packages for Windows and macOS | M | The one for Linux exists: `zig build package -Dtarget=x86_64-linux-gnu`. macOS must be built with Apple's SDK. |
+| Package for macOS | M | Those for Windows and Linux exist, see [README.md](../README.md#packages). macOS must be built with Apple's SDK. |
 | Automatic builds and tests | S | The test commands exist |
 
 ### 7. Mods

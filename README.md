@@ -142,7 +142,7 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 | Target | State |
 |---|---|
 | Windows x86_64 | Built and tested |
-| Linux x86_64 | Built from Windows as a [package](#package-for-linux), never run |
+| Linux x86_64 | Built from Windows as a [package](#packages), never run |
 | macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. Never tried. |
 | PlayStation Vita | Planned; port is possible given the resources available |
 | Android | Planned |
@@ -150,19 +150,28 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 | Commodore 64 | Forget about it |
 | ENIAC | Are you kidding me? |
 
-### Package for Linux
+### Packages
+
+These two commands make the files for a release. Both work on Windows:
 
 ```
+zig build package -Dtarget=x86_64-windows-gnu
 zig build package -Dtarget=x86_64-linux-gnu
 ```
 
-This makes `zig-out/kit-mystery-VERSION-linux-x86_64.tar.gz`, and it works on Windows. The file is ready to be passed on or added to a release:
+They are then in `zig-out`: `kit-mystery-VERSION-windows-x86_64.zip` and `kit-mystery-VERSION-linux-x86_64.tar.gz`.
 
-- **What is in it:** the three programs, `ui`, the licences, and [README-LINUX.txt](package/linux/README-LINUX.txt), which tells players how to start the game and what to report. The [samples](#mods) are in it if they are all there.
-- **What is not:** files of the game. The package is made from the sources and never from `zig-out`, so your `gamedata`, your own packages and your [logos](#logos-at-the-start) stay out.
-- **Where it runs:** Linux with glibc 2.31 or newer, which means from 2020 on. Give the target on Linux, too. Without it, the programs only run on systems as new as yours, so the build refuses.
+- **What is in them:** the three programs, `ui`, the licences, and a guide for players, [README-WINDOWS.txt](package/windows/README-WINDOWS.txt) or [README-LINUX.txt](package/linux/README-LINUX.txt). The [samples](#mods) are in them if they are all there.
+- **What is not:** files of the game. The packages are made from the sources and never from `zig-out`, so your `gamedata`, your own packages and your [logos](#logos-at-the-start) stay out.
+- **Where they run:** Windows 10 or newer, and Linux with glibc 2.31 or newer, which means from 2020 on.
 
-`VERSION` is the one in `build.zig.zon`. Change it for each release, in `src/kit.rc` too. Whatever is in the folder `package/linux` goes into the package.
+Always give the target, and do not pass on the programs in `zig-out/bin`. A plain `zig build` uses everything that your processor can do, so they may crash on another PC.
+
+`VERSION` is the one in `build.zig.zon`. Change it there for each release. Whatever is in `package/windows` or `package/linux` goes into that package.
+
+### Icons
+
+The icons are `ui/kit-mystery.png`, `ui/kit-extract.png` and `ui/kit-dstex.png`, squares with at least 256 pixels on each side. For Windows, the build turns them into `.ico` files and puts them into the programs. Linux programs cannot hold an icon. There, the window of the game gets it when it opens, and `add-to-menu.sh` in the package adds the game to the menu.
 
 ## Options
 
@@ -365,7 +374,8 @@ The exit code is 0 only if there was no failure and no script error.
 | `src/play.c` | The automated player: reads the steps, finds the way, works the menus |
 | `src/console.c` | The two consoles and their commands |
 | `src/main.c` | Window, input, timing, test driver |
-| `package/` | What is only in the [package for Linux](#package-for-linux), and the program that packs it |
+| `src/icon.c`, `src/kit.rc` | Icon, name and version of the programs on Windows; `icon.c` only runs during the build |
+| `package/` | What is only in the [packages](#packages) for Windows and Linux, and the program that packs them |
 
 ## Documents
 

@@ -378,6 +378,12 @@ static void game_load(const char *ui) { script_init(); script_patches(ui); scree
 static void game_boot(const char *ui) { while (!script_boot()) { screens_quit(); script_quit(); game_load(ui); } }
 static void game_again(const char *ui) { ui_restart = false; screens_quit(); script_quit(); mods_start(); game_load(ui); sound_reload(); opt.no_intro = true; game_boot(ui); SDL_SetWindowTitle(win, gui_title()); }
 
+/* On Windows the icon is in the program, see kit.rc. The programs of other systems have no place for one, so the window gets it here. */
+static void window_icon(void) {
+#ifndef _WIN32
+    SDL_Surface *icon = SDL_LoadPNG(gui_path("kit-mystery.png")); if (icon) SDL_SetWindowIcon(win, icon); SDL_DestroySurface(icon);
+#endif
+}
 int main(int argc, char **argv) {
     args(argc, argv); if (a_dev) console_window(); else if (a_check || a_auto || play_on()) console_terminal(); if (a_hidden || a_check) SDL_setenv_unsafe("WF_HEADLESS", "1", 1);
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) wf_fatal("SDL: %s", SDL_GetError());
@@ -392,6 +398,7 @@ int main(int argc, char **argv) {
     if (!win) { SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0); SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0); win = SDL_CreateWindow(gui_title(), opt.window_w, opt.window_h, wf); }
     SDL_GLContext gl = win ? SDL_GL_CreateContext(win) : NULL; if (!gl) wf_fatal("OpenGL 3.3 is not available: %s", SDL_GetError());
     if (!gfx_init((void *(*)(const char *))SDL_GL_GetProcAddress)) wf_fatal("OpenGL 3.3 functions are missing.");
+    window_icon();
     shown.w = opt.window_w; shown.h = opt.window_h; screen_rate(); if (driven && a_controls >= 0) opt.controls = a_controls; if (play_on()) SDL_srand((Uint64)a_seed); /* the same luck in every run */
     const ModCase *own = mods_case_find(a_mystery); if (!own && !SDL_isdigit((u8)*a_mystery)) wf_fatal("--mystery %s\nNo package in use has a mystery with this id. Is --mod missing?", a_mystery);
     if (own && !a_area) { a_area = own->area; a_entry = a_entry ? a_entry : own->entry; a_player = a_player ? a_player : own->player; }

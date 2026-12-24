@@ -1,4 +1,36 @@
 const std = @import("std");
+const version = @import("build.zig.zon").version;
+
+/// What the Explorer and the Task Manager show for a program: name, version, and an icon, which "icons" makes from ui/NAME.png.
+fn describe(b: *std.Build, program: *std.Build.Step.Compile, about: []const u8, icons: *std.Build.Step.Run) void {
+    icons.addFileArg(b.path(b.fmt("ui/{s}.png", .{program.name})));
+    const icon = icons.addOutputFileArg(b.fmt("{s}.ico", .{program.name}));
+    const v = std.SemanticVersion.parse(version) catch unreachable;
+    program.root_module.addWin32ResourceFile(.{
+        .file = b.path("src/kit.rc"),
+        .include_paths = &.{icon.dirname()},
+        .flags = &.{
+            b.fmt("/dICON_FILE=\"{s}.ico\"", .{program.name}),
+            b.fmt("/dPROGRAM=\"{s}\"", .{program.name}),
+            b.fmt("/dPROGRAM_FILE=\"{s}.exe\"", .{program.name}),
+            b.fmt("/dABOUT=\"{s}\"", .{about}),
+            b.fmt("/dVERSION=\"{s}\"", .{version}),
+            b.fmt("/dVERSION_NUMBERS={d},{d},{d},0", .{ v.major, v.minor, v.patch }),
+        },
+    });
+}
+
+/// The folder in "package" for this target, or null if the programs would not run on the PCs of most players.
+fn packageSystem(target: std.Build.ResolvedTarget) ?[]const u8 {
+    const t = target.result;
+    // Without -Dtarget, the programs use everything that the processor of this PC can do, and crash on a lesser one.
+    if (t.cpu.arch != .x86_64 or target.query.isNativeCpu()) return null;
+    if (t.isMinGW()) return "windows";
+    // The default for this target. A newer glibc would shut out older systems.
+    const newest: std.SemanticVersion = .{ .major = 2, .minor = 31, .patch = 0 };
+    if (t.os.tag == .linux and t.isGnuLibC() and t.os.version_range.linux.glibc.order(newest) != .gt) return "linux";
+    return null;
+}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -42,7 +74,6 @@ pub fn build(b: *std.Build) void {
     const exe = b.addExecutable(.{ .name = "kit-mystery", .root_module = mod });
     if (target.result.os.tag == .windows) {
         exe.subsystem = .windows; // no console window beside the game; --dev opens one
-        mod.addWin32ResourceFile(.{ .file = b.path("src/kit.rc") });
     }
     b.installArtifact(exe);
 
@@ -60,6 +91,18 @@ pub fn build(b: *std.Build) void {
     xm.addIncludePath(b.path("third_party"));
     const convert = b.addExecutable(.{ .name = "kit-dstex", .root_module = xm, .win32_manifest = b.path("src/cli.manifest") });
     b.installArtifact(convert);
+
+    if (target.result.os.tag == .windows) {
+        const im = b.createModule(.{ .target = b.graph.host, .optimize = .fast, .link_libc = true });
+        im.addCSourceFiles(.{ .root = b.path("src"), .files = &.{ "icon.c", "cli.c" }, .flags = &.{ "-std=gnu23", "-Wall", "-Wextra" } });
+        im.addCSourceFile(.{ .file = b.path("src/png.c"), .flags = &.{ "-std=gnu23", "-w" } });
+        im.addIncludePath(b.path("third_party"));
+        // One run for all three. Virus scanners can refuse a new program that is started several times at once.
+        const icons = b.addRunArtifact(b.addExecutable(.{ .name = "icon", .root_module = im }));
+        describe(b, exe, "Kit Mystery Challenge: Demystified", icons);
+        describe(b, extract, "Game file extractor for Kit Mystery Challenge: Demystified", icons);
+        describe(b, convert, "Texture converter for Kit Mystery Challenge: Demystified", icons);
+    }
 
     // The interface files go beside the program, where it looks for them. The originals are in ui.
     b.installDirectory(.{ .source_dir = b.path("ui"), .install_dir = .bin, .install_subdir = "ui", .exclude_extensions = &.{".md"} });
@@ -99,13 +142,11 @@ pub fn build(b: *std.Build) void {
     run.addPassthruArgs();
     b.step("run", "Build and start the game").dependOn(&run.step);
 
-    // A package to pass on. It is made from the sources and never from zig-out, where players keep files that must not be passed on: gamedata,
+    // Packages for players. They are made from the sources and never from zig-out, where players keep files that must not be passed on: gamedata,
     // logos in ui, and packages of other people.
-    const package = b.step("package", "Make a .tar.gz with everything but the game files, for Linux only: add -Dtarget=x86_64-linux-gnu");
-    const linux = target.result.os.tag == .linux and target.result.cpu.arch == .x86_64 and target.result.isGnuLibC();
-    // On Linux, the default is the glibc of that PC. The programs would not start on older systems.
-    if (linux and target.result.os.version_range.linux.glibc.order(.{ .major = 2, .minor = 31, .patch = 0 }) != .gt) {
-        const name = "kit-mystery-" ++ @import("build.zig.zon").version ++ "-linux-x86_64";
+    const package = b.step("package", "Pack everything but the game files for players: add -Dtarget=x86_64-windows-gnu or -Dtarget=x86_64-linux-gnu");
+    if (packageSystem(target)) |system| {
+        const name = b.fmt("kit-mystery-{s}-{s}-x86_64", .{ version, system });
         const files = b.addWriteFiles();
         for ([_]*std.Build.Step.Compile{ exe, extract, convert }) |program| _ = files.addCopyFile(program.getEmittedBin(), program.out_filename);
         _ = files.addCopyDirectory(b.path("ui"), "ui", .{ .exclude_extensions = &.{ ".md", "THQ.png", "WF.png", "AG.png" } });
@@ -113,15 +154,16 @@ pub fn build(b: *std.Build) void {
             _ = files.addCopyDirectory(mods.path(b, s), b.fmt("mods/{s}", .{s}), .{ .exclude_extensions = projects });
         };
         for ([_][]const u8{ "LICENSE", "THIRD-PARTY-LICENSES.txt" }) |f| _ = files.addCopyFile(b.path(f), f);
-        _ = files.addCopyDirectory(b.path("package/linux"), "", .{});
+        _ = files.addCopyDirectory(b.path(b.fmt("package/{s}", .{system})), "", .{});
 
-        const packer = b.createModule(.{ .root_source_file = b.path("package/tar.zig"), .target = b.graph.host, .optimize = .fast });
-        const pack = b.addRunArtifact(b.addExecutable(.{ .name = "tar", .root_module = packer }));
-        const archive = pack.addOutputFileArg(name ++ ".tar.gz");
+        const packer = b.createModule(.{ .root_source_file = b.path("package/pack.zig"), .target = b.graph.host, .optimize = .fast });
+        const pack = b.addRunArtifact(b.addExecutable(.{ .name = "pack", .root_module = packer }));
+        const file_name = b.fmt("{s}{s}", .{ name, if (target.result.os.tag == .windows) ".zip" else ".tar.gz" });
+        const archive = pack.addOutputFileArg(file_name);
         pack.addDirectoryArg(files.getDirectory());
         pack.addArg(name);
-        package.dependOn(&b.addInstallFile(archive, name ++ ".tar.gz").step);
-    } else package.dependOn(&b.addFail("The package is for Linux on x86_64, with glibc 2.31 or newer. Use: zig build package -Dtarget=x86_64-linux-gnu").step);
+        package.dependOn(&b.addInstallFile(archive, file_name).step);
+    } else package.dependOn(&b.addFail("Packages are for 64-bit Windows and Linux. Use: zig build package -Dtarget=x86_64-windows-gnu (or -Dtarget=x86_64-linux-gnu)").step);
 
     // The player controller against a trace of the original ARM code.
     const tm = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });

@@ -325,7 +325,7 @@ The `_G.` in the screen is needed, because its own variables end with it.
 | A long scene in a trap with `Continuous` | Kit cannot walk away | `NonContinuous` or `Once` |
 | `while true do ... end` without `Pause` | The script is stopped with "runs too long" | `Pause(100)` in the loop, and a way out |
 
-Script errors appear in a red bar with file and line, and the game goes on. A warning, for a wrong name of a spot for instance, is only in the log (`--dev`). `kit-mystery --check --mod PATH` finds many of these mistakes without playing.
+Script errors appear in a red bar with file and line, and the game goes on. A warning, for instance for a wrong name of a spot or for somebody who glides because `MoveToNode3D` was called without a clip, is only in the log (`--dev`). `kit-mystery --check --mod PATH` finds many of these mistakes without playing.
 
 `print("here", x)` writes into the log.
 

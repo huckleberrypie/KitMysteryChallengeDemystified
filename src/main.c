@@ -450,6 +450,6 @@ int main(int argc, char **argv) {
         SDL_GL_SwapWindow(win); if (au_done || play_over()) run = false;
     }
     if (play_on()) wf_log("play: %s, %d script errors, %d warnings", play_failed() ? "FAILED" : play_over() ? "all steps done" : "stopped", G.errors, wf_warnings); else if (a_auto && au_texts) wf_log("auto: %d texts looked at", au_ntext); if (a_auto && !play_on()) wf_log("auto: finished, %d failures, %d script errors, %d warnings", au_fail, G.errors, wf_warnings);
-    const bool bad = au_fail || (driven && G.errors) || (play_on() && (!play_over() || play_failed())); if (bad) wf_quiet(false);
+    const bool bad = au_fail || (driven && G.errors) || (play_on() && (!play_over() || play_failed() || wf_warnings)); if (bad) wf_quiet(false);
     settings_save(); sound_quit(); SDL_Quit(); return bad;
 }

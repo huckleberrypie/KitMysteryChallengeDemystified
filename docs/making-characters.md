@@ -105,7 +105,7 @@ Name the actions as in the table under [Clips](#clips) and export them to `game/
 
 **Replace all seven files.** If one is missing, the original Kit appears for that movement.
 
-This is Kit in her purple everyday clothes. Her other clothes are characters of their own: `KitOveralls`, `KitChristmas`, `KitSchool`, `KitStriped`, `KitYellow`, `KitBirthday`, `KitScooter`, `KitOrange`. To replace one of them, put your files into its folder with the names that are used there. `gamedata` shows them after `kit-extract ... --gamedata`.
+This is Kit in her purple everyday clothes, the "Meet Outfit" in her trunk. Her other clothes are characters of their own: `KitOveralls`, `KitChristmas`, `KitSchool`, `KitStriped`, `KitYellow`, `KitBirthday`, `KitScooter`, `KitOrange`. To replace one of them, put your files into its folder with the names that are used there. `gamedata` shows them after `kit-extract ... --gamedata`.
 
 ## An outfit for the trunk
 

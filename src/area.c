@@ -117,7 +117,8 @@ bool actor_in_node(const Actor *a, const char *node, bool *found) {
 static bool cut_step(Actor *a, Cut *c) { /* true when finished */
     switch (c->type) {
     case CUT_MOVE:
-        if (!c->begun) { c->ticks = (int)((len(sub(c->target, a->m.t)) * 30 / (c->speed > 0 ? c->speed : 1) + 1) / TICK_R); c->begun = true; }
+        if (!c->begun) { c->ticks = (int)((len(sub(c->target, a->m.t)) * 30 / (c->speed > 0 ? c->speed : 1) + 1) / TICK_R); c->begun = true;
+            if (c->speed < 20 && c->ticks > 10 && !strcmp(a->anims[a->cur].name, "Stand") && (actor_anim(a, "Walk") >= 0 || actor_anim(a, "Run") >= 0)) wf_log("warning: %s glides in %s: a script moves the figure while it stands still", a->name, G.area); }
         if (c->ticks <= 1) { a->m.t = c->target; return true; }
         a->m.t = add(a->m.t, mul(sub(c->target, a->m.t), 1.f / (float)c->ticks)); c->ticks--; return false;
     case CUT_FACE_NODE: actor_face(a, c->target); return true;
@@ -736,9 +737,9 @@ void area_tick(void) {
             backdrop_drop(); gfx_sweep(); lua_gc(L0, LUA_GCCOLLECT, 0);
         }
         break;
-    case PH_FADEIN: if (G.fade == 0) { script_start("Area", "PostLoad", NULL); G.phase = PH_POSTLOAD; if (t_cb.active) begin_callback(); } break;
+    case PH_FADEIN: if (G.fade == 0) { script_start("Area", "PostLoad", NULL); G.phase = PH_POSTLOAD; } break; /* no begin_callback(): nobody steers Kit yet, and a clip from OnLoad or PostLoad has to stay */
     case PH_POSTLOAD:
-        if (!t_cb.active) { lv_set_num("ConfrontationEnding", 0); lv_set_num("QuestionEnding", 0); area_targets(); G.phase = PH_RUN; }
+        if (!t_cb.active) { lv_set_num("ConfrontationEnding", 0); lv_set_num("QuestionEnding", 0); area_targets(); G.phase = PH_RUN; Actor *p = actor_find("Player"); if (p) p->tank.anim = -1; }
         break;
     case PH_RUN:
         if (!t_cb.active && !G.go && !G.exit_flash) {

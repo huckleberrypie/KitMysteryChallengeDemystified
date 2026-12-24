@@ -3,7 +3,7 @@
 <screen movie="Trunk*" on-back="back_to_area()" on-tick="turn = turn - stick.look * 0.015">
   <script><![CDATA[
     OUTFITS = {
-      { "Kit", "Everyday purple" }, { "KitOveralls", "Overalls" }, { "KitChristmas", "Christmas dress" }, { "KitSchool", "School clothes" }, { "KitStriped", "Striped dress" },
+      { "Kit", "Meet Outfit" }, { "KitOveralls", "Overalls" }, { "KitChristmas", "Christmas dress" }, { "KitSchool", "School clothes" }, { "KitStriped", "Striped dress" },
       { "KitYellow", "Yellow dress" }, { "KitBirthday", "Birthday dress" }, { "KitScooter", "Scooter outfit" }, { "KitOrange", "Orange feed-sack dress", flag = "Flag_GotOrangeDress" },
     }
     for _, o in ipairs(ui.outfits) do table.insert(OUTFITS, o) end -- those of the packages

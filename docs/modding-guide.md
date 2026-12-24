@@ -161,7 +161,7 @@ An element or attribute that is not in these tables is reported as a mistake, wi
 
 ```xml
 <texts>
-  <replace><was>Everyday purple</was><now>Everyday violet</now></replace>
+  <replace><was>Meet Outfit</was><now>Purple dress</now></replace>
   <name of="Hello_Barn_Door">Barn door</name>
 </texts>
 ```

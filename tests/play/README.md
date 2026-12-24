@@ -1,6 +1,6 @@
 # Automated player
 
-Each `.txt` file here is a walkthrough of one mystery or a part of it. The game plays it by itself, using only what a controller can do. Kit walks to people, things and doors, and menus are worked with the D-pad and A. If a step cannot be done, the run stops and says which step it was and why.
+Each `.txt` file here is a walkthrough of one mystery or a part of it. The game plays it by itself, using only what a controller can do. Kit walks to people, things and doors, and menus are worked with the D-pad and A. If a step cannot be done, the run stops and says which step it was and why. A run also fails if there is a warning in the log, for example because a script moves somebody who stands still.
 
 ## Run it
 

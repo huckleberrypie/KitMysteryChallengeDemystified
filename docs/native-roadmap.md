@@ -70,9 +70,10 @@ The goal is one interface that looks as if the game had always had it.
 | Packages (mods) with three samples | 83 good, wrong and hostile packages, damaged files, saving with and without a package, F5. Without packages, all pictures and tours are as before. See [modding-plan.md](modding-plan.md#how-it-was-tested). |
 | Mysteries of packages | The sample mystery is played automatically from the list to the ending, straight and with every mistake first. Notebooks and mysteries were played in turn, and nothing of one appeared in the other. |
 | Mystery 1 | Played from start to end by hand, without noticeable problems |
+| Mystery 2 | Played from start to end by hand. One fault was found: Kit glided through the hallway in the last scene instead of running. When a place opened, the client made her stand after the script had already started. The same fault was in scenes of mysteries 3 and 5, and at the start of mystery 6 she stood in her chair instead of sitting and then turned back to the desk, although the script turns her to the room. All are fixed, and the automated player now fails if a script moves somebody who stands still. |
 | Mysteries 2 to 6 can be finished | The automated player reaches all five endings with controller input only, also with Classic Controls, in another order, and after wrong accusations, wrong evidence and wrong answers. 15 runs to an ending, no script error and no dead end. Together with the tours they run 70 to 82 % of the script code of each of these mysteries. |
 
-**Not tested yet:** playing mysteries 2 to 6 by hand, and running on Linux or macOS. The camera has not been compared with the original.
+**Not tested yet:** playing mysteries 3 to 6 by hand, and running on Linux or macOS. The camera has not been compared with the original.
 
 ## What is left
 
@@ -118,7 +119,7 @@ Goal: everything that the original plays can be heard. Reached on 2026-12-23. Th
 
 | Task | Size | Note |
 |---|---|---|
-| Play mysteries 2 to 6 by hand | L | They can be finished. What is left to see is wording, camera, sound and timing. |
+| Play mysteries 3 to 6 by hand | L | They can be finished. What is left to see is wording, camera, sound and timing. |
 | Walkthrough of mystery 1 for the automated player | S | So that later changes cannot break it unnoticed |
 | Walkthroughs for the errands | S | The butcher's deliveries, Uncle Hendrick's tea, soap and meat, Sawyer's note, the eggs |
 | Minigames from the menu | M | |

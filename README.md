@@ -161,8 +161,8 @@ zig build package -Dtarget=x86_64-linux-gnu
 
 They are then in `zig-out`: `kit-mystery-VERSION-windows-x86_64.zip` and `kit-mystery-VERSION-linux-x86_64.tar.gz`.
 
-- **What is in them:** the three programs, `ui`, the licences, and a guide for players, [README-WINDOWS.txt](package/windows/README-WINDOWS.txt) or [README-LINUX.txt](package/linux/README-LINUX.txt). The [samples](#mods) are in them if they are all there.
-- **What is not:** files of the game. The packages are made from the sources and never from `zig-out`, so your `gamedata`, your own packages and your [logos](#logos-at-the-start) stay out.
+- **What is in them:** the three programs, `ui`, the licences, and a guide for players, [README-WINDOWS.txt](package/windows/README-WINDOWS.txt) or [README-LINUX.txt](package/linux/README-LINUX.txt).
+- **What is not:** files of the game, and mods. The [samples](#mods) are offered in their own repository. The packages are made from the sources and never from `zig-out`, so your `gamedata` and your [logos](#logos-at-the-start) stay out, too.
 - **Where they run:** Windows 10 or newer, and Linux with glibc 2.31 or newer, which means from 2020 on.
 
 Always give the target, and do not pass on the programs in `zig-out/bin`. A plain `zig build` uses everything that your processor can do, so they may crash on another PC.
@@ -407,7 +407,7 @@ The credits in the main menu name the original developers and all libraries, fon
 
 If you give the program to others, pass `LICENSE`, [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and the folder `ui` along with it. The second file has the notices and licence texts of everything that is built into the Windows version, copied from the originals. The Linux version also needs [THIRD-PARTY-LICENSES-linux.txt](package/linux/THIRD-PARTY-LICENSES-linux.txt); the package has it. After an update of SDL, Lua, Zig or a file in `third_party`, compare their sections with the new originals.
 
-Third-party code is in `third_party` (stb, and nanosvg as changed by ControllerImage) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port.
+Third-party code is in `third_party` (stb, and nanosvg as changed by ControllerImage) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port. So were the icons of the programs, `ui/kit-*.png`, from simple shapes and a symbol from a free icon library that asks for no credit.
 
 ## AI disclosure
 The game was developed with AI coding assistance. The maintainer of this port would however like to stress that **the port was made for research and preservation purposes and is not an endorsement of indiscriminate use of artificial intelligence to the detriment of creative effort or as a replacement thereof.** I myself am sensitive to the sociopolitical and technological issues surrounding AI (much like the guys over at [ARMSX2](https://github.com/ARMSX2/ARMSX2) who used AI to help port low-level emulation code into something much more optimised for ARM-based hardware) and this is in no way to be considered a blanket endorsement of AI, data centres or any of those corporate entities running the show. A long-term goal of the project would be a **gradual refactoring if not a rewrite of the code** to ensure maintainability and stability of the project rather than just rely on machine-generated code.

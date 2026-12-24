@@ -143,16 +143,13 @@ pub fn build(b: *std.Build) void {
     b.step("run", "Build and start the game").dependOn(&run.step);
 
     // Packages for players. They are made from the sources and never from zig-out, where players keep files that must not be passed on: gamedata,
-    // logos in ui, and packages of other people.
+    // logos in ui, and packages of other people. The samples are not in them, because their own repository offers them.
     const package = b.step("package", "Pack everything but the game files for players: add -Dtarget=x86_64-windows-gnu or -Dtarget=x86_64-linux-gnu");
     if (packageSystem(target)) |system| {
         const name = b.fmt("kit-mystery-{s}-{s}-x86_64", .{ version, system });
         const files = b.addWriteFiles();
         for ([_]*std.Build.Step.Compile{ exe, extract, convert }) |program| _ = files.addCopyFile(program.getEmittedBin(), program.out_filename);
         _ = files.addCopyDirectory(b.path("ui"), "ui", .{ .exclude_extensions = &.{ ".md", "THQ.png", "WF.png", "AG.png" } });
-        if (with_samples) for (sample_names) |s| {
-            _ = files.addCopyDirectory(mods.path(b, s), b.fmt("mods/{s}", .{s}), .{ .exclude_extensions = projects });
-        };
         for ([_][]const u8{ "LICENSE", "THIRD-PARTY-LICENSES.txt" }) |f| _ = files.addCopyFile(b.path(f), f);
         _ = files.addCopyDirectory(b.path(b.fmt("package/{s}", .{system})), "", .{});
 

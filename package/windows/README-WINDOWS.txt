@@ -39,8 +39,9 @@ THE OTHER FILES
 
 - kit-dstex.exe turns textures of the game into PNG pictures and back, for people
   who make mods.
-- mods has packages that change the game. Switch them on in the main menu under
-  Mods.
+- Packages that change the game are not included. If you have some, make a folder
+  called mods beside kit-mystery.exe, put them there, and switch them on in the
+  main menu under Mods.
 - Saved games and options are in %APPDATA%\KitNative\Kit
 
 To remove the game, delete this folder and the one with the saved games.

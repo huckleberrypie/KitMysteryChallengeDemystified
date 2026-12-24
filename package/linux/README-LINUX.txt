@@ -37,6 +37,13 @@ three programs. Run it again if you move this folder. To undo it:
   ./add-to-menu.sh --remove
 
 
+MODS
+
+Packages that change the game are not included. If you have some, make a folder
+called mods beside kit-mystery, put them there, and switch them on in the main menu
+under Mods.
+
+
 IF IT DOES NOT START
 
 - "Permission denied": run  chmod +x kit-* add-to-menu.sh
@@ -72,9 +79,7 @@ The first two or three of these are the most important. Skip what you do not hav
    the view without a button, and E uses things. Is the pointer back in menus?
 6. A controller: plug it in while the game is running. Do the pictures of the
    buttons fit your controller?
-7. Mods in the main menu, if there are any in the folder mods: switch them on,
-   then choose Free Play and Meme Plaza.
-8. ./add-to-menu.sh: is the game in the menu, and does its window have the icon?
+7. ./add-to-menu.sh: is the game in the menu, and does its window have the icon?
 
 Please send:
 

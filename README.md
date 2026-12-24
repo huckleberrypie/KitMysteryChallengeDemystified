@@ -1,8 +1,12 @@
 # Kit Mystery Challenge: Demystified
 
-A fan-made PC port of *Kit Mystery Challenge!*, the Nintendo DS game about Kit Kittredge from 2008. It is a new engine written in C, not an emulator. It runs the original scripts with the original models, pictures, texts and sounds, and shows them on one screen.
+Fan-made cross-platform port of *American Girl: Kit Mystery Challenge!*, a Nintendo DS-exclusive game originally released in 2008 by Webfoot Technologies and THQ to tie in with American Girl's [Kit Kittredge doll](https://americangirl.wiki.gg/wiki/Kit_Kittredge) and associated collection.
 
-**You need your own copy of the game.** This repository contains no files of it. A small program takes them out of your ROM, see [Game files](#game-files).
+The engine seeks to reimplement Webfoot's DS game engine and its associated file formats (.dss, .dstex...) and runs natively on the platforms it is built on; no DS hardware emulation is involved. See Docs folder or the sections below for details.
+
+**This port DOES NOT include any copyrighted game files. You need to supply your own ROM from a legally-obtained cartridge.** *Kit Mystery Challenge* carts may be a little hard to come by on the secondary market but you might be able to [search one off eBay](https://www.ebay.com/sch/1249/i.html?_nkw=kit+mystery+challenge+ds&_from=R40&LH_TitleDesc=1&_fcid=1) which shouldn't be that expensive. 
+
+Once you have the cart, use a [modded 3DS](https://3ds.hacks.guide) with [GodMode9](https://3ds.hacks.guide/godmode9-usage.html) installed to dump a fresh ROM with the filename AMERICANGRL2_CAME78_00.nds. A small program takes the needed files out of your ROM, see [Game files](#game-files).
 
 ![The title screen](docs/images/title.png)
 
@@ -140,6 +144,11 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 | Windows x86_64 | Built and tested |
 | Linux x86_64 (`-Dtarget=x86_64-linux-gnu`) | Builds from Windows, never run |
 | macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. Never tried. |
+| PlayStation Vita | Planned; port is possible given the resources available |
+| Android | Planned |
+| iOS | Same as macOS |
+| Commodore 64 | Forget about it |
+| ENIAC | Are you kidding me? |
 
 ## Options
 
@@ -369,10 +378,11 @@ Original game developed by Webfoot Technologies and published by THQ for America
 
 Ported by huckleberrypie and released under the GNU GPL v3 Licence; see [LICENSE](LICENSE) for details. This is a fan-made port and is in no way affiliated or associated with the original owners. Use only on a legally-owned copy of the game.
 
-The game was developed with AI coding assistance. The maintainer of this port would however like to stress that the port was made for research and preservation purposes and is not an endorsement of indiscriminate use of artificial intelligence for the detriment of creative effort or a replacement thereof.
-
 The credits in the main menu name the original developers and all libraries, fonts and pictures; their text is in `ui/screens/credits.xml`.
 
 If you give the program to others, pass `LICENSE`, [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and the folder `ui` along with it. The second file has the notices and licence texts of everything that is built into the Windows version, copied from the originals. After an update of SDL, Lua, Zig or a file in `third_party`, compare its section with the new original.
 
 Third-party code is in `third_party` (stb, and nanosvg as changed by ControllerImage) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port.
+
+## AI disclosure
+The game was developed with AI coding assistance. The maintainer of this port would however like to stress that **the port was made for research and preservation purposes and is not an endorsement of indiscriminate use of artificial intelligence to the detriment of creative effort or as a replacement thereof.** I myself am sensitive to the sociopolitical and technological issues surrounding AI (much like the guys over at [ARMSX2](https://github.com/ARMSX2/ARMSX2) who used AI to help port low-level emulation code into something much more optimised for ARM-based hardware) and this is in no way to be considered a blanket endorsement of AI, data centres or any of those corporate entities running the show. A long-term goal of the project would be a **gradual refactoring if not a rewrite of the code** to ensure maintainability and stability of the project rather than just rely on machine-generated code.

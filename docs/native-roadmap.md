@@ -167,5 +167,5 @@ Left out on purpose: the wireless multiplayer screens and the DS firmware featur
 
 - **Story logic.** A wrong result in a condition does not raise an error. The automated player notices it if it blocks the way to an ending. If it only leads to the wrong conversation, just playing by hand, or comparing with the original, will show it.
 - **Rights.** The client contains no game data and must stay that way. That includes replacements for the company logos: players add them, or a separate repository offers them. It is released under the GNU GPL v3 (`LICENSE`). The bundled fonts, pictures and libraries have free licences. Open before a release:
-  - `irdkwia/webfoot-ds-pak` has no licence (checked on 2026-12-23). The unpacking code in `src/pak.c` follows it, and `tools/webfoot/compression.py` is an unchanged copy. Its author has to agree, or add a licence.
+  - `irdkwia/webfoot-ds-pak`, which the unpacking code in `src/pak.c` follows, has no licence text. Its author agreed to this use, with credit, on 2026-12-24. Still missing: a written sentence that names the GPL v3.
   - `THIRD-PARTY-LICENSES.txt` has the licence texts of the libraries and was made for the Windows version. For Linux or macOS, check what the build adds there.

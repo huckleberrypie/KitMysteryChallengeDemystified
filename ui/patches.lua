@@ -3,7 +3,8 @@
 --   after("Scripts/Name.lua", function() ... end)
 --
 -- runs the function each time that the script has been loaded. It sees everything the script has defined: it can
--- add to a table, change a value or replace a function. The file is read when the program starts.
+-- add to a table, change a value or replace a function. The file is read when the program starts. Only here, and only
+-- while it is read, there is also setfenv.
 -- To play with a bug of the original, put "--" in front of its lines.
 -- The last part is no fix. It helps the mysteries of packages, whose number is a text.
 
@@ -12,6 +13,28 @@
 after("Scripts/SaveString.lua", function()
     table.insert(FlagNames, "Flag_Bought700")                                      -- set to false for a new notebook
     LuaVar.SaveGameVariables = LuaVar.SaveGameVariables .. ";Flag_Bought700"       -- written to the save slot
+end)
+
+-- Mystery 2, dining room: tapping Aunt Millie. She has to take an empty feed sack as long as Kit does not have the dress
+-- that is made of it. For the orange sack, the script asks the opposite. So she did not take it here, and once Kit had the
+-- dress, she did not say a word. Kit could not ask her about the necklace, and the mystery did not go on.
+local setfenv = setfenv
+after("Scripts/Scripts_DiningRoom_Mys2.lua", function()
+    local tap = Area.AuntMillie_OnTap
+    if not tap then return end
+    -- The script itself stays. What it reads about the sacks is put right: one is there if one is waiting to be sewn.
+    local function sack_waiting()
+        return LuaVar.Flag_GreenFeedSackObtained and not LuaVar.Flag_GotGreenDress or LuaVar.Flag_OrangeFeedSackObtained and not LuaVar.Flag_GotOrangeDress
+    end
+    local seen = setmetatable({}, {
+        __index = function(_, name)
+            if name == "Flag_GreenFeedSackObtained" then return sack_waiting() end
+            if name == "Flag_GotGreenDress" or name == "Flag_OrangeFeedSackObtained" then return false end
+            return LuaVar[name]
+        end,
+        __newindex = function(_, name, value) LuaVar[name] = value end,
+    })
+    setfenv(tap, setmetatable({ LuaVar = seen }, { __index = _G, __newindex = _G }))
 end)
 
 -- Mystery 5, sleeping porch: tapping Charlie before the stranger has been chased out of the yard. The script looked for

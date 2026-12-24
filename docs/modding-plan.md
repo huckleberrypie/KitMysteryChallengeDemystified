@@ -268,7 +268,7 @@ People will run packages from strangers. A package must not be able to touch any
 | Danger | Measure |
 |---|---|
 | Crafted bytecode can take over the Lua machine | Packages may contain only text scripts. Bytecode is accepted only from the game files. `loadstring` refuses it too. |
-| Access to files | The client opens no `io` and `os` library. `loadfile`, `debug`, `setfenv` and some others are removed. No original script uses them. |
+| Access to files | The client opens no `io` and `os` library. `loadfile`, `debug`, `setfenv` and some others are removed. No original script uses them. Only `ui/patches.lua`, which a package cannot replace, gets `setfenv` while it is read. |
 | Scripts that never end or fill the memory | 50 million instructions per tick, 64 MB of memory. The error names the package. |
 | Zip files with paths such as `..\..\` | Files are read from the zip in memory and never unpacked. Absolute paths, `..`, links and names that differ only in upper and lower case are refused. |
 | Very large files | Limits for each file and for the whole package, checked before unpacking |

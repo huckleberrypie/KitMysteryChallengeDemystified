@@ -158,7 +158,7 @@ Left out on purpose: the wireless multiplayer screens and the DS firmware featur
 ## Decisions for you
 
 1. **Steering.** Decided on 2026-12-22: camera-relative movement is the default, and the original steering is the option "Classic Controls". Since 2026-12-23 there is a third kind, in which the mouse turns the view.
-2. **Bugs in the original scripts.** Decided on 2026-12-22: they are fixed in `ui/patches.lua`, and the game files stay untouched. Two are fixed so far: the $7.00 card of the piggy bank, which was not saved, and the tap on Charlie in mystery 5, which stopped with an error.
+2. **Bugs in the original scripts.** Decided on 2026-12-22: they are fixed in `ui/patches.lua`, and the game files stay untouched. Three are fixed so far: the $7.00 card of the piggy bank, which was not saved, the tap on Charlie in mystery 5, which stopped with an error, and Aunt Millie in mystery 2, who said nothing to Kit if she had the orange dress.
 3. **Textures.** Pixels are crisp by default, with smoothing as an option. Upscaled textures would be possible later, but they are a separate art project.
 4. **Mods.** Built on 2026-12-23 with the recommended answers. They are listed at the end of [modding-plan.md](modding-plan.md#decisions-for-you) and can still be changed.
 

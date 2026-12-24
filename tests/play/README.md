@@ -38,6 +38,7 @@ The step that fails is often not the one with the mistake. Here Kit had not talk
 |---|---|
 | `mystery2.txt` to `mystery6.txt` | The way through the story. Each closes its notebook once in the middle, opens it again and goes on. |
 | `mystery2-wrong-people.txt`, `mystery4-wrong-people.txt` | Kit accuses the wrong person and shows wrong evidence first. The one for mystery 2 also searches other hiding places. |
+| `mystery2-orange-dress.txt` | Aunt Millie sews the orange dress in mystery 2 and can still be asked about the necklace. The feed sacks are given with `do`, because 14 feedings in several mysteries are a long way. |
 | `mystery3-other-way.txt` | The clues in another order, with wrong accusations |
 | `mystery5-wrong-tent.txt` | Kit looks into the wrong tent and has to wait for her second chance. Then wrong accusations. |
 | `mystery6-wrong-answers.txt` | Every riddle gets a wrong answer first |
@@ -79,7 +80,7 @@ One step per line. Lines that start with `#` are comments.
 | `if CODE` … `end` | Do the steps in between only if it is true |
 | `wait N` | Wait N ticks, 30 per second |
 | `shot FILE.png`, `note TEXT` | Save a picture; write a line into the log |
-| `do CODE` | Run Lua. No player can do that, so use it only for experiments. |
+| `do CODE` | Run Lua. No player can do that, so use it for experiments, or to begin with something that takes very long in the game. |
 
 Put `leave` directly after a `go`. Like the original, the game writes the notebook when Kit enters a place, so anything she did there since is lost.
 

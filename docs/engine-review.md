@@ -98,7 +98,7 @@ What each screen must do, taken from the ActionScript in the SDF files:
 ## Oddities in the original scripts
 
 - Mystery 5, sleeping porch: Charlie's tap handler reads `Item_TestSomeoneSneaking` instead of `LuaVar.Item_TestSomeoneSneaking`. Until the stranger has been chased away, the script stops with an error and Charlie's warning is never heard. With the right name alone, a second tap would play the talk about the chase too early and set `Flag_Mys5TalkedToCharlie2ndTime`. Both are fixed in `ui/patches.lua`.
-- Mystery 2, dining room: Aunt Millie's tap handler tests `Flag_GotOrangeDress` where the six other places test `not Flag_GotOrangeDress`. She does not take the orange feed sack there. Worse, once Kit has the orange dress, she says nothing at all. All four people in the house have to be asked about the necklace, so mystery 2 cannot be finished if Kit gets the dress before she has asked Aunt Millie. Not fixed yet.
+- Mystery 2, dining room: Aunt Millie's tap handler tests `Flag_GotOrangeDress` where the six other places test `not Flag_GotOrangeDress`. In the original she does not take the orange feed sack there. Worse, once Kit has the orange dress, she says nothing at all. All four people in the house have to be asked about the necklace, so mystery 2 could not be finished if Kit got the dress before she had asked Aunt Millie. Fixed in `ui/patches.lua`.
 - Mystery 1, Ruthie's street: a script adds actors at `TestSpawn01`, which does not exist.
 - Piggy bank: `Flag_Bought700` is missing from `FlagNames` and `SaveGameVariables`. The $7.00 card was forgotten after loading, and it also showed as bought in another notebook opened in the same session. Fixed in `ui/patches.lua`.
 

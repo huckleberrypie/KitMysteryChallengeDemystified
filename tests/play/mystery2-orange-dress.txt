@@ -1,0 +1,29 @@
+# Mystery 2 when Aunt Millie has sewn both dresses before Kit asks her about the necklace. In the original she then
+# says nothing, and the mystery does not go on. The fix is in ui/patches.lua.
+start 2
+tap Box01
+tap NewDresser
+tap NewBed
+do LuaVar.Flag_GreenFeedSackObtained, LuaVar.Flag_GotGreenDress, LuaVar.Flag_OrangeFeedSackObtained, LuaVar.Item_OrangeFeedSack = true, true, true, 1
+
+# She takes the orange sack
+go Diningroom
+tap AuntMillie
+expect V.Flag_GotOrangeDress and V.Item_OrangeFeedSack == 0 and not V.Flag_Mys2TalkedToAuntMillie
+
+# Now Kit has both dresses and asks everybody in the house
+tap AuntMillie
+expect V.Flag_Mys2TalkedToAuntMillie and V.Item_FactBrokenClasp == 1
+expect V.Flag_GreenFeedSackObtained and V.Flag_GotGreenDress and V.Flag_OrangeFeedSackObtained
+tap MissFinney
+go Bedroom_Charlies
+tap MrGale
+go Livingroom
+tap MissHart
+expect V.Flag_Mys2NoOneHasSeenIt
+
+# The dress is in the trunk
+go Attic
+tap DresserTrunk
+choose Scooter Outfit
+expect V.PlayerActor == "KitScooter"

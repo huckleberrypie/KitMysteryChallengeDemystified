@@ -24,7 +24,7 @@ static int nap(lua_State *L, double ms, const char *what) { /* ms is nominal: th
 /* Scripts of packages come from strangers. A tick or a picture may take STEPS times STEP instructions, and the scripts together SOFT kilobytes. Beyond that they
    stop with an error like any other. HARD bytes is the end for a single step that wants everything at once. Without a package nothing is counted. */
 enum { STEP = 20000, STEPS = 2500, SOFT = 64 << 10 }; static const size_t HARD = 256u << 20;
-static size_t lua_bytes; static int steps_left = STEPS; static bool tripped; static int tracer = LUA_NOREF;
+static size_t lua_bytes; static int steps_left = STEPS; static bool tripped; static int tracer = LUA_NOREF, lent = LUA_NOREF; /* lent: setfenv, for patches.lua only */
 static void *lua_memory(void *u, void *p, size_t was, size_t n) {
     (void)u; if (!n) { free(p); lua_bytes -= p ? was : 0; return NULL; }
     if (!p) was = 0;
@@ -104,9 +104,9 @@ static int c_after(lua_State *L) {
 void script_patches(const char *dir) {
     char p[1024]; snprintf(p, sizeof p, "%s/patches.lua", dir); size_t n; char *d = SDL_LoadFile(p, &n);
     if (!d) { wf_log("no patches.lua in %s: the original scripts run as they are", dir); return; }
-    lua_newtable(L0); patches = luaL_ref(L0, LUA_REGISTRYINDEX); lua_register(L0, "after", c_after);
+    lua_newtable(L0); patches = luaL_ref(L0, LUA_REGISTRYINDEX); lua_register(L0, "after", c_after); lua_rawgeti(L0, LUA_REGISTRYINDEX, lent); lua_setglobal(L0, "setfenv");
     if (luaL_loadbuffer(L0, d, n, "@patches.lua") || lua_pcall(L0, 0, 0, 0)) { wf_log("warning: %s", lua_tostring(L0, -1)); lua_pop(L0, 1); G.errors++; }
-    lua_pushnil(L0); lua_setglobal(L0, "after"); SDL_free(d); wf_log("patches for the original scripts: %d", npatches);
+    lua_pushnil(L0); lua_setglobal(L0, "after"); lua_pushnil(L0); lua_setglobal(L0, "setfenv"); SDL_free(d); wf_log("patches for the original scripts: %d", npatches);
 }
 static void patch(lua_State *L, const char *path) {
     if (!npatches) return;
@@ -375,7 +375,7 @@ void script_init(void) {
     lua_bytes = 0; steps_left = STEPS; tripped = false; npatches = 0; L0 = lua_newstate(lua_memory, NULL); if (!L0) wf_fatal("There is not enough memory."); lua_atpanic(L0, panic); if (mods_used()) lua_sethook(L0, count, LUA_MASKCOUNT, STEP); /* threads take the hook over */
     static const luaL_Reg libs[] = { { "", luaopen_base }, { "table", luaopen_table }, { "string", luaopen_string }, { "math", luaopen_math }, { "debug", luaopen_debug } };
     for (int i = 0; i < COUNT(libs); i++) { lua_pushcfunction(L0, libs[i].func); lua_pushstring(L0, libs[i].name); lua_call(L0, 1, 0); }
-    lua_getglobal(L0, "debug"); lua_getfield(L0, -1, "traceback"); tracer = luaL_ref(L0, LUA_REGISTRYINDEX); lua_pop(L0, 1);
+    lua_getglobal(L0, "debug"); lua_getfield(L0, -1, "traceback"); tracer = luaL_ref(L0, LUA_REGISTRYINDEX); lua_pop(L0, 1); lua_getglobal(L0, "setfenv"); lent = luaL_ref(L0, LUA_REGISTRYINDEX);
     /* What could reach files, the inside of the program or past the limits is taken away. No script of the game uses it. */
     static const char *const no[] = { "debug", "coroutine", "loadfile", "load", "getfenv", "setfenv", "newproxy", "collectgarbage", "gcinfo" }; for (int i = 0; i < COUNT(no); i++) { lua_pushnil(L0); lua_setglobal(L0, no[i]); }
     lua_register(L0, "loadstring", c_loadstring);

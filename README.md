@@ -142,13 +142,27 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 | Target | State |
 |---|---|
 | Windows x86_64 | Built and tested |
-| Linux x86_64 (`-Dtarget=x86_64-linux-gnu`) | Builds from Windows, never run |
+| Linux x86_64 | Built from Windows as a [package](#package-for-linux), never run |
 | macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. Never tried. |
 | PlayStation Vita | Planned; port is possible given the resources available |
 | Android | Planned |
 | iOS | Same as macOS |
 | Commodore 64 | Forget about it |
 | ENIAC | Are you kidding me? |
+
+### Package for Linux
+
+```
+zig build package -Dtarget=x86_64-linux-gnu
+```
+
+This makes `zig-out/kit-mystery-VERSION-linux-x86_64.tar.gz`, and it works on Windows. The file is ready to be passed on or added to a release:
+
+- **What is in it:** the three programs, `ui`, the licences, and [README-LINUX.txt](package/linux/README-LINUX.txt), which tells players how to start the game and what to report. The [samples](#mods) are in it if they are all there.
+- **What is not:** files of the game. The package is made from the sources and never from `zig-out`, so your `gamedata`, your own packages and your [logos](#logos-at-the-start) stay out.
+- **Where it runs:** Linux with glibc 2.31 or newer, which means from 2020 on. Give the target on Linux, too. Without it, the programs only run on systems as new as yours, so the build refuses.
+
+`VERSION` is the one in `build.zig.zon`. Change it for each release, in `src/kit.rc` too. Whatever is in the folder `package/linux` goes into the package.
 
 ## Options
 
@@ -351,6 +365,7 @@ The exit code is 0 only if there was no failure and no script error.
 | `src/play.c` | The automated player: reads the steps, finds the way, works the menus |
 | `src/console.c` | The two consoles and their commands |
 | `src/main.c` | Window, input, timing, test driver |
+| `package/` | What is only in the [package for Linux](#package-for-linux), and the program that packs it |
 
 ## Documents
 
@@ -380,7 +395,7 @@ Ported by huckleberrypie and released under the GNU GPL v3 Licence; see [LICENSE
 
 The credits in the main menu name the original developers and all libraries, fonts and pictures; their text is in `ui/screens/credits.xml`.
 
-If you give the program to others, pass `LICENSE`, [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and the folder `ui` along with it. The second file has the notices and licence texts of everything that is built into the Windows version, copied from the originals. After an update of SDL, Lua, Zig or a file in `third_party`, compare its section with the new original.
+If you give the program to others, pass `LICENSE`, [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and the folder `ui` along with it. The second file has the notices and licence texts of everything that is built into the Windows version, copied from the originals. The Linux version also needs [THIRD-PARTY-LICENSES-linux.txt](package/linux/THIRD-PARTY-LICENSES-linux.txt); the package has it. After an update of SDL, Lua, Zig or a file in `third_party`, compare their sections with the new originals.
 
 Third-party code is in `third_party` (stb, and nanosvg as changed by ControllerImage) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port.
 

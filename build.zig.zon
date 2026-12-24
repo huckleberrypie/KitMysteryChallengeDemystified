@@ -2,7 +2,7 @@
     .name = .kit_native,
     .version = "0.1.0",
     .minimum_zig_version = "0.17.0",
-    .paths = .{ "build.zig", "build.zig.zon", "src", "third_party", "tests", "ui", "README.md", "LICENSE", "THIRD-PARTY-LICENSES.txt" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "package", "third_party", "tests", "ui", "README.md", "LICENSE", "THIRD-PARTY-LICENSES.txt" },
     .dependencies = .{
         .sdl = .{
             .url = "https://github.com/castholm/SDL/archive/refs/tags/v0.6.2+3.4.22.tar.gz",

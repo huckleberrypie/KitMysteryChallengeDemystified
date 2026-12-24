@@ -50,14 +50,16 @@ pub fn build(b: *std.Build) void {
     const em = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .strip = true });
     em.addCSourceFiles(.{ .root = b.path("src"), .files = &.{ "extract.c", "cli.c" }, .flags = &.{ "-std=gnu23", "-Wall", "-Wextra" } });
     em.addCSourceFile(pak_c);
-    b.installArtifact(b.addExecutable(.{ .name = "kit-extract", .root_module = em, .win32_manifest = b.path("src/cli.manifest") }));
+    const extract = b.addExecutable(.{ .name = "kit-extract", .root_module = em, .win32_manifest = b.path("src/cli.manifest") });
+    b.installArtifact(extract);
 
     // Turns textures into PNG pictures and back.
     const xm = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .strip = true });
     xm.addCSourceFiles(.{ .root = b.path("src"), .files = &.{ "convert.c", "cli.c", "dstex.c" }, .flags = &.{ "-std=gnu23", "-Wall", "-Wextra" } });
     xm.addCSourceFile(.{ .file = b.path("src/png.c"), .flags = &.{ "-std=gnu23", "-w" } });
     xm.addIncludePath(b.path("third_party"));
-    b.installArtifact(b.addExecutable(.{ .name = "kit-dstex", .root_module = xm, .win32_manifest = b.path("src/cli.manifest") }));
+    const convert = b.addExecutable(.{ .name = "kit-dstex", .root_module = xm, .win32_manifest = b.path("src/cli.manifest") });
+    b.installArtifact(convert);
 
     // The interface files go beside the program, where it looks for them. The originals are in ui.
     b.installDirectory(.{ .source_dir = b.path("ui"), .install_dir = .bin, .install_subdir = "ui", .exclude_extensions = &.{".md"} });
@@ -65,6 +67,8 @@ pub fn build(b: *std.Build) void {
     // They are switched off until the player wants them. The projects they were made from are not copied.
     const mods_given = b.option([]const u8, "mods", "Folder with the sample packages (default: ../mods, if it is there)");
     const mods: std.Build.LazyPath = if (mods_given) |m| .{ .cwd_relative = m } else b.path("../mods");
+    const sample_names = [_][]const u8{ "detective_kit", "meme_plaza", "lilac" };
+    const projects = &.{ ".blend", ".blend1", ".svg", ".md" };
     const io = b.graph.io;
     var samples_found: usize = 0;
     if (if (mods_given) |m| std.Io.Dir.cwd().openDir(io, m, .{ .iterate = true }) else b.root.openDir(io, "../mods", .{ .iterate = true })) |dir| {
@@ -74,14 +78,14 @@ pub fn build(b: *std.Build) void {
             if (e.kind != .directory or e.name[0] == '.') continue;
             b.dependOnDirectoryContents(mods.path(b, b.dupe(e.name)));
             dir.access(io, b.fmt("{s}/mod.xml", .{e.name}), .{}) catch continue;
-            b.installDirectory(.{ .source_dir = mods.path(b, b.dupe(e.name)), .install_dir = .bin, .install_subdir = b.fmt("mods/{s}", .{e.name}), .exclude_extensions = &.{ ".blend", ".blend1", ".svg", ".md" } });
-            for ([_][]const u8{ "detective_kit", "meme_plaza", "lilac" }) |s| samples_found += @intFromBool(std.mem.eql(u8, e.name, s));
+            b.installDirectory(.{ .source_dir = mods.path(b, b.dupe(e.name)), .install_dir = .bin, .install_subdir = b.fmt("mods/{s}", .{e.name}), .exclude_extensions = projects });
+            for (sample_names) |s| samples_found += @intFromBool(std.mem.eql(u8, e.name, s));
         }
     } else |_| {
         if (mods_given) |m| b.getInstallStep().dependOn(&b.addFail(b.fmt("-Dmods: there is no folder {s}", .{m})).step);
         b.graph.poisonCache(); // look again next time
     }
-    const with_samples = samples_found == 3;
+    const with_samples = samples_found == sample_names.len;
     // The credits refer to both.
     b.installBinFile("LICENSE", "LICENSE");
     b.installBinFile("THIRD-PARTY-LICENSES.txt", "THIRD-PARTY-LICENSES.txt");
@@ -94,6 +98,30 @@ pub fn build(b: *std.Build) void {
     run.addDirectoryArg(b.path("ui"));
     run.addPassthruArgs();
     b.step("run", "Build and start the game").dependOn(&run.step);
+
+    // A package to pass on. It is made from the sources and never from zig-out, where players keep files that must not be passed on: gamedata,
+    // logos in ui, and packages of other people.
+    const package = b.step("package", "Make a .tar.gz with everything but the game files, for Linux only: add -Dtarget=x86_64-linux-gnu");
+    const linux = target.result.os.tag == .linux and target.result.cpu.arch == .x86_64 and target.result.isGnuLibC();
+    // On Linux, the default is the glibc of that PC. The programs would not start on older systems.
+    if (linux and target.result.os.version_range.linux.glibc.order(.{ .major = 2, .minor = 31, .patch = 0 }) != .gt) {
+        const name = "kit-mystery-" ++ @import("build.zig.zon").version ++ "-linux-x86_64";
+        const files = b.addWriteFiles();
+        for ([_]*std.Build.Step.Compile{ exe, extract, convert }) |program| _ = files.addCopyFile(program.getEmittedBin(), program.out_filename);
+        _ = files.addCopyDirectory(b.path("ui"), "ui", .{ .exclude_extensions = &.{ ".md", "THQ.png", "WF.png", "AG.png" } });
+        if (with_samples) for (sample_names) |s| {
+            _ = files.addCopyDirectory(mods.path(b, s), b.fmt("mods/{s}", .{s}), .{ .exclude_extensions = projects });
+        };
+        for ([_][]const u8{ "LICENSE", "THIRD-PARTY-LICENSES.txt" }) |f| _ = files.addCopyFile(b.path(f), f);
+        _ = files.addCopyDirectory(b.path("package/linux"), "", .{});
+
+        const packer = b.createModule(.{ .root_source_file = b.path("package/tar.zig"), .target = b.graph.host, .optimize = .fast });
+        const pack = b.addRunArtifact(b.addExecutable(.{ .name = "tar", .root_module = packer }));
+        const archive = pack.addOutputFileArg(name ++ ".tar.gz");
+        pack.addDirectoryArg(files.getDirectory());
+        pack.addArg(name);
+        package.dependOn(&b.addInstallFile(archive, name ++ ".tar.gz").step);
+    } else package.dependOn(&b.addFail("The package is for Linux on x86_64, with glibc 2.31 or newer. Use: zig build package -Dtarget=x86_64-linux-gnu").step);
 
     // The player controller against a trace of the original ARM code.
     const tm = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });

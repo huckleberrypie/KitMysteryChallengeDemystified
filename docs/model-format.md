@@ -48,6 +48,9 @@ Tools:
 - `tools/blender_import_webfoot.py` is the Blender add-on, see
   `tools/INSTALL_BLENDER_ADDON.md`.
 
+The add-on, `view_webfoot.py` and `webfoot_dss.py` are in the repository of the
+[samples](../README.md#mods). The other scripts are not published.
+
 ## Conventions
 
 - All values are little-endian.

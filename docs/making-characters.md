@@ -1,6 +1,6 @@
 # Making characters
 
-How to give Kit a new look, make outfits, and bring new people and animals into the game. You need Blender 5.1 or later with the Webfoot DS add-on (`tools/INSTALL_BLENDER_ADDON.md`, [not in this repository](../README.md#not-in-this-repository)), and a package to put the result in, see the [modding guide](modding-guide.md).
+How to give Kit a new look, make outfits, and bring new people and animals into the game. You need Blender 5.1 or later with the Webfoot DS add-on (`tools/INSTALL_BLENDER_ADDON.md` in the repository of [the samples](../README.md#mods)), and a package to put the result in, see the [modding guide](modding-guide.md).
 
 Contents: [How a character is stored](#how-a-character-is-stored) · [Quick start](#quick-start-change-the-sample) · [Your own model](#your-own-model) · [Clips](#clips) · [Texture](#texture) · [Export](#export) · [Replace Kit](#replace-kit) · [An outfit](#an-outfit-for-the-trunk) · [A new person](#a-new-person) · [If something looks wrong](#if-something-looks-wrong) · [Limits](#limits)
 

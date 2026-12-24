@@ -977,7 +977,7 @@ Its notes about the artists are in ui/buttons/credits.txt
 10  Format of the game archive
 ################################################################################
 
-The code that unpacks FileSystem.pak follows webfoot-ds-pak by irdkwia. It was
-published without a licence text. Its author agreed to this use, with credit, in
-December 2026.
+The code that unpacks FileSystem.pak follows webfoot-ds-pak by irdkwia. Its
+author agreed to this use, with credit, and named the GNU GPL v3 as its licence, in
+December 2026. The text of that licence is in the file LICENSE.
 https://github.com/irdkwia/webfoot-ds-pak

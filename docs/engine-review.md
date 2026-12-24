@@ -91,13 +91,14 @@ What each screen must do, taken from the ActionScript in the SDF files:
 | ClueBook | `Scripts_ClueBook.lua` prints the to-do list with `DialogInstant` |
 | EvidenceInventory | Items from `InventoryItemNames` with `LuaVar["Item_…"] > 0`, in four groups. In solve mode the player picks exactly three. `EvidenceCorrect` = 1 if all three are proof. |
 | Question… | Data in the `Questions` table: 11 multiple choice, 4 typed |
-| Trunk | Sets `LuaVar.PlayerActor` |
+| Trunk | Sets `LuaVar.PlayerActor`. `KitBirthday` can be chosen once `Flag_GotGreenDress` is set, `KitScooter` once `Flag_GotOrangeDress` is set: Aunt Millie sews them from the empty feed sacks. The orange dress of the flag is `KitScooter`, not `KitOrange`, which Kit has from the start. |
 | Failure | `ErrorDisplay()` prints the message that `ErrorInit()` has chosen. For read and write errors, `ErrorPostFadeIn()` stops the DS for good. After a failed save at a door, `StateNext` is `FailedWrite` and must be changed, or `main.lua` shows the screen again. |
 | Map | Shows a picture only, no travel |
 
 ## Oddities in the original scripts
 
 - Mystery 5, sleeping porch: Charlie's tap handler reads `Item_TestSomeoneSneaking` instead of `LuaVar.Item_TestSomeoneSneaking`. Until the stranger has been chased away, the script stops with an error and Charlie's warning is never heard. With the right name alone, a second tap would play the talk about the chase too early and set `Flag_Mys5TalkedToCharlie2ndTime`. Both are fixed in `ui/patches.lua`.
+- Mystery 2, dining room: Aunt Millie's tap handler tests `Flag_GotOrangeDress` where the six other places test `not Flag_GotOrangeDress`. She does not take the orange feed sack there. Worse, once Kit has the orange dress, she says nothing at all. All four people in the house have to be asked about the necklace, so mystery 2 cannot be finished if Kit gets the dress before she has asked Aunt Millie. Not fixed yet.
 - Mystery 1, Ruthie's street: a script adds actors at `TestSpawn01`, which does not exist.
 - Piggy bank: `Flag_Bought700` is missing from `FlagNames` and `SaveGameVariables`. The $7.00 card was forgotten after loading, and it also showed as bought in another notebook opened in the same session. Fixed in `ui/patches.lua`.
 

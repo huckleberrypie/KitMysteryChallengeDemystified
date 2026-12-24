@@ -85,7 +85,7 @@ Goal: mystery 1 can be played from the title to the ending. Reached on 2026-12-2
 
 | Task | Size | Note |
 |---|---|---|
-| Test every outfit | S | The orange dress appears only after a flag is set |
+| Test every outfit | S | The Birthday Dress and the Scooter Outfit appear only after Aunt Millie has made them |
 
 ### 2. Sound
 

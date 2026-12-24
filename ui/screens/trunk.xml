@@ -3,8 +3,10 @@
 <screen movie="Trunk*" on-back="back_to_area()" on-tick="turn = turn - stick.look * 0.015">
   <script><![CDATA[
     OUTFITS = {
-      { "Kit", "Meet Outfit" }, { "KitOveralls", "Overalls" }, { "KitChristmas", "Christmas dress" }, { "KitSchool", "School clothes" }, { "KitStriped", "Striped dress" },
-      { "KitYellow", "Yellow dress" }, { "KitBirthday", "Birthday dress" }, { "KitScooter", "Scooter outfit" }, { "KitOrange", "Orange feed-sack dress", flag = "Flag_GotOrangeDress" },
+      { "Kit", "Meet Outfit" }, { "KitOveralls", "Overalls Outfit" }, { "KitChristmas", "Christmas Outfit" }, { "KitSchool", "School Outfit" }, { "KitStriped", "Striped Dress" },
+      { "KitYellow", "Yellow Dress" }, { "KitOrange", "Orange Sleeveless" },
+      -- Aunt Millie makes these two from the empty feed sacks, the green one and the orange one
+      { "KitBirthday", "Birthday Dress", flag = "Flag_GotGreenDress" }, { "KitScooter", "Scooter Outfit", flag = "Flag_GotOrangeDress" },
     }
     for _, o in ipairs(ui.outfits) do table.insert(OUTFITS, o) end -- those of the packages
     function missing(o) return o.flag and not yes(LuaVar[o.flag]) end

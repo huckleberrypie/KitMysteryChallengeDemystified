@@ -1,0 +1,55 @@
+# Twelve things that A never gets from in front of them, because something else is nearer or they are too far away.
+# The closer look (LT) reaches them all. Mystery 2 is the one that has every one of them.
+start 2
+tap Box01
+tap NewDresser
+tap NewBed
+
+go Bedroom_Stirling
+look BedsideTable
+tap Bed01
+tap Bed02
+tap Desk
+expect V.Flag_Mys2CheckedStirlingsRoom
+
+go Attic
+look ?Extra_Barrel01
+look ?Extra_Binoc
+
+go Livingroom
+look ?Extra_Picture01
+look Extra_Charlie
+look Extra_Millie
+
+# Kit may go outdoors when she has asked everybody in the house
+go Bedroom_Nurses
+tap NightsStand
+tap MedicalBag01
+tap Dresser
+tap MedicalBag02
+tap Bookcase
+go Bedroom_Charlies
+tap MrGale
+go Diningroom
+tap MissFinney
+tap AuntMillie
+go Livingroom
+tap MissHart
+tap UncleHendrick
+
+go FrontYard
+tap Mother
+look ?Extra_KitsHouse
+
+go RuthieStreet
+look ?Extra_House
+look ?Extra_Park
+
+go School_Hall
+look ?Extra_Pictures
+
+go RogerStreet
+look ?Extra_Rogers
+
+go GeneralStore
+look ?Extra_Shelf07

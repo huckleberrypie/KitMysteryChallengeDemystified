@@ -1,0 +1,59 @@
+# Mystery 3 in another order: downtown first, the needles before the thread, and Kit accuses the wrong person and shows the wrong evidence.
+start 3
+go Downtown
+tap Doorman
+go Diningroom
+tap *Item_Doily
+tap Mother
+tap MrsHoward
+go Bedroom_Charlies
+tap Armoir
+go Bedroom_Stirling
+tap Stirling
+go SleepingPorch
+tap MrPeck
+go BackYard
+tap AuntMillie
+tap MrHugosCoat in Trap_FindNeedles2
+expect V.Item_PhysNeedles == 1
+go Bedroom_Charlies
+tap Armoir in Trap_DiscoverThread
+expect V.Item_PhysSewingKit == 1
+
+go GeneralStore
+tap GeneralStoreKeeper
+go ButcherShop
+tap Butcher
+go Downtown
+stand in Trap_TicketTakerDialog
+tap Doorman
+expect V.Number_Misleads >= 4
+go Attic
+go Hallway
+go MrHugosBlock
+tap NeighborWoman
+go Bedroom_Stirling
+tap Stirling
+go MrHugosBlock
+tap NeighborWoman
+expect V.Flag_Mys3ObtainedFinalEvidence
+
+# The wrong person, a change of mind, then the wrong evidence
+go Diningroom
+solve
+tap Mother
+prove Sewing kit | Gold thread sold at general store | Neighbor sees women...
+expect V.Number_FailedConfronts == 1
+go Hallway
+solve
+tap MrHugo
+back
+expect V.Number_FailedConfronts == 1
+solve
+tap MrHugo
+prove Sewing kit | Gold thread sold at general store | Mr. Hugo leaves early
+expect V.Number_FailedConfronts == 2 and not V.Flag_Mys3Solved
+solve
+tap MrHugo
+prove Sewing kit | Gold thread sold at general store | Neighbor sees women...
+ends 3

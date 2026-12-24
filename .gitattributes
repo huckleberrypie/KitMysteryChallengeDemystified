@@ -1,0 +1,10 @@
+# The same line ends on every system
+* text=auto eol=lf
+
+*.dstex binary
+*.png binary
+*.ttf binary
+
+# Not counted as code of this project
+third_party/** linguist-vendored
+tests/tank_original.txt linguist-generated

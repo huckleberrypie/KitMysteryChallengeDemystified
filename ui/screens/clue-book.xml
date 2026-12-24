@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen movie="ClueBook*" on-back="ui.finish()">
+  <script><![CDATA[
+    -- The clue book is an "area" of its own whose script writes notes. They are collected instead of shown.
+    notes = ui.capture(function()
+      _G.Area, _G.Dialogs = {}, {}
+      DialogLoad("Dialogs_ClueBook.lua")
+      dofile("Scripts\\Scripts_ClueBook.lua")
+      if Area.PreLoad then Area.PreLoad() end
+      if Area.OnLoad then Area.OnLoad() end
+      if Area.PostLoad then Area.PostLoad() end
+    end)
+    if not notes:find("[^ \n]") then notes = "Nothing to follow up yet.\nLook around and talk to people." end
+  ]]></script>
+  <fill color="shade/0.55"/>
+  <sheet title="Clue Book" text="{notes}"/>
+  <menu-hints/>
+</screen>

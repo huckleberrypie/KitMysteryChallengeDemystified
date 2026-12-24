@@ -1,0 +1,109 @@
+# Mystery 6: ten riddles on Kit's birthday
+start 6
+expect V.Flag_Mys6OpeningScene
+go Hallway
+
+# Aunt Millie: two words, then the pies
+go Diningroom
+tap AuntMillie
+answer Wholesome
+tap AuntMillie
+answer Dozens
+expect V.Flag_Mys6AuntMillieDozensCorrect
+go Hallway
+go Diningroom
+tap AuntMillie
+answer Half Pound
+tap AuntMillie
+answer Three
+tap AuntMillie
+answer 7.5
+expect V.Flag_Mys6AuntMilliePieStripesCorrect
+
+go Livingroom
+tap UncleHendrick
+answer James Madison
+tap UncleHendrick
+answer Quarter
+tap UncleHendrick
+answer 30
+tap UncleHendrick
+answer Trenton
+tap UncleHendrick
+answer $50.00
+expect V.Flag_Mys6UHRiddle5
+
+go SleepingPorch
+tap Dad
+answer Yesterday
+answer Today
+answer Tomorrow
+tap Dad
+answer Paint
+expect V.Flag_Mys6DadPaintCorrect
+
+go BackYard
+tap Will
+answer 11
+expect V.Flag_Mys6WillGardenCorrect
+
+go FrontYard
+
+# The notebook is written when Kit enters a place. It is closed and opened again here.
+leave
+start 6
+expect V.Flag_Mys6WillGardenCorrect and V.Flag_Mys6DadPaintCorrect
+
+# Stirling's paper route and Charlie's letters
+tap Stirling
+answer Hamilton & Spring Grove
+answer Hamilton & Spring Grove
+answer Abbot & Spring Grove
+answer Abbot & Spring Grove
+expect V.Flag_Mys6StirlingPaperRouteCorrect
+tap Mailbox
+answer R
+tap Mailbox
+answer N
+expect V.Flag_Mys6CharlieLetter2Correct
+
+go RuthieStreet
+tap Ruthie
+answer White
+answer Pink
+answer Blue
+answer Yellow
+tap Ruthie
+answer Are You Asleep
+expect V.Flag_Mys6RuthieAsleepCorrect
+
+# Kit gives up once and tries again
+go RogerStreet
+tap Roger
+back
+tap Roger
+answer Your Breath
+expect V.Flag_Mys6RogerRiddleCorrect
+
+go School_Outside
+tap Kate
+answer Big, Old, Metal Skates
+answer Small, Old, Wooden Skates
+answer Big, Old, Wooden Skates
+answer Small, New, Metal Skates
+expect V.Flag_Mys6SkatesRiddleCorrect
+
+# The girls leave and Jacob comes while Kit is somewhere else
+go School_Hall
+go School_Outside
+tap Jacob
+answer Pitcher
+answer 3rd Base
+answer 1st Base
+answer 2nd Base
+expect V.Flag_Mys6BBallRiddleCorrect and V.Flag_Mys6Over
+
+# Home to the desk
+go Attic
+tap Desk
+ends 6

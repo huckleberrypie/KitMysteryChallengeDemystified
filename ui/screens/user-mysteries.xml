@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The mysteries of packages. They are open from the start, each has a save of its own, and they do not count for the six of the game.
+     A new one begins at once; for one that has a save, user-mystery.xml asks whether to go on or to begin again. -->
+<screen on-back="ui.close()">
+  <script><![CDATA[
+    NOTES = { new = "New", begun = "In progress", solved = "Case closed" }
+    list = {}
+    for i, c in ipairs(ui.cases) do list[i] = { case = c, state = ui.case_state(c.id) } end
+    function choose_case(e) if e.state == "new" then open_user_case(e.case) else USER.asked = e ui.open("user-mystery") end end
+    -- The picture shows the mystery that has the focus
+    function shown() return list[math.min(focus, #list)] end
+    function room() return math.min(760, W - left_margin() - 700) end
+    function height() return math.min(#list * 78 + 54, 700) end
+  ]]></script>
+  <side-menu title="User Mysteries" reach="0.7" line="620" top="210" wide="560">
+    <scroll height="{height()}" gap="4" bar="gold/0.9" track="cream/0.2">
+      <menu-item each="e in list" text="{e.case.title}" note="{NOTES[e.state]}" on-click="choose_case(e)"/>
+      <menu-item text="BACK" on-click="ui.back()"/>
+    </scroll>
+  </side-menu>
+  <column if="shown() and room() > 200" right="110" y="210" width="{room()}">
+    <photo align="center" width="{fit_width(case_picture(shown().case.id), room(), 520)}" picture="{case_picture(shown().case.id)}"/>
+    <text if="shown().case.author ~= ''" align="center" y="40" size="30" color="dim" shadow="true" text="{'by ' .. shown().case.author}"/>
+    <text if="shown().case.about ~= ''" y="54" wrap="true" size="30" color="cream" text="{shown().case.about}"/>
+  </column>
+  <menu-hints/>
+</screen>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mysteries of packages are not in a notebook: each has a save of its own, see user-mysteries.xml. -->
+<screen movie="SlotMenu*" on-open="USER.start = nil if USER.back then USER.back = nil ui.open('user-mysteries') end" on-back="ui.finish('MainMenu')">
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="0.4 0.6 2.5" at="3.6 3.4 1.0"/>
+  <script><![CDATA[
+    function progress(i)
+      if not yes(LuaVar["Slot" .. i .. "Used"]) then return "New game" end
+      local n = tonumber(LuaVar["Slot" .. i .. "Progress"]) or 0
+      return n > 0 and n .. " of 6 cases solved" or "In progress"
+    end
+  ]]></script>
+  <side-menu title="Choose a notebook" reach="0.6" line="620" top="210" wide="440">
+    <menu-item each="i in 3" text="NOTEBOOK {i}" note="{progress(i)}" on-click="LuaVar.SlotGame = i ui.finish('LoadGame')"/>
+    <menu-item if="#ui.cases > 0" text="USER MYSTERIES" note="{#ui.cases == 1 and '1 mystery from a mod' or #ui.cases .. ' mysteries from mods'}" on-click="ui.open('user-mysteries')"/>
+    <menu-item text="BACK" on-click="ui.back()"/>
+  </side-menu>
+  <menu-hints/>
+</screen>

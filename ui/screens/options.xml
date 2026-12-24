@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen movie="OptionsMenu*" tabs="4" on-back="ui.leave('MainMenu')">
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="-1.2 0.2 2.3" at="-3.0 3.2 1.0"/>
+  <script><![CDATA[
+    -- The page CONTROLS: both columns, the one of the device in use is brighter. What is different with each kind of control:
+    local KEYS = {
+      [MODERN_BUTTONS] = { turn = "Mouse", look = "F  /  Right mouse", closer = "Z  /  Middle mouse" },
+      [MODERN_CLICKS] = { use = "Click  /  E", closer = "Z  /  Middle mouse" },
+      [CLASSIC] = { use = "Click  /  E", closer = "Z  /  Middle mouse" },
+    }
+    local LINES = {
+      [MODERN_BUTTONS] = { walk = "Walk, forward is where you look" },
+      [MODERN_CLICKS] = { walk = "Walk in that direction on the screen" },
+      [CLASSIC] = { walk = "Up and down walk, left and right turn" },
+    }
+    function controls()
+      local lines = {}
+      for _, c in ipairs(CONTROLS) do if c[4] then
+        table.insert(lines, { KEYS[opt.controls][c[1]] or c[2], pad_button(c), LINES[opt.controls][c[1]] or c[4] })
+      end end
+      return lines
+    end
+
+    -- The page PICTURE: the kind of display and the resolution are only picked here, and Apply sets them
+    pick = {}
+    local sizes, size, kind, was = {}, 0
+    local function look() -- again if another kind is picked, or if the window has been given another size meanwhile
+      local d = table.concat(display_now(), " ")
+      if d ~= was then was, kind, pick.display = d, nil, opt.fullscreen end
+      if pick.display ~= kind then kind = pick.display sizes, size = ui.resolutions(kind) pick.size = size end
+    end
+    function resolutions() look() return table.concat(sizes, "|") end
+    function picked() look() return pick.display ~= opt.fullscreen or pick.size ~= size end
+    function apply()
+      local w, h = sizes[pick.size + 1]:match("(%d+) x (%d+)")
+      DISPLAY.before = display_now()
+      if kind == WINDOW then opt.window_w, opt.window_h = w, h elseif kind == EXCLUSIVE then opt.screen_w, opt.screen_h = w, h end
+      opt.fullscreen = kind
+      if kind == EXCLUSIVE then ui.open("keep-picture") end
+    end
+    look()
+  ]]></script>
+  <veil/>
+  <box align="center" x="40" right="40" max-width="1240" y="110" height="850" skin="panel">
+    <tab-bar x="30" right="30" y="24" names="GAME|PICTURE|SOUND|CONTROLS"/>
+    <column x="70" right="70" y="150" gap="14">
+      <group if="tab == 1">
+        <choice label="Text speed" key="text_speed" names="Relaxed|Normal|Fast|Instant"/>
+        <choice label="Highlight things to look at" key="highlight" names="Off|On"/>
+        <choice label="Button hints" key="hints" names="Off|On"/>
+      </group>
+      <group if="tab == 2">
+        <choice label="Display" of="{pick}" key="display" names="Window|Borderless full screen|Exclusive full screen"/>
+        <choice label="{pick.display == WINDOW and 'Window size' or 'Resolution'}" of="{pick}" key="size" names="{resolutions()}"/>
+        <item if="picked()" height="50" skin="{focused and 'selected'}" on-click="apply()"><text right="18" y="6" font="semi" size="32" shadow="true" color="gold" text="Apply"/></item>
+        <choice label="Anti-aliasing" key="antialias" names="Off|FXAA|MSAA 4x"/>
+        <choice label="Vertical sync" key="vsync" names="Off|On"/>
+        <choice label="Textures" key="smooth_tex" names="Crisp pixels|Smooth"/>
+        <choice label="Frame rate display" key="fps" names="Off|On"/>
+      </group>
+      <group if="tab == 3">
+        <slider label="Music" key="music" min="0" max="7"/>
+        <slider label="Sound" key="sound" min="0" max="7"/>
+        <choice label="Sound quality" key="smooth_sound" names="Raw|Smooth"/>
+      </group>
+      <group if="tab == 4">
+        <choice label="Controls" key="controls" from="45%" names="Modern + Button Interactions Only|Modern + Click Interactions|Classic Controls"/>
+        <slider label="Mouse speed" key="mouse_speed" min="1" max="10"/>
+      </group>
+      <column if="tab == 4" y="6" height="476">
+        <box height="40">
+          <text size="26" color="gold" shadow="true">Keyboard and mouse</text>
+          <text x="30%" size="26" color="gold" shadow="true">Controller</text>
+        </box>
+        <box each="line in controls()" height="36">
+          <text font="semi" size="29" color="{pad and 'dim' or 'cream'}" shadow="true" text="{line[1]}"/>
+          <text x="30%" y="1" size="27" opacity="{pad and 1 or 0.6}" shadow="true" text="{line[2]}"/>
+          <text x="55%" size="29" color="dim" shadow="true" text="{line[3]}"/>
+        </box>
+      </column>
+      <right-link text="BACK"/>
+    </column>
+  </box>
+  <menu-hints tabs="true"/>
+</screen>

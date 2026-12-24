@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- main.lua also comes here on two other ways, and they go on at once: Free Play at its end, which belongs to no notebook, goes to the main menu, where
+     saving begins again. A mystery of a package goes on to its title or back to the list, see enter_user_case in widgets.xml. -->
+<screen movie="LoadGame*" on-open="if hud.visiting then ui.finish('MainMenu') elseif (tonumber(LuaVar.SlotGame) or 1) > 3 then enter_user_case() end" on-back="ui.finish('SlotMenu')">
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="0.4 0.6 2.5" at="3.6 3.4 1.0"/>
+  <script><![CDATA[
+    -- The first case opens the next four, five solved cases open the last one
+    function open(i)
+      if i == 1 then return true end
+      if i == 6 then return (tonumber(LuaVar.Number_CasesSolved) or 0) > 4 end
+      return yes(LuaVar.Flag_Mys1Solved)
+    end
+    function state(i) return not open(i) and "Locked" or yes(LuaVar["Flag_Mys" .. i .. "Solved"]) and "Case closed" end
+    function begin(i) LuaVar.MysterySelect = i LuaVar.Number_Mystery = i ui.forget_place() ui.finish("TitleScreen_Mystery") end
+    -- The picture shows the case that has the focus
+    function shown() return math.min(focus, 6) end
+    function caption()
+      if open(shown()) then return CASES[shown()].title end
+      return shown() == 6 and "Solve the other five cases to open this one" or "Solve the first case to open this one"
+    end
+    function room() return math.min(760, W - left_margin() - 620) end
+  ]]></script>
+  <side-menu title="Kit's cases" reach="0.7" line="620" top="210" wide="400">
+    <menu-item each="i in 6" text="MYSTERY {i}" note="{state(i)}" off="{not open(i)}" on-click="begin(i)"/>
+    <menu-item text="BACK" on-click="ui.back()"/>
+  </side-menu>
+  <column if="room() > 200" right="130" y="210" width="{room()}">
+    <photo picture="{case_picture(shown())}"><fill if="not open(shown())" color="#0d0805b8"/></photo>
+    <text align="center" y="44" font="type" size="40" color="cream" shadow="true" text="{caption()}"/>
+  </column>
+  <menu-hints/>
+</screen>

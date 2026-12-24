@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Failure: a save slot could not be written or read, or it is damaged. What went wrong is in the game's own texts, see
+     "Saving" in texts.xml. The original stops here for good and asks to switch the DS off; here the player can go on. -->
+<screen movie="Failure*" on-back="ui.focus('quit')">
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="0.4 0.6 2.5" at="3.6 3.4 1.0"/>
+  <script><![CDATA[
+    message = ui.capture(ErrorDisplay):gsub("%s+$", "")
+    damaged = LuaVar.SaveDataResult == LuaVar.SaveDataResult_DataCorrupt
+    writing = not damaged and yes(LuaVar.SaveDataWriting)
+    tries, tried = 0, 0
+
+    -- After a failure at a door, main.lua would come back here for ever. Kit goes through the same door again.
+    function go_on() ui.finish(LuaVar.StateNext == "FailedWrite" and "MainGame" or nil) end
+
+    -- Only the slot that failed is tried again: what is in LuaVar need not belong to any other notebook
+    function save_again()
+      local state = LuaVar.StateNext
+      local ok = SlotSaveInsideFlash(failed_slot())
+      LuaVar.StateNext, LuaVar.ExitFlash = state, 0
+      return ok
+    end
+    function load_again()
+      SlotLoad(GetSlotVariables(failed_slot()), failed_slot())
+      if LuaVar.SaveDataResult == LuaVar.SaveDataResult_Error then return false end
+      -- as main.lua does when the game starts
+      MusicVolumeSet(LuaVar.MusicVolume) SoundVolumeSet(LuaVar.SampleVolume)
+      return true
+    end
+    function try(again) if again() then go_on() else tries, tried = tries + 1, time end end
+
+    function title()
+      if damaged then return failed_slot() > 0 and failed_slot() < 4 and "Damaged notebook" or "Damaged file" end
+      return writing and "Not saved" or "Cannot be opened"
+    end
+    -- The first note, and what stands there after an attempt
+    function retry(again)
+      return { text = "Try again", go = function() try(again) end, failed = tries > 0,
+        note = tries == 0 and "When you have found the cause." or tries == 1 and "That did not work." or "That did not work either." }
+    end
+    quit = { id = "quit", text = "Quit the game", go = ui.quit }
+    function choices()
+      if damaged then
+        quit.note = "The file stays where it is, so that you can make a copy."
+        return { { text = "Go on", note = "The file is deleted.", go = go_on }, quit }
+      elseif writing then
+        quit.note = "What has happened since the last time the game was saved is lost."
+        return {
+          retry(save_again),
+          { text = "Play on without saving", note = "The game goes on trying each time that Kit enters a place.", go = function() ui.play_unsaved() go_on() end },
+          quit }
+      elseif failed_slot() > 0 then
+        return { { text = "Back to the notebooks", go = go_on }, quit }
+      end
+      return { retry(load_again), quit }
+    end
+  ]]></script>
+  <fill color="shade/0.6"/>
+  <column align="center" valign="middle" width="{math.min(940, W - 80)}" padding="50 60 40 60" skin="paper">
+    <text align="center" font="type" size="52" color="ink" text="{title()}"/>
+    <fill y="8" height="2" color="ink/0.35"/>
+    <text y="30" wrap="true" size="34" color="ink" text="{message}"/>
+    <text y="38" wrap="true" size="27" color="ink/0.75" text="{writing and ui.save_path() or ui.save_path(failed_slot())}"/>
+    <column x="-20" right="-20" y="66" gap="6">
+      <item each="c in choices()" id="{c.id}" height="{c.note and 88 or 54}" on-click="c.go()">
+        <fill if="focused" color="gold/0.55"/>
+        <text x="20" y="8" font="semi" size="34" color="red" text="{c.text}"/>
+        <text if="c.note" x="20" y="47" size="27" color="{c.failed and 'red' or 'ink'}" opacity="{c.failed and (time - tried) * 4 or 1}" text="{c.note}"/>
+      </item>
+    </column>
+  </column>
+  <hints><hint action="choose" text="Choose"/></hints>
+</screen>

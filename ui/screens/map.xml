@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen movie="Map*" on-back="back_to_area()">
+  <fill color="shade/0.6"/>
+  <box align="center" width="1000" height="100%">
+    <text y="50" font="type" size="48" color="gold" shadow="true" text="{place_title(LuaVar.AreaCurrent)}"/>
+    <column y="130" width="100%">
+      <photo picture="{place_picture(LuaVar.AreaCurrent)}"/>
+      <item x="-20" y="40" width="140" height="60" on-click="ui.back()"><text x="20" y="10" font="semi" size="36" color="gold" shadow="true">BACK</text></item>
+    </column>
+  </box>
+  <menu-hints/>
+</screen>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpendMoney: nine things that Kit can save up for. What she has bought turns into a painting that she can look at again.
+     The list is SAVINGS in widgets.xml, the texts are in the game's Dialogs_SpendMoney.lua. -->
+<screen movie="SpendMoney" on-back="back_to_area()">
+  <script><![CDATA[
+    DialogLoad("Dialogs_SpendMoney.lua")
+    cards = {}
+    for i, id in ipairs(SAVINGS) do
+      -- "5 cents - Seeds for the garden."
+      local text = str(Dialogs["Money" .. id])
+      local price, what = text:match("^(.-) %- (.*)$")
+      cards[i] = { id = id, cents = tonumber(id), flag = "Flag_Bought" .. tonumber(id), price = price or "", what = what or text }
+    end
+    function bought(c) return yes(LuaVar[c.flag]) end
+    function nothing_bought() for _, c in ipairs(cards) do if bought(c) then return false end end return true end
+
+    -- What Kit thinks about it. at: the card it is about, or nil
+    function remark(line, at)
+      local page = story_page(nil, line)
+      thought = { who = page.who, words = page.words, since = time, at = at }
+    end
+    thought = false
+    if money() < cards[1].cents and nothing_bought() then remark(Dialogs.NotEnoughMoneySaved) end
+    function thinking() return thought and (not thought.at or thought.at == focus) end
+
+    function choose(i, c)
+      if not bought(c) and money() < c.cents then remark(Dialogs.NotEnoughMoneyForThat, i) return end
+      if not bought(c) then
+        ItemTake("Item_Money", c.cents)
+        LuaVar[c.flag] = true
+      end
+      LuaVar.Flag_BoughtSomething = true
+      SAVINGS.last = i
+      FlashShow("SpendMoney_" .. c.id)
+      ui.finish()
+    end
+
+    -- Title and money stand on the left of the cards, or above them in a narrow window
+    function wide() return W >= 1640 end
+    function card() return math.min(330, (W - 180) / 3) end
+    function cards_width() return 3 * card() + 2 * 34 end
+  ]]></script>
+  <fill color="shade/0.6"/>
+  <fill width="{W * 0.5}" from="shade/0.7" to="shade/0"/>
+
+  <group if="wide()">
+    <text x="{left_margin()}" y="100" font="type" size="58" color="gold" shadow="true">Piggy Bank</text>
+    <fill x="{left_margin()}" y="166" width="{W - 200 - cards_width() - left_margin()}" height="3" from="gold" to="gold/0"/>
+    <text x="{left_margin()}" y="196" font="semi" size="40" color="cream" shadow="true" text="Kit has ${MoneyString(money())} saved."/>
+    <!-- a painting hides what stood on the card -->
+    <text if="bought(cards[focus])" x="{left_margin()}" y="272" width="{W - 220 - cards_width() - left_margin()}" wrap="true" size="32" color="cream" text="{cards[focus].price .. '\n' .. cards[focus].what}"/>
+  </group>
+  <group if="not wide()">
+    <box align="center" y="38" width="{cards_width()}" height="60">
+      <text font="type" size="50" color="gold" shadow="true">Piggy Bank</text>
+      <text right="0" y="8" font="semi" size="36" color="cream" shadow="true" text="Kit has ${MoneyString(money())} saved."/>
+      <fill y="62" height="3" from="gold" to="gold/0"/>
+    </box>
+  </group>
+
+  <grid columns="3" gap="34" width="{cards_width()}" x="{wide() and W - 130 - cards_width() or (W - cards_width()) / 2}" y="{wide() and 100 or 130}">
+    <item each="i, c in cards" height="{card() * 0.75}" autofocus="{i == SAVINGS.last}" on-click="choose(i, c)">
+      <group if="bought(c)">
+        <box x="-9" y="-9" right="-9" bottom="-9" skin="paper"/>
+        <image src="{savings_picture(c.id)}"/>
+        <image right="6" bottom="4" width="64" src="menus/spendmoney.tbf#3"/>
+      </group>
+      <box if="not bought(c)" height="100%" skin="paper">
+        <text align="center" y="30" font="type" size="46" color="{money() >= c.cents and 'ink' or 'ink/0.6'}" text="{c.price}"/>
+        <fill x="60" right="60" y="86" height="2" color="ink/0.35"/>
+        <text x="30" right="26" y="102" wrap="true" size="28" color="{money() >= c.cents and 'ink' or 'ink/0.6'}" text="{c.what}"/>
+        <fill if="c.cents > money()" color="shade/0.45"/>
+      </box>
+      <frame if="focused" x="-14" y="-14" right="-14" bottom="-14" thickness="5" color="gold"/>
+    </item>
+  </grid>
+
+  <speech if="thinking() and wide()" align="left" x="{left_margin()}" right="{false}" width="{W - 220 - cards_width() - left_margin()}" bottom="140" min-height="110" who="{thought.who}" words="{thought.words}" shown="{typed(time - thought.since)}"/>
+  <speech if="thinking() and not wide()" bottom="100" min-height="110" who="{thought.who}" words="{thought.words}" shown="{typed(time - thought.since)}"/>
+  <hints>
+    <hint if="bought(cards[focus]) or money() >= cards[focus].cents" action="choose" text="{bought(cards[focus]) and 'Look at it' or 'Buy'}"/>
+    <hint action="back" text="Back"/>
+  </hints>
+</screen>

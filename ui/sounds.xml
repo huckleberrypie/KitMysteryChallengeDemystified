@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What the sound player has to know about the sound files. The files themselves come from the game (musics/ and sounds/), but they
+     hold neither rates nor loops nor the order of a song's parts: the original has these numbers in its program. The formats are
+     described in docs/sound-format.md. F5 in the running game reads this file again.
+
+     <output>      gain: how loud everything is together. The channels of a song can add up to three times what a loudspeaker takes at the
+                   highest volume; what is still too much then is turned down for a moment instead of being cut off.
+     <tap>         sound: what is played at every click, Enter or A in a menu, as at every tap of the original. Without this line it is silent.
+     <song>        id: the number that MusicPlay gets; the scripts call it Music.NAME. order: the parts of the file in the order in
+                   which they are played, from 0; after the last one the song begins again, unless it jumps itself. tempo: a tick
+                   lasts 2.5 / tempo seconds. speed: ticks in a row. Both can be changed by the song.
+     <instrument>  id: the number that the songs use. rate: samples in a second at note 60. loop: the sample at which it goes on
+                   after its end; without it the instrument ends there.
+     <sound>       id: the number that SoundPlay gets; the scripts call it Sounds.NAME. rate, loop: as above. -->
+<sounds>
+  <output gain="0.7"/>
+  <tap sound="38"/>
+
+  <song id="0" name="Theme" file="musics/00.music" tempo="86" speed="3" order="0 1 2 3 4 5 6"/>
+  <song id="1" name="Accomplishment_Screen" file="musics/01.music" tempo="100" speed="3" order="0 1 2 3 4 5"/>
+  <song id="2" name="Conclusion_Cutscene" file="musics/02.music" tempo="68" speed="3" order="0 1 2 3 4 5 1 2 3"/>
+  <song id="3" name="Generic_City" file="musics/03.music" tempo="68" speed="3" order="0 1 2 3 4 5 6 7 8 9 10 11"/>
+  <song id="4" name="Generic_Indoor1" file="musics/04.music" tempo="55" speed="3" order="0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15"/>
+  <song id="5" name="Generic_Indoor2" file="musics/05.music" tempo="55" speed="3" order="0 1 2 3 4 5 6 7 8"/>
+  <song id="6" name="Generic_Outdoor1" file="musics/06.music" tempo="103" speed="3" order="0 1 2 3 4 5 6 5 7 8 9 10 11 1 2 3 4 12 13 12 14"/>
+  <song id="7" name="Generic_Outdoor2" file="musics/07.music" tempo="83" speed="3" order="0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 5 17 18 19 20 21 22"/>
+  <song id="8" name="Hobo_Jungle" file="musics/08.music" tempo="103" speed="3" order="0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17"/>
+  <song id="9" name="Kits_Dresser" file="musics/09.music" tempo="55" speed="3" order="0 1 2 3"/>
+  <song id="10" name="Menu" file="musics/10.music" tempo="86" speed="3" order="0 1 2 3 4 5 6 7"/>
+  <song id="11" name="School_Area" file="musics/11.music" tempo="67" speed="3" order="0 1 2 3 4 5 6 7 8"/>
+  <song id="12" name="Solve_Mode" file="musics/12.music" tempo="76" speed="3" order="0 1 2 3 4 5 6"/>
+
+  <instrument id="0" file="musics/00.sample" rate="22050"/>
+  <instrument id="1" file="musics/01.sample" rate="22050"/>
+  <instrument id="2" file="musics/02.sample" rate="22050"/>
+  <instrument id="3" file="musics/03.sample" rate="25000"/>
+  <instrument id="4" file="musics/04.sample" rate="24000"/>
+  <instrument id="5" file="musics/05.sample" rate="22050" loop="15328"/>
+  <instrument id="6" file="musics/06.sample" rate="25000"/>
+  <instrument id="7" file="musics/07.sample" rate="22050"/>
+  <instrument id="8" file="musics/08.sample" rate="25000"/>
+  <instrument id="9" file="musics/09.sample" rate="24000" loop="17496"/>
+  <instrument id="10" file="musics/10.sample" rate="24000" loop="13976"/>
+  <instrument id="11" file="musics/11.sample" rate="24000" loop="9056"/>
+  <instrument id="12" file="musics/12.sample" rate="24000" loop="7328"/>
+  <instrument id="13" file="musics/13.sample" rate="24000" loop="16280"/>
+  <instrument id="14" file="musics/14.sample" rate="24000" loop="22824"/>
+  <instrument id="15" file="musics/15.sample" rate="24000" loop="7000"/>
+  <instrument id="16" file="musics/16.sample" rate="24000" loop="13248"/>
+  <instrument id="17" file="musics/17.sample" rate="24000" loop="9824"/>
+  <instrument id="18" file="musics/18.sample" rate="24000" loop="15608"/>
+  <instrument id="19" file="musics/19.sample" rate="24000" loop="11784"/>
+  <instrument id="20" file="musics/20.sample" rate="44100" loop="15040"/>
+  <instrument id="21" file="musics/21.sample" rate="22050" loop="17744"/>
+  <instrument id="22" file="musics/22.sample" rate="11025" loop="17408"/>
+  <instrument id="23" file="musics/23.sample" rate="17498" loop="5104"/>
+  <instrument id="24" file="musics/24.sample" rate="22050" loop="3616"/>
+  <instrument id="25" file="musics/25.sample" rate="22050"/>
+
+  <sound id="0" name="bird_01" file="sounds/00.sample" rate="22050"/>
+  <sound id="1" name="bird_02" file="sounds/01.sample" rate="22050"/>
+  <sound id="2" name="bird_03" file="sounds/02.sample" rate="22050"/>
+  <sound id="3" name="bird_04" file="sounds/03.sample" rate="22050"/>
+  <sound id="4" name="bird_05" file="sounds/04.sample" rate="22050"/>
+  <sound id="5" name="bush_01" file="sounds/05.sample" rate="18154"/>
+  <sound id="6" name="bush_02" file="sounds/06.sample" rate="18154"/>
+  <sound id="7" name="bush_03" file="sounds/07.sample" rate="18154"/>
+  <sound id="8" name="change_clothes" file="sounds/08.sample" rate="22050"/>
+  <sound id="9" name="chicken_01" file="sounds/09.sample" rate="16384"/>
+  <sound id="10" name="chicken_02" file="sounds/10.sample" rate="16384"/>
+  <sound id="11" name="chicken_03" file="sounds/11.sample" rate="16384"/>
+  <sound id="12" name="city_bell" file="sounds/12.sample" rate="18154"/>
+  <sound id="13" name="city_dog" file="sounds/13.sample" rate="11025"/>
+  <sound id="14" name="city_dog_02" file="sounds/14.sample" rate="16000"/>
+  <sound id="15" name="confront_success" file="sounds/15.sample" rate="18154"/>
+  <sound id="16" name="dog_medl" file="sounds/16.sample" rate="18154"/>
+  <sound id="17" name="dog_small" file="sounds/17.sample" rate="18154"/>
+  <sound id="18" name="door_open" file="sounds/18.sample" rate="22050"/>
+  <sound id="19" name="egg_drop" file="sounds/19.sample" rate="11025"/>
+  <sound id="20" name="egg_pickup" file="sounds/20.sample" rate="11025"/>
+  <sound id="21" name="evidence" file="sounds/21.sample" rate="18154"/>
+  <sound id="22" name="evidence_add" file="sounds/22.sample" rate="26050"/>
+  <sound id="23" name="evidence_open" file="sounds/23.sample" rate="26050"/>
+  <sound id="24" name="evidence_take" file="sounds/24.sample" rate="26050"/>
+  <sound id="25" name="evidence_turnpage" file="sounds/25.sample" rate="22050"/>
+  <sound id="26" name="horn01" file="sounds/26.sample" rate="16000"/>
+  <sound id="27" name="horn02" file="sounds/27.sample" rate="16000"/>
+  <sound id="28" name="money" file="sounds/28.sample" rate="27000"/>
+  <sound id="29" name="pages_rustling" file="sounds/29.sample" rate="22050"/>
+  <sound id="30" name="typewriter_key01" file="sounds/30.sample" rate="22050"/>
+  <sound id="31" name="typewriter_key02" file="sounds/31.sample" rate="22050"/>
+  <sound id="32" name="typewriter_key03" file="sounds/32.sample" rate="22050"/>
+  <sound id="33" name="typewriter_key_space" file="sounds/33.sample" rate="22050"/>
+  <sound id="34" name="woman_crying" file="sounds/34.sample" rate="16000"/>
+  <sound id="35" name="menu_back" file="sounds/35.sample" rate="22050"/>
+  <sound id="36" name="menu_move" file="sounds/36.sample" rate="22050"/>
+  <sound id="37" name="menu_select" file="sounds/37.sample" rate="22050"/>
+  <sound id="38" name="on_tap" file="sounds/38.sample" rate="16000"/>
+  <sound id="39" name="gift_unwrapped" file="sounds/39.sample" rate="16000"/>
+  <sound id="40" name="sfx_eggbreak" file="sounds/40.sample" rate="28000"/>
+  <sound id="41" name="sfx_coin" file="sounds/41.sample" rate="8000"/>
+</sounds>

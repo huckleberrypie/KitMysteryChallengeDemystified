@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Comes after a change to the exclusive full screen. If the monitor shows nothing with it, nobody can answer, and the picture goes back by itself. -->
+<screen on-tick="if left() == 0 then undo() end" on-back="undo()">
+  <script><![CDATA[
+    SECONDS = 15
+    function left() return math.max(0, math.ceil(SECONDS - time)) end
+    function undo() if DISPLAY.before then display_set(DISPLAY.before) DISPLAY.before = nil ui.close() end end
+  ]]></script>
+  <fill color="shade/0.6"/>
+  <box align="center" valign="middle" x="40" right="40" max-width="820" height="360" skin="panel">
+    <column x="60" right="60" y="44" gap="10">
+      <text font="type" size="44" color="gold" shadow="true">Keep this picture?</text>
+      <text wrap="true" size="30" color="cream" text="Without an answer it goes back to what it was in {left()} {left() == 1 and 'second' or 'seconds'}."/>
+      <menu-item y="24" text="Go back" on-click="undo()"/>
+      <menu-item text="Keep it" on-click="DISPLAY.before = nil ui.close()"/>
+    </column>
+  </box>
+  <menu-hints/>
+</screen>

@@ -1,0 +1,169 @@
+# Roadmap for the native client
+
+State of 2026-12-24. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
+
+## Approach
+
+- **Reimplement the engine, keep the content.** The original scripts, models, textures and texts are loaded as they are. Only the engine is new.
+- **C and Zig.** The source is C23, built with `zig build`. SDL3 handles window and input, OpenGL 3.3 draws. All OpenGL calls are in one file, so another graphics API can replace it.
+- **30 Hz logic, 60 fps picture.** Every constant of the 15 Hz original is rescaled. Each frame interpolates positions, camera and animation between two ticks.
+- **Compare with the original.** Where exact behaviour matters, the original ARM code runs in an emulator and the port has to match its trace.
+
+## Interface design
+
+The goal is one interface that looks as if the game had always had it.
+
+1. **Menus stand in the game world.** The main menu is a camera in Kit's attic. A menu opened during play keeps the current room behind it. Nothing cuts to a flat background.
+2. **One visual language, taken from the story.** Kit writes on a typewriter, so titles use a typewriter face. Things she holds are paper: dialog, clue book, evidence, questions. Game menus are dark panels with thin gold lines, close to the two sample screenshots.
+3. **The original paintings are used as pictures.** Case illustrations and maps appear as framed prints. They look good at that size. The small DS buttons and frames are not reused.
+4. **Information sits where the player looks.** The name of a thing appears on the thing. The second screen's buttons became keys with small hints.
+5. **The scripts do not know.** Each native screen answers for one SDF name and sets the same variables. Screens can be replaced one by one.
+6. **Screens are data.** Each one is an XML file with small pieces of Lua, in [ui](../ui/README.md). Layout, texts, colours and behaviour can be changed while the game runs. The C code only knows elements, not screens.
+
+| | |
+|---|---|
+| ![Title](images/title.png) | ![Main menu](images/menu-main.png) |
+| ![Cases](images/menu-cases.png) | ![Dialog](images/dialog.png) |
+| ![Closer look](images/closer-look.png) | ![Evidence](images/evidence.png) |
+| ![Ending of a case](images/ending.png) | ![Score sheet](images/score-sheet.png) |
+| ![Piggy bank](images/piggy-bank.png) | ![Chicken coop](images/chicken-coop.png) |
+
+## Done: vertical slice
+
+| Part | Evidence |
+|---|---|
+| All area models load, and external `.dss` files too | 24 areas seen in screenshots; 174 models checked |
+| Original scripts run | All 274 files load |
+| Taps, items, traps, dialogs, cutscenes, area changes | Every target and trap in all 24 areas, for each of the 6 mysteries: 1,246 taps and 503 traps, none hangs. Again in three rounds with story progress kept: 3,346 taps and 1,484 traps. The only script error is a bug of the original. |
+| Player controller | Matches the ARM code in 801 of 801 ticks |
+| 60 fps, 30 Hz | Measured: 360 frames and 179 ticks in 6 s; Kit and the camera move in every frame |
+| Logos of THQ, Webfoot and American Girl, then the title in front of the blurred attic | The logos are the pictures of the original `Intro.tbf`. PNG files in `ui` can take their place, tested with wide, tall, clear, empty and damaged ones. The logo of the port, with its shadow, was compared with the picture that Edge makes of it. |
+| Main menu, slots, cases, title, pause, options, clue book, evidence with solve mode, questions, trunk, map, credits, conversation log | Seen in screenshots |
+| Live view of Kit in the trunk | She stands in the room with the outfit that is selected, and can be turned. All outfits seen, in five window shapes. |
+| Window, borderless and exclusive full screen, resolutions; FXAA or MSAA | Choosing, applying, keeping and going back tested in hidden windows. The real change of the monitor to exclusive full screen has not been tried yet. The three kinds of anti-aliasing were compared in enlarged pictures. |
+| The interface fits every window | 61 views of all screens and all 1,810 texts of the tours, each in 7 shapes from 1:1 to 32:9: nothing sticks out or overlaps. One title in the evidence screen needed a second line in a square window. |
+| No console window; `--dev` and `--devtilde` | Commands typed into a real console window, through a pipe and in the game. Letters typed there do not reach the game. |
+| Interface in XML files | 55 pictures of all screens compared with the version that was written in C: 54 are equal except for shifts of one pixel, one differs on purpose (Escape now returns to where a menu was opened). Mouse, keys, typing, live reload and messages for broken files tested. |
+| Endings of all six cases, the sheet after a case, the final score sheet | All 41 pages compared with the frames of the original movies. All six endings reached through the original confrontation scripts and followed to the list of cases. A solved case was saved, loaded and its ending opened again. |
+| Piggy bank with its nine cards | All cards opened and read to the end. Buying, too little money, looking at a card again and the way back to the attic tested. |
+| Chicken coop | Places, sizes and rules are taken from the ARM code: new eggs, basket, breaking. Tested with mouse, keyboard and controller, with 0 to 20 eggs, and through the coop door in all six mysteries. Feeding is a scene of the original scripts; seven feedings gave the empty sack. |
+| Game files from `FileSystem.pak`, or loose, in the folder `gamedata` | All 144 tours and 55 pictures are the same from the archive as from loose files, and both are equally fast. A loose file replaces the one in the archive. |
+| `kit-extract` takes the files out of the ROM | All 2,029 files compared with the output of the Python tool. 800 damaged archives and ROMs: each one refused or read, no crash. |
+| `kit-dstex` turns textures into PNG files and back | All 1,411 textures of the unpacked game: the PNG files are equal to those of the Python tool, and back as textures they show the same pixels in the same format. 4,000 damaged files: each one refused or read, no crash. |
+| Save and load | Saved, then read back in a new process |
+| `Failure`: a notebook cannot be written or read, or is damaged | Provoked with blocked, damaged and missing files: at a door, on the way back from another screen, with a new notebook, in the options and at the start. Each choice followed to the end. Kit enters the place only once and stands where she was. |
+| Three kinds of control: mouse turns the view and buttons use things; mouse points and clicks (default); Classic Controls | The mouse view was logged in every drawn frame: it turns by exactly what the mouse moved, also when it changes to Kit's eyes and back. All 144 tours give the same result with it. The 55 pictures are unchanged with the default kind, except for the options. Not tried yet with a real mouse for longer. |
+| Pictures of controller buttons from ControllerImage | Prompts, conversations and options seen with all three sets. Recognition tested with 22 virtual controllers, 19 with the USB numbers of real models and 3 with unknown ones, and with one real XInput controller. |
+| Camera-relative movement, with the original steering under "Classic Controls" | Eight directions, doors, camera jumps and walls tested. 1,080 steps in random directions in 12 areas: Kit never got stuck. With Classic Controls, 240 positions in 4 areas are equal to those of the version before. |
+| Texts about the stylus, the Touch Screen and DS buttons | 18 replacements and 4 names in `ui/texts.xml`. All text constants of the 274 scripts are checked for leftovers. |
+| Controller | Every action has a button. Prompts and dialog lines show the buttons of the device used last. Tested with virtual Xbox, PlayStation and Nintendo controllers that send real SDL events, next to a second controller, and with unplugging. |
+| Everything can be used with a controller | All 1,072 people and things in all areas and mysteries: 1,008 from in front of them, the other 64 with the closer look (hold LT, or Z or the middle mouse button). These are 12 different things, and the automated player has used each of them with every kind of controls. |
+| The camera behind Kit stays below the ceiling, and cuts less open in front of it | A player who wanders and looks about at random, in all 24 areas. Frames in which the camera sees through a wall or a ceiling: 12.1 % before, 3.2 % now. If the player always pushes the camera up: 40.3 % and 7.2 %. Kit's way was the same before and after, also on 822 walks over stairs and slopes. What is left are mostly walls, doors and furniture beside the camera that do not stop Kit. |
+| The camera behind Kit moves in and out gently | The same player, in all 24 areas, with mouselook, old and new version side by side. Steps of more than 0.4 units from one picture to the next: 29 a minute before, 9 now; in the attic 49 and 13. Most of what is left are steps in front of something that hides Kit. The camera sees through walls as often as before (3.8 and 3.9 % of the frames) and is 9 % closer to Kit on average. Kit's way was the same with every kind of controls, and with Classic Controls the camera was, too. It takes 0.018 ms per tick on this PC, before 0.012 ms. |
+| People and animals are in Kit's way, as in the original | Somebody who walks straight at a person, from 24 sides, slowly and running: 33,952 times in 209 scenes, which are all places in all mysteries and the stops of the walkthroughs. Kit never got into anybody and never got stuck. From inside a person, where a script could put her, she can always walk out. Every person, thing and door that she could reach before can still be reached. The camera does not take notice of people, as before. What it costs is too little to measure: 0.010 ms per tick on this PC with and without people. |
+| Recording programs recognise the game | The program was called `kit.exe`, and the driver of NVIDIA took it for its own Omniverse Kit. ShadowPlay did not attach itself to it. The same file with another name is recognised as a game, so it is called `kit-mystery.exe` now. File properties name the game and its version. Attaching was tested with ShadowPlay 11.0.9; a recording has not been made yet. |
+| Memory stays level | 264 places entered in a row: 7 to 8 MB of models, textures, pictures and scripts in every place (since then 0.2 to 0.5 MB of music and sounds have been added), and the same process size at the end as at the start. Before, everything stayed loaded. All tours and screens repeated with a build that overwrites released models. |
+| Typed answers work with the keyboard of a console | All four questions of Aunt Millie accept single letters and whole texts. Opening, closing and opening again were tested with a stand-in for the Vita's keyboard. |
+| Music and sounds, from the original files | All 13 songs recorded from beginning to end and compared with a second player that was written straight from the ARM code: correlation 0.999 or more. Ambient sounds recognised in recordings of all eight outdoor areas. Taps in menus, typewriter keys and breaking eggs sound as in the original. Tested without a loudspeaker, with a stand-in and with the real Windows driver at an inaudible level, and with 12 sets of damaged files. Connecting a loudspeaker while the game runs has not been tried yet. Formats: [sound-format.md](sound-format.md). |
+| Shadows under the characters | One soft picture (`ui/shad_ped.dstex`), laid onto the floor triangles under the feet. Seen on floors, carpets, slopes, stairs and grass, under Kit, other people, Inky and chickens. Up to 0.02 ms per character and frame on this PC. Size and strength are in `ui/theme.xml`. |
+| Options are remembered, with the volumes | Set, then read back in a new process |
+| Packages (mods) with three samples | 83 good, wrong and hostile packages, damaged files, saving with and without a package, F5. Without packages, all pictures and tours are as before. See [modding-plan.md](modding-plan.md#how-it-was-tested). |
+| Mysteries of packages | The sample mystery is played automatically from the list to the ending, straight and with every mistake first. Notebooks and mysteries were played in turn, and nothing of one appeared in the other. |
+| Mystery 1 | Played from start to end by hand, without noticeable problems |
+| Mysteries 2 to 6 can be finished | The automated player reaches all five endings with controller input only, also with Classic Controls, in another order, and after wrong accusations, wrong evidence and wrong answers. 15 runs to an ending, no script error and no dead end. Together with the tours they run 70 to 82 % of the script code of each of these mysteries. |
+
+**Not tested yet:** playing mysteries 2 to 6 by hand, and running on Linux or macOS. The camera has not been compared with the original.
+
+## What is left
+
+Size: S is a small, contained job. M touches several systems. L needs research or a lot of content.
+
+### 1. Complete one mystery
+
+Goal: mystery 1 can be played from the title to the ending. Reached on 2026-12-22. All screens of the original exist.
+
+| Task | Size | Note |
+|---|---|---|
+| Test every outfit | S | The orange dress appears only after a flag is set |
+
+### 2. Sound
+
+Goal: everything that the original plays can be heard. Reached on 2026-12-23. The formats turned out to be simple; they are described in [sound-format.md](sound-format.md).
+
+| Task | Size | Note |
+|---|---|---|
+| Listen to the game | S | Nobody has heard the client next to the original yet. Worth a check: the balance of music and sounds, and the places of the instruments between left and right. |
+| Sounds that the original has but never plays | S | 16 recordings, for example for moving in menus, opening doors and the evidence screen. Using them would be an addition, so it needs a decision. |
+| Fade between songs | S | The original changes at once, and so does the client |
+
+### 3. Fidelity
+
+| Task | Size | Note |
+|---|---|---|
+| Trace the original camera and compare | M | Same method as for the controller |
+| Item highlight colours | S | The rhythm is known, the two colours are a guess |
+| Compare all areas with emulator screenshots | M | Lighting and transparency |
+
+### 4. A modern feel
+
+| Task | Size | Note |
+|---|---|---|
+| Let Kit turn when she touches a wall with Classic Controls | S | A weakness of the original. The default controls do not have it. The automated player ran into it five times in 24 minutes and had to step back. |
+| Click to walk | M | Useful with a mouse. Needs path finding. |
+| Item pictures in the evidence screen | S | The client can read `AdvancedSprites/evidenceinventory.bin` now, it holds the eggs, coins, parcels and drawings. The `.ipf` files are only partly understood. |
+| Key bindings, text size, colour-blind check | M | |
+| Better names for things on the screen | S | They are made from the names in the scripts, so some are odd: "Chest ODrawers", "Footprints Placeholder". Can be done in `ui/texts.xml`. |
+
+### 5. Other mysteries
+
+| Task | Size | Note |
+|---|---|---|
+| Play mysteries 2 to 6 by hand | L | They can be finished. What is left to see is wording, camera, sound and timing. |
+| Walkthrough of mystery 1 for the automated player | S | So that later changes cannot break it unnoticed |
+| Walkthroughs for the errands | S | The butcher's deliveries, Uncle Hendrick's tea, soap and meat, Sawyer's note, the eggs |
+| Minigames from the menu | M | |
+
+### 6. Release
+
+| Task | Size | Note |
+|---|---|---|
+| Packages for Windows, Linux and macOS | M | macOS must be built with Apple's SDK |
+| Automatic builds and tests | S | The test commands exist |
+| Put the project under version control | S | There is no repository yet. Best done first. |
+
+### 7. Mods
+
+Packages can replace files, change rules, and add places, people, outfits and mysteries: [modding guide](modding-guide.md). The reasons and all details of what is left are in [modding-plan.md](modding-plan.md).
+
+| Task | Size | Note |
+|---|---|---|
+| Extra spots, cameras and doors in original areas | M | |
+| Skipping a scene, people on moving objects, unused commands of the original | M | |
+| Songs and sounds of their own, `.wav`, `.ogg`, MIDI | M | |
+| PNG textures for models, long movements in the Blender export | M | |
+
+### 8. PS Vita
+
+Feasible according to the tests so far. The plan is in [vita-port-plan.md](vita-port-plan.md). Only a part of the shared improvements is built.
+
+| Task | Size | Note |
+|---|---|---|
+| Shared improvements | S | Memory, texture lookup and text input for the on-screen keyboard of the system are done. Left: interrupted saves. |
+| First picture and measurement on a real console | M | Decides whether the port goes on |
+| Playable version | M | Buttons, touch, larger text |
+
+Left out on purpose: the wireless multiplayer screens and the DS firmware features.
+
+## Decisions for you
+
+1. **Steering.** Decided on 2026-12-22: camera-relative movement is the default, and the original steering is the option "Classic Controls". Since 2026-12-23 there is a third kind, in which the mouse turns the view.
+2. **Bugs in the original scripts.** Decided on 2026-12-22: they are fixed in `ui/patches.lua`, and the game files stay untouched. Two are fixed so far: the $7.00 card of the piggy bank, which was not saved, and the tap on Charlie in mystery 5, which stopped with an error.
+3. **Textures.** Pixels are crisp by default, with smoothing as an option. Upscaled textures would be possible later, but they are a separate art project.
+4. **Mods.** Built on 2026-12-23 with the recommended answers. They are listed at the end of [modding-plan.md](modding-plan.md#decisions-for-you) and can still be changed.
+
+## Risks
+
+- **Story logic.** A wrong result in a condition does not raise an error. The automated player notices it if it blocks the way to an ending. If it only leads to the wrong conversation, just playing by hand, or comparing with the original, will show it.
+- **Rights.** The client contains no game data and must stay that way. That includes replacements for the company logos: players add them, or a separate repository offers them. It is released under the GNU GPL v3 (`LICENSE`). The bundled fonts, pictures and libraries have free licences. Open before a release:
+  - `irdkwia/webfoot-ds-pak` has no licence (checked on 2026-12-23). The unpacking code in `src/pak.c` follows it, and `tools/webfoot/compression.py` is an unchanged copy. Its author has to agree, or add a licence.
+  - `THIRD-PARTY-LICENSES.txt` has the licence texts of the libraries and was made for the Windows version. For Linux or macOS, check what the build adds there.

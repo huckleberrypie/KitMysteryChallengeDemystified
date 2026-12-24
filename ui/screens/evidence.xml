@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Everything Kit has found. When she confronts somebody, the player picks three pieces here as proof; a mystery of a package can ask for another number. -->
+<screen movie="EvidenceInventory*" tabs="4" on-back="leave()">
+  <script><![CDATA[
+    TABS = { { "Testimony", "testimony" }, { "Facts", "fact" }, { "Physical", "physical" }, { "Kit's Stuff", "stuff" } }
+    solving = yes(LuaVar.ConfrontationEnding)
+    needed = user_case() and user_case().proofs or 3
+    WORDS = { "one", "two", "three", "four", "five", "six", "seven", "eight", "nine" }
+    found = { {}, {}, {}, {} }
+    picked = {}
+
+    _G.Dialogs = {}
+    DialogLoad("Dialogs_Inventory.lua")
+    dofile("Scripts\\Scripts_Inventory.lua")
+    local group = { Testimony = 1, Fact = 2, Physical = 3 }
+    for _, id in ipairs(InventoryItemNames or {}) do
+      local count = tonumber(LuaVar["Item_" .. id]) or 0
+      if count > 0 then
+        local function get(what) return InventoryItems[id .. "_" .. what] end
+        table.insert(found[group[get("Type")] or 4], { id = id, label = str(get("Label")), text = str(get("Description")), proof = get("Proof"), count = count })
+      end
+    end
+
+    function amount() local n = 0 for _ in pairs(picked) do n = n + 1 end return n end
+    function pick(item)
+      if not solving or tab == 4 then return end
+      if picked[item] then picked[item] = nil elseif amount() < needed then picked[item] = true end
+    end
+    function present()
+      local right = {}
+      for t = 1, 4 do for _, item in ipairs(found[t]) do if picked[item] and item.proof then table.insert(right, item.id) end end end
+      LuaVar.EvidenceCorrectPlayerSelections = right
+      LuaVar.EvidenceCorrect = #right == needed and 1 or 0
+      LuaVar.ConfrontationCanceled = 0
+      ui.finish()
+    end
+    function leave()
+      if solving then LuaVar.ConfrontationCanceled = 1 LuaVar.EvidenceCorrect = 0 end
+      ui.finish()
+    end
+    function money() local m = tonumber(LuaVar.Item_Money) or 0 return string.format("$%d.%02d", math.floor(m / 100), m % 100) end
+  ]]></script>
+  <fill color="shade/0.55"/>
+  <box align="center" x="40" right="40" max-width="1400" height="100%">
+    <text y="40" font="type" size="52" color="gold" shadow="true" text="{solving and 'Prove it: choose ' .. WORDS[needed] or 'Evidence'}"/>
+    <text right="0" y="50" font="type" size="40" color="cream" shadow="true" text="{money()}"/>
+    <row x="0" right="0" y="92" height="58">
+      <zone each="i, t in TABS" grow="1" on-click="tab = i">
+        <fill x="6" right="6" y="{i == tab and 0 or 10}" bottom="-4" color="{i == tab and t[2] or t[2] .. '*0.62'}"/>
+        <text align="center" y="{i == tab and 12 or 22}" font="type" size="30" color="ink" text="{t[1]}"/>
+      </zone>
+    </row>
+    <box x="0" right="0" y="150" bottom="110" skin="paper">
+      <fill height="10" color="{TABS[tab][2]}"/>
+      <column x="34" y="40" width="46%" padding="0 34 0 0" gap="2">
+        <text if="#found[tab] == 0" x="16" height="58" size="32" color="ink/0.6">Nothing here yet.</text>
+        <item each="item in found[tab]" height="46" on-click="pick(item)">
+          <fill if="focused" color="{TABS[tab][2]}/0.9"/>
+          <box if="solving and tab ~= 4" x="16" y="12" width="22" height="22">
+            <fill color="ink"/>
+            <fill x="3" y="3" right="3" bottom="3" color="{picked[item] and 'red' or 'paper'}"/>
+          </box>
+          <text x="{solving and tab ~= 4 and 52 or 16}" y="5" size="32" color="ink" text="{item.label}"/>
+          <text if="item.count > 1" right="20" y="8" font="semi" size="28" color="ink/0.7">x {item.count}</text>
+        </item>
+        <item if="solving" y="20" height="46" disabled="{amount() ~= needed}" on-click="present()">
+          <fill if="focused" color="{TABS[tab][2]}/0.9"/>
+          <text x="16" y="5" font="semi" size="32" color="{amount() == needed and 'red' or 'ink/0.4'}">Present the evidence</text>
+        </item>
+        <item height="46" on-click="ui.back()">
+          <fill if="focused" color="{TABS[tab][2]}/0.9"/>
+          <text x="16" y="5" font="semi" size="32" color="red" text="{solving and 'Never mind' or 'Back'}"/>
+        </item>
+      </column>
+      <box x="46%" right="0" y="0" bottom="0">
+        <fill x="24" width="2" y="40" bottom="40" color="ink/0.25"/>
+        <group each="i, item in found[tab]" if="i == focus">
+          <column x="60" right="60" y="46" gap="20.8">
+            <text wrap="true" font="type" size="36" color="ink" text="{item.label}"/>
+            <text wrap="true" size="32" color="ink" text="{item.text}"/>
+          </column>
+        </group>
+      </box>
+    </box>
+  </box>
+  <menu-hints tabs="true"/>
+</screen>

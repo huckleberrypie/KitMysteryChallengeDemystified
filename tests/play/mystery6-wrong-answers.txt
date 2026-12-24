@@ -1,0 +1,166 @@
+# Mystery 6, but every question gets a wrong answer first. The person has to ask it again, and the right answer still has to count.
+# Where a list loses the answers that have been used, only one is left at the end, so that one is right at once.
+start 6
+expect V.Flag_Mys6OpeningScene
+go Hallway
+
+# Aunt Millie: two words, then the pies
+go Diningroom
+tap AuntMillie
+answer Chicken
+tap AuntMillie
+answer Wholesome
+tap AuntMillie
+answer Eggs
+tap AuntMillie
+answer Dozens
+expect V.Flag_Mys6AuntMillieDozensCorrect
+go Hallway
+go Diningroom
+tap AuntMillie
+answer Pound
+tap AuntMillie
+answer Half Pound
+tap AuntMillie
+answer Two
+tap AuntMillie
+answer Three
+tap AuntMillie
+answer 8.5
+tap AuntMillie
+answer 7.5
+expect V.Flag_Mys6AuntMilliePieStripesCorrect
+
+go Livingroom
+tap UncleHendrick
+answer John Adams
+tap UncleHendrick
+answer James Madison
+tap UncleHendrick
+answer Penny
+tap UncleHendrick
+answer Quarter
+tap UncleHendrick
+answer 31
+tap UncleHendrick
+answer 30
+tap UncleHendrick
+answer Richmond
+tap UncleHendrick
+answer Trenton
+tap UncleHendrick
+answer $35.00
+tap UncleHendrick
+answer $50.00
+expect V.Flag_Mys6UHRiddle5
+
+go SleepingPorch
+tap Dad
+answer Tomorrow
+tap Dad
+answer Yesterday
+answer Yesterday
+tap Dad
+answer Today
+answer Today
+tap Dad
+answer Tomorrow
+tap Dad
+answer Glue
+tap Dad
+answer Paint
+expect V.Flag_Mys6DadPaintCorrect
+
+go BackYard
+tap Will
+answer 4
+tap Will
+answer 11
+expect V.Flag_Mys6WillGardenCorrect
+
+go FrontYard
+
+# Stirling's paper route and Charlie's letters
+tap Stirling
+answer Central & Ludlow
+tap Stirling
+answer Hamilton & Spring Grove
+answer Central & Ludlow
+tap Stirling
+answer Hamilton & Spring Grove
+answer Abbot & Colerain
+tap Stirling
+answer Abbot & Spring Grove
+answer Abbot & Colerain
+tap Stirling
+answer Abbot & Spring Grove
+expect V.Flag_Mys6StirlingPaperRouteCorrect
+tap Mailbox
+answer X
+tap Mailbox
+answer R
+tap Mailbox
+answer Z
+tap Mailbox
+answer N
+expect V.Flag_Mys6CharlieLetter2Correct
+
+go RuthieStreet
+tap Ruthie
+answer Blue
+tap Ruthie
+answer White
+answer Yellow
+tap Ruthie
+answer Pink
+answer Yellow
+tap Ruthie
+answer Blue
+answer Yellow
+tap Ruthie
+answer Yes
+tap Ruthie
+answer Are You Asleep
+expect V.Flag_Mys6RuthieAsleepCorrect
+
+go RogerStreet
+tap Roger
+answer Your Hat
+tap Roger
+answer Your Breath
+expect V.Flag_Mys6RogerRiddleCorrect
+
+go School_Outside
+tap Kate
+answer Small, New, Metal Skates
+tap Kate
+answer Big, Old, Metal Skates
+answer Small, New, Metal Skates
+tap Kate
+answer Small, Old, Wooden Skates
+answer Small, New, Metal Skates
+tap Kate
+answer Big, Old, Wooden Skates
+answer Small, New, Metal Skates
+expect V.Flag_Mys6SkatesRiddleCorrect
+
+# The girls leave and Jacob comes while Kit is somewhere else
+go School_Hall
+go School_Outside
+tap Jacob
+answer 1st Base
+tap Jacob
+answer Pitcher
+answer 1st Base
+tap Jacob
+answer 3rd Base
+answer 2nd Base
+tap Jacob
+answer 1st Base
+answer 2nd Base
+expect V.Flag_Mys6BBallRiddleCorrect and V.Flag_Mys6Over
+
+# Home to the desk
+go Attic
+tap Desk
+ends 6

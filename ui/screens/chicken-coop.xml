@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ChickenCoop: collecting eggs. Kit drags them from the nests into the basket; an egg that is moved too fast breaks.
+     Eggs that are left stay in their nests until the next visit: LuaVar.Number_EggSlotsFull has one bit for each nest.
+     How many new eggs there are and what they can take is set in the game's balance.lua. -->
+<screen movie="ChickenCoop" on-back="leave()" on-tick="tick()">
+  <script><![CDATA[
+    -- Places are in pixels of the original picture of the nests, those of an egg mean the upper left corner of its picture
+    WIDTH, HEIGHT = 256, 192
+    NESTS = {
+      { 96, 2 }, { 73, 25 }, { 85, 54 }, { 105, 30 }, { 115, 53 }, { 210, 50 }, { 206, 27 }, { 179, 53 }, { 165, 30 }, { 186, 9 },
+      { 100, 99 }, { 124, 115 }, { 97, 151 }, { 75, 126 }, { 102, 128 }, { 181, 99 }, { 209, 110 }, { 185, 122 }, { 206, 137 }, { 176, 144 },
+    }
+    -- left, top, right, bottom
+    EGG = { 3, 6, 30, 27 }
+    BASKET = { 6, 18, 64, 167 }
+    BACK = { 5, 170, 65, 191 }
+    -- Pixels per second: an egg that slides to its place in the basket; the hand that is moved with keys or a stick, and in a hurry
+    GLIDE, WALK, RUN = 240, 150, 390
+    -- Seconds that a broken egg can be seen, and when it begins to blink
+    GONE, BLINK = 1, 1 / 3
+    TICK = 1 / 30
+
+    -- The original counted 60 steps in a second, and an egg broke if it was moved this far in one of them.
+    -- No stick can be flicked like that, so the hand breaks an egg at a fifth of it: when it carries one in a hurry.
+    function too_fast() return LuaVar.EggBreakSpeed * 60 / (by_hand and 5 or 1) end
+
+    function full(i) return math.floor((LuaVar.Number_EggSlotsFull or 0) / 2 ^ (i - 1)) % 2 == 1 end
+    function fill(i, on)
+      if full(i) ~= on then LuaVar.Number_EggSlotsFull = (LuaVar.Number_EggSlotsFull or 0) + (on and 1 or -1) * 2 ^ (i - 1) end
+    end
+    -- The hens lay some eggs for every new thing that has happened to Kit since the last visit
+    local before = LuaVar.Number_EggFlagCount or 0
+    local news = math.max(0, math.floor((TrueFlagCount() - before) / LuaVar.NewEggInterval))
+    LuaVar.Number_EggFlagCount = before + news * LuaVar.NewEggInterval
+    for _ = 1, news * LuaVar.NewEggSetSize do
+      local empty = {}
+      for i = 1, #NESTS do if not full(i) then table.insert(empty, i) end end
+      if #empty == 0 then break end
+      fill(empty[Random(#empty)], true)
+    end
+
+    -- eggs are in the order in which they are drawn. nest: where it was laid, done: when it was put into the basket, broken: when it broke
+    eggs = {}
+    for i, nest in ipairs(NESTS) do if full(i) then table.insert(eggs, { nest = i, x = nest[1], y = nest[2] }) end end
+    collected = 0
+    row = math.min(23, 124 / math.max(1, math.ceil(#eggs / 2) - 1))
+    function left_over() local n = 0 for _, e in ipairs(eggs) do if not e.done and not e.broken then n = n + 1 end end return n end
+
+    -- The picture in the window, with the sheet beside it, or below it in a narrow window
+    function wide() return W >= 1500 end
+    function scale() return wide() and math.min((W - 680) / WIDTH, 880 / HEIGHT) or math.min((W - 120) / WIDTH, 690 / HEIGHT) end
+    function left() return (W - WIDTH * scale() - (wide() and 540 or 0)) / 2 end
+    function top() return wide() and (1080 - HEIGHT * scale()) / 2 - 30 or 50 end
+    function mouse() return (pointer.x - left()) / scale(), (pointer.y - top()) / scale() end
+
+    held, grab = false, { 0, 0 }     -- the egg that is being carried, and where it was taken
+    hand = { x = 150, y = 96, was_x = 150, was_y = 96, vx = 0, vy = 0 }
+    by_hand = pad and true or false  -- keys or a stick instead of the mouse
+    pointed = false
+    ticked = 0
+    last_x, last_y = mouse()
+
+    function inside(x, y, r, more) more = more or 0 return x >= r[1] - more and x < r[3] + more and y >= r[2] - more and y < r[4] + more end
+    function egg_at(x, y, more)
+      for i = #eggs, 1, -1 do
+        local e = eggs[i]
+        if not e.done and not e.broken and inside(x - e.x, y - e.y, EGG, more) then return e, i end
+      end
+      return false
+    end
+    -- The point of the mouse or of the hand, and an egg near it. A hand need not be so exact.
+    function here() if by_hand then return hand.x, hand.y, 5 end local x, y = mouse() return x, y, 0 end
+    function keep(x, y) return clamp(x, -EGG[1], WIDTH - EGG[3]), clamp(y, -EGG[2], HEIGHT - EGG[4]) end
+
+    function pick_up()
+      local x, y, more = here()
+      local e, i = egg_at(x, y, more)
+      if not e then return end
+      table.insert(eggs, table.remove(eggs, i))
+      held, grab = e, { x - e.x, y - e.y }
+      e.was_x, e.was_y = e.x, e.y
+    end
+    function put_down()
+      local e = held
+      held = false
+      if e.x + EGG[1] >= BASKET[3] or e.x + EGG[3] <= BASKET[1] or e.y + EGG[2] >= BASKET[4] or e.y + EGG[4] <= BASKET[2] then return end
+      e.done, e.from_x, e.from_y = time, e.x, e.y
+      e.x, e.y = 4 + 28 * (collected % 2), 14 + row * math.floor(collected / 2)
+      collected = collected + 1
+      fill(e.nest, false)
+      LuaVar.Item_Egg = LuaVar.Item_Egg + 1
+    end
+    function smash()
+      SoundPlay(Sounds.sfx_eggbreak)
+      fill(held.nest, false)
+      held.broken = time
+      held = false
+    end
+    function leave()
+      LuaVar.MinigameWon = true
+      ui.finish()
+    end
+
+    -- From the mouse to the hand, which begins where the mouse was
+    function take_hand()
+      if by_hand or held then return end
+      by_hand = true
+      local x, y = mouse()
+      if inside(x, y, { 0, 0, WIDTH, HEIGHT }) then hand.x, hand.y = x, y end
+      hand.was_x, hand.was_y, hand.vx, hand.vy = hand.x, hand.y, 0, 0
+    end
+    function use()
+      if held then if by_hand then put_down() end return end
+      take_hand()
+      if inside(hand.x, hand.y, BACK) then leave() else pick_up() end
+    end
+    function move_hand()
+      local speed, slow = stick.run and RUN or WALK, stick.x == 0 and stick.y == 0
+      hand.vx = slow and hand.vx * 0.4 or hand.vx + (stick.x * speed - hand.vx) * 0.25
+      hand.vy = slow and hand.vy * 0.4 or hand.vy + (stick.y * speed - hand.vy) * 0.25
+      hand.was_x, hand.was_y = hand.x, hand.y
+      hand.x, hand.y = clamp(hand.x + hand.vx * TICK, 0, WIDTH), clamp(hand.y + hand.vy * TICK, 0, HEIGHT)
+    end
+    function tick()
+      ticked = time
+      local x, y = mouse()
+      local moved = math.abs(x - last_x) + math.abs(y - last_y) > 1
+      last_x, last_y = x, y
+      if stick.x ~= 0 or stick.y ~= 0 then take_hand() end
+      if by_hand and (pointer.pressed or moved and not held) then
+        if held then put_down() end
+        by_hand = false
+      end
+      if by_hand then move_hand() end
+      if held then
+        local e, x, y = held, here()
+        e.was_x, e.was_y = e.x, e.y
+        e.x, e.y = keep(x - grab[1], y - grab[2])
+        if math.sqrt((e.x - e.was_x) ^ 2 + (e.y - e.was_y) ^ 2) / TICK >= too_fast() then smash()
+        elseif not by_hand and not pointer.down then put_down() end
+      elseif not by_hand and pointer.pressed then pick_up() end
+      pointed = held or egg_at(here())
+      for i = #eggs, 1, -1 do if eggs[i].broken and time - eggs[i].broken > GONE then table.remove(eggs, i) end end
+    end
+
+    -- Where things are drawn: between two ticks, so that they move as smoothly as the picture can show
+    function between(a, b) return a + (b - a) * clamp((time - ticked) / TICK, 0, 1) end
+    function place(e)
+      if e == held and by_hand then return between(e.was_x, e.x), between(e.was_y, e.y) end
+      if e == held then local x, y = mouse() return keep(x - grab[1], y - grab[2]) end
+      if not e.done then return e.x, e.y end
+      local way = math.sqrt((e.x - e.from_x) ^ 2 + (e.y - e.from_y) ^ 2)
+      local p = way > 0 and math.min(1, (time - e.done) * GLIDE / way) or 1
+      return e.from_x + (e.x - e.from_x) * p, e.from_y + (e.y - e.from_y) * p
+    end
+    -- The egg that would be taken is a little bigger, and one that is carried bigger still
+    function grown(e) return e == held and 1.14 or e == pointed and 1.07 or 1 end
+    function draw_x(e) return (select(1, place(e)) - 16 * (grown(e) - 1)) * scale() end
+    function draw_y(e) return (select(2, place(e)) - 16 * (grown(e) - 1)) * scale() end
+    function visible(e) return not e.broken or BLINK > time - e.broken or math.floor((time - e.broken) * 30) % 2 == 0 end
+  ]]></script>
+  <on key="advance" do="use()"/>
+  <fill color="shade/0.6"/>
+
+  <photo x="{left()}" y="{top()}" width="{WIDTH * scale()}" height="{HEIGHT * scale()}" picture="menus/ChickenCoop.tbf#1">
+    <!-- the word "Back" is painted in the picture -->
+    <zone x="{BACK[1] * scale()}" y="{BACK[2] * scale()}" width="{(BACK[3] - BACK[1]) * scale()}" height="{(BACK[4] - BACK[2]) * scale()}" on-click="leave()">
+      <frame if="not held and inside(here(), select(2, here()), BACK)" thickness="4" color="gold"/>
+    </zone>
+    <group each="e in eggs" if="visible(e)">
+      <image if="e == held" x="{draw_x(e) + 3 * scale()}" y="{draw_y(e) + 5 * scale()}" width="{32 * grown(e) * scale()}" color="black/0.35" src="AdvancedSprites/chickencoop.bin#Egg"/>
+      <image x="{draw_x(e)}" y="{draw_y(e)}" width="{32 * grown(e) * scale()}" src="AdvancedSprites/chickencoop.bin#{e.broken and 'Egg.Break' or 'Egg'}"/>
+    </group>
+    <!-- its point is at 19, 12 -->
+    <image if="by_hand and not held" x="{(between(hand.was_x, hand.x) - 19 * 0.7) * scale()}" y="{(between(hand.was_y, hand.y) - 12 * 0.7) * scale()}" width="{24 * 0.7 * scale()}" src="AdvancedSprites/questionmultiplechoice.bin#Cursor"/>
+  </photo>
+
+  <column x="{wide() and left() + WIDTH * scale() + 80 or left()}" y="{wide() and top() or top() + HEIGHT * scale() + 36}" width="{wide() and 460 or WIDTH * scale()}" padding="{wide() and '46 44 34 44' or '22 40 14 40'}" skin="paper">
+    <text if="wide()" font="type" size="42" color="ink">The Chicken Coop</text>
+    <fill if="wide()" y="12" height="2" color="ink/0.35"/>
+    <text y="{wide() and 24 or 0}" wrap="true" size="{wide() and 31 or 28}" color="ink" text="{Texts.ChickenCoopDescription}"/>
+    <box y="{wide() and 30 or 6}" height="48">
+      <text font="type" size="29" color="ink">In the nests:</text>
+      <text right="0" font="type" size="29" color="ink" text="{left_over()}"/>
+      <fill bottom="6" height="1.5" color="ink/0.2"/>
+    </box>
+    <box height="48">
+      <text font="type" size="29" color="ink">In the basket:</text>
+      <text right="0" font="type" size="29" color="ink" text="{collected}"/>
+      <fill bottom="6" height="1.5" color="ink/0.2"/>
+    </box>
+  </column>
+
+  <hints>
+    <hint action="walk" text="Move"/>
+    <hint action="use" text="{held and 'Put down' or 'Pick up'}"/>
+    <hint action="back" text="Back"/>
+  </hints>
+</screen>

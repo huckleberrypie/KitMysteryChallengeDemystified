@@ -1,0 +1,60 @@
+# The Lilac Letter: everybody else accused, a wrong answer, no answer, wrong evidence, too early, and only then the right three
+start lilac
+tap Stirling
+expect V.Item_lilac_Stick == 0
+go Livingroom
+tap UncleHendrick
+tap ?Extra_SewingDesk
+tap Inky
+expect V.Item_lilac_Ink == 0 and V.Item_lilac_Blotter == 0
+
+go FrontYard
+tap Ruthie
+tap MrsHoward
+expect V.Number_EvidenceTotal == 0
+go Attic
+tap KitBed
+tap KitBed
+expect V.Item_lilac_Letter == 1 and V.Number_EvidenceTotal == 1
+solve
+tap Stirling
+solve
+tap Stirling
+tap Stirling
+expect V.Item_lilac_Stick == 1
+
+go FrontYard
+tap Ruthie
+tap MrsHoward
+tap MrsHoward
+solve
+tap Ruthie
+tap MrsHoward
+solve
+expect V.Item_lilac_Pictures == 1 and V.Item_lilac_Sprig == 1
+
+go Livingroom
+tap Inky
+tap ?Extra_SewingDesk
+answer pepper
+expect V.Item_lilac_Blotter == 0
+tap ?Extra_SewingDesk
+back
+expect V.Item_lilac_Blotter == 0
+tap ?Extra_SewingDesk
+answer NEWSPAPER
+expect V.Item_lilac_Blotter == 1
+tap ?Extra_SewingDesk
+
+solve
+tap UncleHendrick
+choose Never mind
+expect V.Number_FailedConfronts == 0
+solve
+tap UncleHendrick
+prove The lilac letter | Ruthie at the pictures | A stick on the stairs
+expect V.Number_FailedConfronts == 1
+solve
+tap UncleHendrick
+prove A stick on the stairs | Lilac for the dog | Blotting paper
+ends lilac

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen on-open="said = ui.log()">
+  <veil/>
+  <sheet title="Conversations" start="end" text="{said ~= '' and said or 'Nobody has said anything yet.'}"/>
+  <menu-hints/>
+</screen>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The console in the game. It is only there with the option "devtilde"; the key left of 1 pulls it down.
+     console.lines: the end of the log, console.line: what is being typed, console.open: 0 to 1, console.up: lines scrolled back -->
+<screen>
+  <box y="{(console.open - 1) * 560}" height="560">
+    <fill color="#0b0807f2"/>
+    <fill bottom="0" height="3" color="gold"/>
+    <column x="30" right="30" bottom="66" gap="2">
+      <text each="l in console.lines" wrap="true" size="24" color="{(l:find('^warning') or l:find('^error')) and '#ff9a7a' or l:sub(1, 2) == '> ' and 'gold' or 'cream'}" text="{l}"/>
+    </column>
+    <fill bottom="3" height="55" color="#0b0807"/>
+    <fill x="30" right="30" bottom="57" height="1" color="cream/0.3"/>
+    <text x="30" bottom="15" font="semi" size="26" color="gold" text="{'> ' .. console.line .. (math.floor(time * 2) % 2 == 0 and '_' or '')}"/>
+    <text if="console.up > 0" right="30" bottom="15" size="24" color="dim" text="{console.up} lines back"/>
+  </box>
+</screen>

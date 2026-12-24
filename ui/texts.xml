@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- New wording for texts of the original game. Its own files are not changed: the texts are exchanged when they are
+     shown, in conversations, notes, the clue book and on every screen.
+
+     <window>     the name in the title bar of the window.
+     <replace>    <was> is a part of an original text, as short as you like; <now> takes its place. The first <replace>
+                  that fits is used. Write both in CDATA, because they can hold the game's <font=...> markup:
+                  ArialBold is bold, ArialRed red, ArialGreen green. The markup cannot be nested.
+                  <now> can hold Lua in braces, as on the screens: {button('solve')} is the key or the button for an
+                  action, whichever the player uses at the moment. The actions are in widgets.xml: CONTROLS.
+     <name>       what a thing is called when Kit stands in front of it. of: its name in the scripts, without _OnTap.
+     <leftovers>  words that "zig build check" looks for in all texts of the scripts, after the replacements.
+                  It also reports a <was> or a <name> that no script contains. except: texts that are never shown.
+
+     After a change, press F5 in the running game. -->
+<texts>
+  <window title="Kit Mystery Challenge: Demystified"/>
+
+  <leftovers words="Touch Screen|touch screen|Touch screen|stylus|Stylus|Control Pad|control pad|D-pad|A Button|B Button|X Button|Y Button|L Button|R Button|START|SELECT|Game Card|game card|Nintendo|Turn off power|DS|microphone|tap|Tap|taps|Taps|tapping|Tapping|tapped|icon|icons|The button" except="tap piggy bank|tapped box|on_tap"/>
+
+  <!-- Attic: the first steps -->
+  <replace>
+    <was><![CDATA[Press a direction on the <font=ArialBold>+Control Pad</font> to make Kit walk.  On the Touch Screen, <font=ArialBold>tap</font> objects and people you wish to inspect or speak to.]]></was>
+    <now><![CDATA[{pad
+      and 'Use ' .. button('walk') .. ' to make Kit walk.  Walk up to objects and people you wish to inspect or speak to, and press ' .. button('use') .. '.'
+      or opt.controls == MODERN_BUTTONS
+      and 'Use <font=ArialBold>W A S D</font> to make Kit walk and the <font=ArialBold>mouse</font> to look around.  Look at objects and people you wish to inspect or speak to, or walk up to them, and press <font=ArialBold>E</font>.'
+      or 'Use <font=ArialBold>W A S D</font> to make Kit walk.  <font=ArialBold>Click</font> objects and people you wish to inspect or speak to, or walk up to them and press <font=ArialBold>E</font>.'}]]></now>
+  </replace>
+  <replace>
+    <was><![CDATA[Tap the clothes trunk on the Touch Screen to change my outfit!]]></was>
+    <now><![CDATA[I can open it whenever I want to change my outfit!]]></now>
+  </replace>
+
+  <!-- Backyard: evidence -->
+  <replace>
+    <was><![CDATA[On the Touch Screen, there is a <font=ArialBold>school bag icon</font> you can tap to open your <font=ArialRed>current collection of evidence.</font>]]></was>
+    <now><![CDATA[Why don't you use your <font=ArialBold>school bag</font>?  Press <font=ArialBold>{button('inventory')}</font> to open your <font=ArialRed>current collection of evidence.</font>]]></now>
+  </replace>
+  <replace>
+    <was><![CDATA[The button will flash and a sound will play to let you know.]]></was>
+    <now><![CDATA[A message at the top of the screen will let you know.]]></now>
+  </replace>
+  <replace>
+    <was><![CDATA[I can use the <font=ArialRed>L Button</font> and <font=ArialRed>R Button</font> to <font=ArialRed>look more closely at things</font>]]></was>
+    <now><![CDATA[I can press <font=ArialRed>{button('look')}</font> to <font=ArialRed>look more closely at things</font>]]></now>
+  </replace>
+
+  <!-- Sleeping porch: the clue book -->
+  <replace>
+    <was><![CDATA[just tap the <font=ArialBold>Clue Book icon</font> in the lower left corner of the Touch Screen.]]></was>
+    <now><![CDATA[just open the <font=ArialBold>Clue Book</font> with <font=ArialBold>{button('journal')}</font>.]]></now>
+  </replace>
+
+  <!-- Dining room, and the note when it is turned on: Solve Mode -->
+  <replace>
+    <was><![CDATA[by tapping the icon at left and then tapping your suspect on the Touch Screen.]]></was>
+    <now><![CDATA[by pressing <font=ArialBold>{button('solve')}</font> and then choosing your suspect.]]></now>
+  </replace>
+  <replace>
+    <was>Tap on the person whom you think</was>
+    <now>Choose the person whom you think</now>
+  </replace>
+  <replace>
+    <was>just tap the Solve icon again to turn off Solve Mode!</was>
+    <now>just press {button('solve')} again to turn off Solve Mode!</now>
+  </replace>
+  <replace>
+    <was><![CDATA[and then press the <font=ArialBold>A Button</font> to confirm your choices.]]></was>
+    <now><![CDATA[and then choose <font=ArialBold>Present the evidence</font> to confirm your choices.]]></now>
+  </replace>
+
+  <!-- Evidence -->
+  <replace>
+    <was>Tap on the colored tabs to view evidence sorted by type, and use the +Control Pad to view more evidence within each category.</was>
+    <now>Use the colored tabs to view evidence sorted by type, and move up and down to view more evidence within each category.</now>
+  </replace>
+
+  <!-- Collecting eggs -->
+  <replace>
+    <was>All I need to do to collect eggs is stand nearby and tap the chicken coop.</was>
+    <now>All I need to do to collect eggs is walk up to the chicken coop and take a look inside.</now>
+  </replace>
+  <replace>
+    <was>All I need to do is tap on the chicken coop.</was>
+    <now>All I need to do is take a look inside the chicken coop.</now>
+  </replace>
+  <replace>
+    <was>drag an egg into the basket using the stylus.</was>
+    <now>{pad and "pick up an egg with " .. button("use") .. ", carry it to the basket and put it down there." or "drag an egg into the basket."}</now>
+  </replace>
+
+  <!-- The shell game in Testroom2 -->
+  <replace>
+    <was>Tap the box and then tap me to see if it's the right answer.</was>
+    <now>Choose the box and then choose me to see if it's the right answer.</now>
+  </replace>
+
+  <!-- Saving. The path of the folder or the file follows below these texts, see screens/failure.xml -->
+  <replace>
+    <was>Cannot read data.  Turn off power and re-insert the Game Card.</was>
+    <now>Your saved game cannot be read.  Check that no other program is using this file and that it can be opened:</now>
+  </replace>
+  <replace>
+    <was>Cannot write data.  Turn off power and re-insert the Game Card.</was>
+    <now>Your game cannot be saved.  Check that the disk is not full and that files can be written to this folder:</now>
+  </replace>
+  <replace>
+    <was>The Kit Mystery Challenge! data is corrupted and will be deleted.</was>
+    <now>{failed_slot() > 0 and "Notebook " .. failed_slot() .. " is damaged and cannot be read any more. If you go on, it is deleted and you can begin a new one."
+      or "The file with the volumes and the list of your notebooks is damaged. If you go on, it is deleted and made anew. Your notebooks are kept."} This is the file:</now>
+  </replace>
+
+  <!-- Things whose names in the scripts say what the stylus should do with them -->
+  <name of="BootsTapMe">Boots</name>
+  <name of="FeedbagTapMe">Feedbag</name>
+  <name of="JewelryBoxTapMe">Jewelry Box</name>
+  <name of="PencilTapMe">Pencil</name>
+</texts>

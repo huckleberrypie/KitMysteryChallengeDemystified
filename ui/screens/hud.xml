@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Everything that is shown while Kit walks around -->
+<screen movie="MainGame*">
+  <on key="menu" do="ui.open('pause')"/>
+  <on key="back" if="not dialog.talking" do="ui.open('pause')"/>
+  <on key="log" do="ui.open('conversations')"/>
+  <on key="solve" if="hud.control" do="LuaVar.ConfrontationStarting = yes(LuaVar.ConfrontationStarting) and 0 or 1 SolveMode_OnTap()"/>
+  <on key="journal" if="hud.control" do="ui.call('ObjectivesShow()')"/>
+  <on key="inventory" if="hud.control" do="ui.call('InventoryShow()')"/>
+
+  <!-- the name of a thing stands on the thing itself, and with the closer look below the dot -->
+  <row if="hud.prompt" x="{hud.closer and W / 2 or hud.x}" y="{hud.closer and 690 or hud.y - (hud.mouse and 60 or 30)}" pivot="0.5 0" keep="60 20 112 20" height="48" gap="16" padding="{opt.hints and not hud.mouse and '0 16 0 12' or '0 16'}">
+    <fill color="panel/0.85"/>
+    <fill y="46" bottom="0" color="gold"/>
+    <keycap if="opt.hints and not hud.mouse" y="5" key="{button('use')}"/>
+    <text y="7" font="semi" size="30" color="cream" text="{hud.prompt}"/>
+  </row>
+
+  <!-- the middle of the view with the closer look, and while the mouse looks through Kit's eyes: E or A uses what is there -->
+  <box if="hud.aim and not dialog.visible" align="center" valign="middle" width="10" height="10">
+    <fill color="black/0.5"/>
+    <fill x="2" y="2" width="6" height="6" color="cream"/>
+  </box>
+
+  <hints if="hud.control and not dialog.visible and (not hud.closer or yes(LuaVar.ConfrontationStarting) or yes(LuaVar.Flag_ObjectivesButtonShowing) or yes(LuaVar.Flag_InventoryButtonShowing))">
+    <hint if="yes(LuaVar.ConfrontationStarting)" action="solve" text="Leave Solve Mode"/>
+    <hint if="not hud.closer" action="closer" text="Look closely"/>
+    <hint if="yes(LuaVar.Flag_ObjectivesButtonShowing)" action="journal" text="Clue book"/>
+    <hint if="yes(LuaVar.Flag_InventoryButtonShowing)" action="inventory" text="Evidence"/>
+  </hints>
+
+  <fill color="black" opacity="{hud.fade}"/>
+
+  <!-- conversation: slides in from below -->
+  <speech if="dialog.visible" bottom="{44 - (1 - dialog.open) * 60}" who="{dialog.who}" words="{dialog.text}" shown="{dialog.shown}" more="{dialog.done and not dialog.note}"/>
+
+  <!-- as long as saving fails and the player has chosen to play on -->
+  <box if="hud.unsaved and not dialog.visible" x="40" bottom="30" width="fit" height="42" padding="0 18 0 22">
+    <fill x="-22" right="-18" color="panel"/>
+    <fill x="-22" width="5" color="red"/>
+    <text y="6" font="semi" size="26" color="cream">Not saved</text>
+  </box>
+
+  <!-- what Kit has received or given away -->
+  <column right="40" y="40" gap="10" width="600">
+    <box each="t in toasts" align="right" width="fit" height="50" padding="0 20 0 24" opacity="{t.time * 2}">
+      <fill x="-24" right="-20" color="panel"/>
+      <fill x="-24" width="5" color="gold"/>
+      <text y="9" font="semi" size="28" color="cream" text="{t.text}"/>
+    </box>
+  </column>
+
+  <!-- the place's name, typed like a headline -->
+  <box if="4.5 > title.time" x="56" y="48" width="fit" height="70" opacity="{(4.5 - title.time) * 1.5}">
+    <text font="type" size="54" color="cream" shadow="true" reveal="{title.time * 22}" text="{place_title(title.area)}"/>
+    <fill y="62" height="3" width="{math.min(1, title.time * 1.5) * 100}%" from="gold" to="gold/0"/>
+  </box>
+</screen>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen movie="TitleScreen_Mystery*" on-back="ui.finish('LoadGame')">
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="0.4 0.6 2.5" at="3.6 3.4 1.0"/>
+  <script><![CDATA[
+    case = LuaVar.Number_Mystery
+  ]]></script>
+  <fill color="shade/0.6"/>
+  <column align="center" y="90" width="860">
+    <photo align="center" width="{fit_width(case_picture(case), 860, 620)}" picture="{case_picture(case)}"/>
+    <text align="center" y="50" font="type" size="52" color="gold" shadow="true" reveal="{time * 20}" text="{case_name(case)}"/>
+  </column>
+  <row align="center" bottom="76" gap="80">
+    <item each="i, word in { 'BEGIN', 'BACK' }" width="200" height="54" on-click="if i == 1 then ui.finish('MainGame') else ui.back() end">
+      <fill if="focused" color="gold/0.25"/>
+      <text align="center" y="8" font="semi" size="38" color="{focused and 'gold' or 'cream'}" shadow="true" text="{word}"/>
+    </item>
+  </row>
+  <menu-hints/>
+</screen>

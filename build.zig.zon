@@ -1,0 +1,17 @@
+.{
+    .name = .kit_native,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.0",
+    .paths = .{ "build.zig", "build.zig.zon", "src", "third_party", "tests", "ui", "README.md", "LICENSE", "THIRD-PARTY-LICENSES.txt" },
+    .dependencies = .{
+        .sdl = .{
+            .url = "https://github.com/castholm/SDL/archive/refs/tags/v0.6.2+3.4.22.tar.gz",
+            .hash = "sdl-0.6.2+3.4.22-SDL--knSqQHM1d7ZCdXNMmiDwu60a6WPrVQsdOg7CStx",
+        },
+        .lua = .{
+            .url = "https://www.lua.org/ftp/lua-5.1.5.tar.gz",
+            .hash = "N-V-__8AABAhDAAIlXL7OA-0Z5sWQh_FOFGoImvOvJzkRGOg",
+        },
+    },
+    .fingerprint = 0xb6801a2ef7d6fdb6,
+}

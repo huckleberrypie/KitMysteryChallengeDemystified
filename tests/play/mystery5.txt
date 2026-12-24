@@ -1,0 +1,62 @@
+# Mystery 5: Rose is missing
+start 5
+expect V.Flag_Mys5OpeningScene
+
+# Elizabeth sends Kit and Ruthie downtown
+tap Elizabeth in Trap_NearElizabeth
+expect V.Item_TestRoseInGeneralStore == 1 and V.AreaCurrent == "Downtown"
+go GeneralStore
+tap GeneralStoreKeeper
+expect V.Flag_Mys5RoseNotComeBack
+
+# At night somebody is in the yard
+go Hallway
+expect V.Flag_Mys5ChasedHoboAway
+
+# A footprint
+go BackYard
+tap Dad in Trap_Mys5FindDad
+expect V.Flag_Mys5FindHoboFootprint and V.Flag_Mys5TalkedToCharlie2ndTime
+go Bedroom_Stirling
+tap MrsHoward
+expect V.Item_TestMrsHowardHeardWhispers == 1
+tap Stirling
+expect V.Item_PhysHoboFtprntDrawing == 1
+
+# The hobo jungle: whose boots are these?
+go HoboJungle
+tap Will
+tap SmilinSawyer
+tap FootprintsPlaceholder in Trap_AtFootprints
+expect V.Item_PhysHoboBoots == 1
+tap SmilinSawyer
+tap Emerson
+expect V.Item_PhysJohnBoots == 1
+tap John
+expect V.Flag_Mys5FoundOwner
+tap Will
+expect V.Flag_Mys5FinishedAtHoboJungle
+
+# What Rose had with her
+go Bedroom_Charlies
+
+# The notebook is written when Kit enters a place. It is closed and opened again here.
+leave
+start 5
+expect V.Flag_Mys5FinishedAtHoboJungle and V.Item_PhysJohnBoots == 1
+
+tap Elizabeth
+tap Elizabeth
+expect V.Flag_Mys5ElizabethStuffList
+
+# Will distracts the others while Kit looks into a tent
+go HoboJungle
+tap Will in Trap_TimeForDistraction
+expect V.Flag_Mys5DistractionOn
+tap JohnTent
+expect V.Item_PhysHairbrush == 1
+
+solve
+tap John
+prove Mrs. Howard heard whispers... | John's Boots | Hairbrush
+ends 5

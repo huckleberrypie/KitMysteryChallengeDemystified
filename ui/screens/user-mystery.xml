@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One mystery of a package that has a save already. USER.asked: case and state, see user-mysteries.xml -->
+<screen on-back="ui.close()">
+  <script><![CDATA[
+    case, solved = USER.asked.case, USER.asked.state == "solved"
+    sure = false
+    function again() if sure then ui.case_forget(case.id) open_user_case(case) else sure = true end end
+    function room() return math.min(760, W - left_margin() - 700) end
+  ]]></script>
+  <side-menu title="{case.title}" reach="0.7" line="620" top="210" wide="560">
+    <menu-item text="{solved and 'SEE THE ENDING' or 'CONTINUE'}" note="{solved and 'Case closed' or 'In progress'}" on-click="open_user_case(case)"/>
+    <menu-item text="{sure and 'REALLY BEGIN AGAIN?' or 'BEGIN AGAIN'}" note="{sure and 'What Kit has found so far is gone then.' or 'From the first page'}" on-click="again()"/>
+    <menu-item text="BACK" on-click="ui.back()"/>
+  </side-menu>
+  <column if="room() > 200" right="110" y="210" width="{room()}">
+    <photo align="center" width="{fit_width(case_picture(case.id), room(), 520)}" picture="{case_picture(case.id)}"/>
+  </column>
+  <menu-hints/>
+</screen>

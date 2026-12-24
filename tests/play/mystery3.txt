@@ -1,0 +1,70 @@
+# Mystery 3: Where does Mr. Hugo go?
+start 3
+expect V.Flag_Mys3OpeningScene
+
+# Four people have an idea where he works
+go Diningroom
+tap *Item_Doily
+tap MrsHoward
+tap Mother
+expect V.Item_TestDoilyFromGeneralStore == 1
+go BackYard
+tap AuntMillie
+go SleepingPorch
+tap MrPeck
+go Bedroom_Stirling
+tap Stirling
+expect V.Flag_Mys3PeopleGaveMisleads
+
+# Golden thread in his cupboard
+go Bedroom_Charlies
+tap Armoir in Trap_DiscoverThread
+expect V.Item_PhysThread == 1
+
+# Downtown nobody employs him
+go Downtown
+stand in Trap_TicketTakerDialog
+tap Doorman
+go ButcherShop
+tap Butcher
+go GeneralStore
+tap GeneralStoreKeeper
+expect V.Item_TestStoreSellsGoldThread == 1 and V.Number_Misleads >= 4
+
+# The next morning Kit follows him, from door to door
+go Attic
+expect V.Flag_Mys3ReachAtticAfter3Leads
+go Hallway
+expect V.Flag_Mys3StartFollowingHugo
+go MrHugosBlock
+expect V.Flag_Mys3FollowedMrHugo and V.Item_FactHugoGoesToHouse == 1
+tap GenericWoman3
+tap GenericMan1
+tap NeighborWoman
+expect V.Flag_Mys3TalkToNeighborWoman
+
+# A drawing of him for the neighbor
+go Bedroom_Stirling
+
+# The notebook is written when Kit enters a place. It is closed and opened again here.
+leave
+start 3
+expect V.Flag_Mys3TalkToNeighborWoman and V.Item_PhysThread == 1
+
+tap Stirling
+expect V.Item_PhysMrHugoDrawing == 1
+
+# Needles in his coat
+go BackYard
+tap MrHugosCoat in Trap_FindNeedles
+expect V.Item_PhysSewingKit == 1
+
+go MrHugosBlock
+tap NeighborWoman
+expect V.Item_TestNeighborSeesWomen == 1
+
+go Hallway
+solve
+tap MrHugo
+prove Sewing kit | Gold thread sold at general store | Neighbor sees women...
+ends 3

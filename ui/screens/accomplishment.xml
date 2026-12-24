@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Follows the ending of cases 1 to 5 the first time they are solved, and that of a mystery of a package -->
+<screen movie="AccomplishmentScreen*" on-back="go()">
+  <script><![CDATA[
+    case, own = LuaVar.Number_Mystery, user_case()
+    earned = score("MoneyTotal")
+    lines = {
+      { Texts.ScoreSheet_EggsSold, score("EggsSoldTotal") },
+      { Texts.ScoreSheet_MoneyEarned, "$" .. MoneyString(earned) },
+      { Texts.ScoreSheet_MoneySpent, "$" .. MoneyString(earned - (tonumber(LuaVar.Item_Money) or 0)) },
+      { Texts.ScoreSheet_CoinsDiscovered, score("CoinsFound") },
+    }
+    -- The scripts set this flag after the first case; before that the original leaves the line out
+    if yes(LuaVar.Flag_DoneWithOne) then table.insert(lines, { Texts.ScoreSheet_SpecialErrands, score("ErrandsComplete") }) end
+    -- A mystery of a package has its own evidence. What Kit has not done in it is left out.
+    if own then
+      local have, all = 0, 0
+      for _, id in ipairs(InventoryItemNames or {}) do
+        if InventoryItems[id .. "_Type"] then all = all + 1 if (tonumber(LuaVar["Item_" .. id]) or 0) > 0 then have = have + 1 end end
+      end
+      lines = { { Texts.ScoreSheet_Evidence, have .. " of " .. all }, { Texts.ScoreSheet_Accuracy, score("FailedConfronts") } }
+      if earned > 0 then table.insert(lines, { Texts.ScoreSheet_MoneyEarned, "$" .. MoneyString(earned) }) end
+      if score("CoinsFound") > 0 then table.insert(lines, { Texts.ScoreSheet_CoinsDiscovered, score("CoinsFound") }) end
+    end
+    -- The same rule as in cases.xml. The original always shows the first sentence, also when there is nothing left to complete.
+    next_case = 5 > score("CasesSolved") and "Complete all five mysteries to unlock Kit's final case." or "All five mysteries are solved. Kit's final case is open!"
+    if own then next_case = own.author ~= "" and "A mystery by " .. own.author or "" end
+
+    function shown() return hurry and 100000 or typed(time) end
+    function go() if report_done(lines, shown()) then ui.finish("LoadGame") else hurry = true end end
+    function age() if not stamped and report_done(lines, shown()) then stamped = time end return stamped and time - stamped or 0 end
+  ]]></script>
+  <on key="advance" do="go()"/>
+  <fill color="shade/0.6"/>
+  <report title="Congratulations!" intro="You helped Kit solve the mystery!" lines="{lines}" shown="{shown()}" picture="{ending_picture(case)}" caption="{case_name(case)}">
+    <stamp y="26" text="CASE CLOSED" age="{age()}"/>
+    <text align="center" y="22" size="30" color="ink" text="{next_case}"/>
+  </report>
+</screen>

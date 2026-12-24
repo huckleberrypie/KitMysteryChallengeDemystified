@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A place could not be loaded, mostly because the notebook was closed in a place of a package that is switched off now.
+     lost: area, mods (ids of the packages that the notebook was played with and that are not in use), notebook (it was not just a visit) -->
+<screen>
+  <veil/>
+  <side-menu title="A place is missing" reach="0.7" line="620" top="430" wide="520">
+    <menu-item if="lost.notebook" text="{user_case() and 'Go on where the mystery began' or 'Go on in the front yard'}" on-click="ui.go_home()"/>
+    <menu-item if="lost.mods ~= ''" text="Look at the mods" on-click="ui.close() ui.open('mods')"/>
+    <menu-item text="Back to the menu" on-click="ui.close()"/>
+  </side-menu>
+  <text x="{left_margin()}" y="200" width="{math.min(900, W * 0.6)}" wrap="true" size="32" color="cream" text="{
+    place_title(lost.area) .. ' could not be loaded. ' .. (lost.mods ~= '' and 'You were here with mods that are not switched on now: ' .. lost.mods .. '. '
+      or '') .. (lost.notebook and 'Nothing that has been saved is changed. You can also go on ' .. (user_case() and 'where the mystery began' or 'in the front yard') .. '; the case itself stays as it was.' or '')}"/>
+  <menu-hints/>
+</screen>

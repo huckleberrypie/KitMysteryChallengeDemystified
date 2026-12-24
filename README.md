@@ -1,0 +1,378 @@
+# Kit Mystery Challenge: Demystified
+
+A fan-made PC port of *Kit Mystery Challenge!*, the Nintendo DS game about Kit Kittredge from 2008. It is a new engine written in C, not an emulator. It runs the original scripts with the original models, pictures, texts and sounds, and shows them on one screen.
+
+**You need your own copy of the game.** This repository contains no files of it. A small program takes them out of your ROM, see [Game files](#game-files).
+
+![The title screen](docs/images/title.png)
+
+| ![A conversation in the attic](docs/images/dialog.png) | ![The evidence](docs/images/evidence.png) |
+|---|---|
+| ![The list of cases](docs/images/menu-cases.png) | ![The piggy bank](docs/images/piggy-bank.png) |
+
+- All six mysteries, from the first page to the score sheet
+- 60 pictures per second in any window size, up to 32:9
+- Keyboard and mouse, or Xbox, PlayStation and Nintendo Switch controllers, with modern or classic controls
+- Menus made for one screen, in [XML files](ui/README.md) that can be changed while the game runs
+- [Mods](docs/modding-guide.md): new clothes, characters, places and whole mysteries
+
+It is tested on Windows only, see [Systems](#systems).
+
+## Build and run
+
+You need [Zig 0.17](https://ziglang.org/download/) and nothing else. The first build downloads SDL3 and Lua 5.1.5, so it needs a network connection once. In the folder of this repository:
+
+```
+zig build
+zig-out\bin\kit-extract.exe PATH\TO\GAME.nds --gamedata-pak
+zig-out\bin\kit-mystery.exe
+```
+
+The second line is only needed once. Everything that the game needs is then in `zig-out\bin`:
+
+| In `zig-out\bin` | Where it comes from |
+|---|---|
+| `kit-mystery.exe`, `kit-extract.exe`, `kit-dstex.exe` | The build |
+| `ui` | The build copies it from [ui](ui/README.md) |
+| `mods` | Packages that change the game, see [Mods](#mods). If you have the samples, the build copies them, without their Blender files and drawings. Your own packages in this folder are left alone. |
+| `LICENSE`, `THIRD-PARTY-LICENSES.txt` | The licence of this port, and those of the libraries in it, copied as well |
+| `gamedata` | You make it once with `kit-extract`, see below. The build does not touch it. |
+
+The game looks for `ui`, `mods` and `gamedata` beside itself and nowhere else, so the folder `bin` can be copied or moved as a whole. `kit-mystery.pdb` is only for debugging.
+
+**Change interface files in `ui`, not in `zig-out\bin\ui`.** Each build replaces changed files there. Start the game with `zig build run` to try changes: it then reads `ui` directly, and F5 shows them at once.
+
+## Game files
+
+The build makes a second program, `kit-extract`. It takes the game files out of your own ROM and puts them into the folder `gamedata` beside itself, where the game looks for them. Do one of these:
+
+```
+zig-out\bin\kit-extract.exe PATH\TO\GAME.nds --gamedata-pak
+zig-out\bin\kit-extract.exe PATH\TO\GAME.nds --gamedata
+```
+
+| Option | What is in `gamedata` afterwards | Good for |
+|---|---|---|
+| `--gamedata-pak` | `FileSystem.pak`, one file with 10 MB | Playing |
+| `--gamedata` | The 2,029 files from it, 29 MB | Looking at the files and changing them |
+
+The game takes both forms and is equally fast with them. If there are both, a loose file comes before the one in the archive. So one changed file beside `FileSystem.pak` is enough to replace it. To use nothing but the archive, start with `--data` and the path of the `.pak` file.
+
+On Windows you can also drop the ROM or `FileSystem.pak` on `kit-extract.exe`. It then asks what to do.
+
+`kit-extract` can do more:
+
+| Command | Result |
+|---|---|
+| `kit-extract ROM.nds [FOLDER]` | The parts of the ROM: header, both programs, overlays, banner and files. Tested with this game and with an invented ROM with overlays and nested folders, so it should work with other DS games, too. |
+| `kit-extract FileSystem.pak [FOLDER]` | All files of the archive |
+| `--overwrite` | Replaces files that are there already and are different. Without it they are left alone and counted, because they may be your own work. |
+| `--names LIST` | A text file with more paths, for a changed archive. A file without a known name is called after its number, such as `1A2B3C4D.bin`; the game finds it nevertheless. |
+
+## Mods
+
+Packages can replace models, textures, texts, screens and scripts, and add places, people, outfits and whole mysteries. They are folders or zip files in `mods`, and all of them are off until the player switches them on in the main menu under **Mods**.
+
+Three samples show what is possible. They have a repository of their own:
+
+| Sample | What it does |
+|---|---|
+| `detective_kit` | Kit in a trench coat |
+| `meme_plaza` | A new place. A robot in the front yard shows the way, or choose **Free Play**. |
+| `lilac` | A small mystery, "The Lilac Letter", with three places, four people and six pieces of evidence |
+
+To get them, put that repository beside this folder under the name `mods`, and build again. If it is somewhere else, use `zig build -Dmods=PATH`. The build then copies them to `zig-out\bin\mods`, and `zig build check` and `zig build play` test them, too. Without them everything else works in the same way.
+
+**User Mysteries** is in the list of notebooks, below the three, while a package with a mystery is switched on. These mysteries are open from the start. Each has a save of its own, begins with the money and things of a new notebook, and does not count towards the six.
+
+**Free Play** takes Kit straight to a place, without saving, and what she solves there does not count. It is in the main menu, and nowhere else, in two cases:
+
+- A notebook has all six mysteries solved. Then every place is open, with the people of any mystery. The two test rooms that Webfoot left in the game are among them.
+- A package with a place of its own is switched on. Until the six are solved, only such places are in the list.
+
+How to make packages is in the [modding guide](docs/modding-guide.md).
+
+## Logos at the start
+
+The game begins with the logos of THQ, Webfoot and American Girl from its own files, then shows the title. Enter, A or a click goes on to the next one.
+
+To show another picture in the place of a logo, put a PNG file with one of these names into the folder `ui` beside the program:
+
+| File | Takes the place of |
+|---|---|
+| `THQ.png` | THQ |
+| `WF.png` | Webfoot |
+| `AG.png` | American Girl |
+
+- The picture is shown as large as the window allows and keeps its proportions, so 1920 x 1080 pixels fill most screens. Clear parts and the space beside it get the colour of the original: black, or the red of American Girl.
+- If the file is empty or damaged, the original logo appears. The log names a damaged one.
+- The build does not touch these files in `zig-out\bin\ui`. They are not part of this project, because the logos belong to their owners.
+
+Order, times and names are in `ui/screens/intro.xml`.
+
+## Textures
+
+The third program, `kit-dstex`, turns the textures of the game (`.dstex`) into PNG pictures and back:
+
+```
+zig-out\bin\kit-dstex.exe Kit_Meet_Clothes.dstex
+zig-out\bin\kit-dstex.exe Kit_Meet_Clothes.png --overwrite
+```
+
+The new file goes beside the old one. On Windows you can also drop files or a folder on `kit-dstex.exe`.
+
+| Command | Result |
+|---|---|
+| `kit-dstex FILE...` | Each `.dstex` becomes a PNG, each PNG a `.dstex`. `*.png` works, too. |
+| `kit-dstex FOLDER` | The same for all textures or pictures in a folder and the folders inside. The results go to `FOLDER_png` or `FOLDER_dstex`. If the folder has both kinds, add `--to png` or `--to dstex`. |
+| `-o OUT` | A name for the new file, or a folder for the new files |
+| `-f FORMAT` | The format of new textures: `pal4`, `pal16`, `pal256`, `a5i3`, `a3i5` or `direct`. Without it, the smallest one that suits the picture is taken. |
+| `--overwrite` | Replaces files that are there already and are different. Without it they are left alone. |
+
+Each side of a texture has 8, 16, 32, 64, 128, 256, 512 or 1024 pixels. Colours are rounded to 32 steps of red, green and blue, and a texture with a palette has 256 colours at most. The program says when it had to reduce them. The textures of the game do not change on the way to PNG and back.
+
+To see a changed texture in the game, put it into `gamedata` with the folder and the name of the original, for example `gamedata\Actors\Kit\Kit_Meet_Clothes.dstex`.
+
+## Systems
+
+| Target | State |
+|---|---|
+| Windows x86_64 | Built and tested |
+| Linux x86_64 (`-Dtarget=x86_64-linux-gnu`) | Builds from Windows, never run |
+| macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. Never tried. |
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `--area NAME` | Start in an area, for example `--area HoboJungle`. |
+| `--area path\file.dss` | Load any area model. Its textures must be in the same folder. If no script has the same name, you can walk around but nothing reacts. |
+| `--mystery 1..6` | Which case's scripts to use. |
+| `--mystery ID` | The mystery of a package. Without `--area`, it starts where the mystery begins. |
+| `--entry NODE` | Start node. The default is the area's first entry. |
+| `--player ACTOR` | `Kit`, `KitOveralls`, `KitSchool` and so on. |
+| `--data PATH` | `FileSystem.pak`, or a folder with it or with the files from it. The default is `gamedata` beside the program. |
+| `--ui DIR` | The interface files. The default is `ui` beside the program. |
+| `--menu` | Start at the main menu, without the logos and the title. |
+| `--mod PATH` | Use this package too, a folder or a zip file. Can be given several times. |
+| `--no-mods` | Use no package, whatever is switched on. |
+| `--mods DIR` | The folder with the packages. The default is `mods` beside the program. |
+| `--saves DIR` | Folder for the save slots and options. |
+| `--size WxH` | Size of the window for this run. The size in the options stays as it is. |
+| `--dev` | Open a console window beside the game, see [Console](#console). |
+| `--devtilde` | Let the tilde key open a console in the game, see [Console](#console). |
+| `--check` | Load every model, texture, script and interface file, then quit. With `--mod`, look for mistakes in the package as well. |
+| `--play FILE` | The automated player goes through this list of steps. `--controls`, `--seed` and `--quiet` go with it, see [tests/play/README.md](tests/play/README.md). |
+
+Starting with `--area` or through Free Play turns saving off, so a test cannot damage a save slot. It is on again when you return to the main menu.
+
+## Picture
+
+Options, Picture has these settings:
+
+| Setting | Choices |
+|---|---|
+| Display | Window, borderless full screen, or exclusive full screen. F11 and Alt+Enter change between the window and the kind of full screen that was used last. |
+| Window size, Resolution | A size for the window, or a resolution of the monitor for exclusive full screen. Borderless full screen always has the resolution of the desktop. |
+| Anti-aliasing | Off, FXAA or MSAA 4x (at first). FXAA also smooths edges inside textures, such as leaves and fences, but makes the picture a little softer. Texts and menus stay sharp with both. |
+
+**Recording.** ShadowPlay and the overlay of the NVIDIA app recognise the game by the name of its file. Do not rename `kit-mystery.exe` to `kit.exe`: that is also the name of a program by NVIDIA, Omniverse Kit, and the driver would treat the game like that one and not record it.
+
+Display and size change only with "Apply". After a change to exclusive full screen, the game asks whether to keep the picture. Without an answer it goes back after 15 seconds, in case the monitor shows nothing.
+
+The interface fits every window from square to 32:9. Nothing is stretched: a wider window shows more of the place.
+
+## Sound
+
+The game plays the original songs and sounds from its own files. No recordings are needed and no sound hardware is emulated. How the files are built is in [docs/sound-format.md](docs/sound-format.md).
+
+| Setting in Options, Sound | Meaning |
+|---|---|
+| Music, Sound | Volume from 0 to 7. At first 4 and 7, as in the original. |
+| Sound quality | "Smooth" (at first) rounds off the samples, which have low rates. "Raw" plays them as they are, with more hiss. |
+
+`ui/sounds.xml` holds the rates, the loops, the tempo and order of the songs, and the overall level. The original has these numbers in its program instead of its files. F5 reads the file again.
+
+If there is no loudspeaker, the game runs without sound. If one is connected later, the sound comes on.
+
+To listen to something, type it into the [console](#console), for example `MusicPlay(Music.Hobo_Jungle)` or `SoundPlay(Sounds.horn01)`. The names are in `ui/sounds.xml`.
+
+## Console
+
+The game shows no console window. There are two ways to get one:
+
+- `kit-mystery.exe --dev` opens a window of the system beside the game. It shows the log and takes commands. Closing it ends the game. If the output of the program is redirected, the log goes there instead and no window opens.
+- `kit-mystery.exe --devtilde` starts the game as usual. The key left of 1 (the tilde key on a US keyboard) pulls the console down over the picture, and the same key or Esc closes it. While it is open the game goes on, but gets no input. Up and Down bring back earlier lines, Page Up, Page Down and the mouse wheel scroll. Shift with the key types a tilde.
+
+Both take the same commands:
+
+| Command | What it does |
+|---|---|
+| `help` | List the commands |
+| `area NAME [MYSTERY] [NODE]`, `areas` | Go to an area, without saving; list the areas. `MYSTERY` is a number or the id of a package. |
+| `where`, `actors`, `things` | Place of Kit; who is here; what can be used here |
+| `spots [TEXT]` | Names of the spots in this place where a script can put people, for example `spots Spawn` |
+| `tap NAME` | Use a thing or talk to somebody |
+| `give ITEM [NUMBER]` | For example `give Money 250` |
+| `noclip` | Walk through walls |
+| `debug`, `boxes`, `reload`, `mem` | The same as F3, F4 and F5; memory in use |
+| `clear`, `quit` | Empty the console; end the game |
+
+Anything else is run as Lua and the result is shown, for example `LuaVar.Item_Money` or `opt.fps = true`.
+
+`--help`, `--check`, `--play` and `--auto` write to the terminal that the program was started from.
+
+## Controls
+
+This is how the controls are set at first. Options, Controls offers two other kinds, see below.
+
+| Keyboard and mouse | Controller (Xbox names) | Action |
+|---|---|---|
+| W A S D or arrows | Left stick, D-pad | Walk in that direction, as seen on the screen |
+| Shift | RB, RT | Run |
+| Click, or E near something | A | Look, talk, pick up, choose |
+| Hold right mouse button | Right stick | Look around |
+| F | Y | Look through Kit's eyes |
+| Hold Z or the middle mouse button | Hold LT | Look closely, and aim at things |
+| J, I | X, LB | Clue book, evidence |
+| T | Left stick button (L3) | Solve mode |
+| L | Select (View, Back) | Past conversations |
+| Esc | Start | Pause |
+| Esc, Tab | B, LB and RB | In menus: back, change the page |
+| F3, F4 | | Debug information with the memory in use, trap and target boxes |
+| F5 | | Read the interface files and the packages again |
+| F11, Alt+Enter | | Window or full screen |
+
+In the chicken coop, eggs are dragged with the mouse. With the keyboard or a controller, move the golden arrow, then pick up and put down with E or A. Running with an egg breaks it.
+
+All prompts, and the dialog lines that name a button, follow the device that was used last. For a controller they show pictures of its buttons, for the keyboard the names of the keys. The kind of controller is recognised by itself: Xbox One, PlayStation 3 or Nintendo Switch buttons. Newer and older controllers of the same maker get the same pictures, and those of other makers the ones they imitate, or else those of the Xbox. Several controllers can be connected; the one used last counts. A mouse that is only nudged does not switch the prompts back.
+
+Options, Controls has three kinds of control:
+
+| Name | Walking | Looking around | Using things |
+|---|---|---|---|
+| **Modern + Button Interactions Only** | Forward is where the camera looks | Moving the mouse, without a button. There is no pointer. | Only E or A: what is in the middle of the view, or what Kit stands in front of |
+| **Modern + Click Interactions** (default) | In that direction on the screen | Hold the right mouse button | Click, E or A |
+| **Classic Controls** | Up and down walk, left and right turn Kit, as in the original | Hold the right mouse button | Click, E or A |
+
+With **Button Interactions Only**, hold the right mouse button and drag to look through Kit's eyes for as long as the button is held. A short right click, F or Y switches the view and leaves it so. A dot marks the middle of the view, and W A S D walk and strafe. A click only goes on in conversations. The pointer comes back in every menu and screen. In scenes of the scripts, and where a place has a fixed camera, the mouse does not turn the view.
+
+**The closer look** works the same with every kind. While LT, Z or the middle mouse button is held, the view moves to Kit's eyes and zooms in. The right stick or the mouse aims, more slowly than usual, and the left stick or W A S D takes small steps. A or E uses the thing that the dot in the middle is on, up to 10 units away, even if something else is nearer to Kit. With the two kinds that have clicks, a click does the same. The dot does not have to be exactly on a small thing. Let go, and the camera returns behind Kit. How far it zooms is set by `<zoom times="2.5"/>` in `ui/theme.xml`.
+
+Everything that can be used in the game can be used with a controller. Most things only need Kit to stand in front of them. Twelve need the closer look, or the mouse, because something else is always nearer or they are too far away.
+
+"Mouse speed" applies to all three kinds.
+
+With both modern kinds the camera belongs to the player. In the first kind only the mouse turns it. In the second, and with a controller, it drifts behind Kit while she walks, and waits for 1.5 seconds after the player has turned it. While a direction is held, Kit keeps her way even if the camera jumps or a door leads to another place.
+
+Behind Kit, the camera stays below the ceiling: moving it up stops there, and if the ceiling gets lower, it glides down. Outdoors it still rises as far as before, except under awnings and porch roofs. Through Kit's eyes the view is free. The numbers are in `<camera>` in [ui/theme.xml](ui/theme.xml). Walls, doors and furniture beside the camera can still be cut open if they do not stop Kit herself.
+
+Where there is little room, the camera moves in and out gently. It comes closer while the view turns towards a wall or a slope, before the wall is in the way. When there is room again, it waits a moment and then moves back out. Only if something wide would hide Kit, such as the mattress in the attic, it steps in front of it at once. `out` and `wait` in `<camera>` say how fast and how soon it moves back; F5 reads them again while the game runs. Classic Controls keep the camera of the original.
+
+The three notebooks are `slot1.txt` to `slot3.txt`. The mystery of a package is in `mystery_<id>.txt`.
+
+If a notebook cannot be saved, the game says so, names the folder and lets you try again, play on or quit. If you play on, it tries again each time that Kit enters a place, and "Not saved" stays at the lower left until it works. A file that cannot be read is never treated as empty, and a damaged one is deleted only after you have agreed.
+
+The options are kept in `settings.txt`, next to the save slots. The file appears when an option is changed for the first time. The two volumes are not in it, because the game's scripts store them with the slots.
+
+## Tests
+
+| Command | What it checks |
+|---|---|
+| `zig build test` | Compares the player controller with a trace of the original ARM code, tick by tick. Writes textures in every format and reads them back. |
+| `zig build check` | Starts the installed program with the files beside it and loads all 174 models, their textures, all 274 scripts, all songs and sounds and the interface files. Plays each song to its end without a loudspeaker. Fails if a script still mentions DS controls, if a text in `ui/texts.xml` fits nowhere, or if `ui/patches.lua` has a mistake. Then checks the [sample packages](#mods), if they are there. |
+| `zig build play` | An automated player goes through mysteries 2 to 6 from the beginning to the ending, with nothing but controller input, and uses the twelve things that need the closer look. Fails if a step cannot be done or an ending does not come. See [tests/play/README.md](tests/play/README.md). With the [sample packages](#mods), it also plays the sample mystery and uses everything in Meme Plaza once. |
+| `python tests/mods/packages.py` | Makes 83 packages in a temporary folder, good, wrong and hostile ones, and looks at what the game does with each of them. With `--fuzz 60`, a minute of random damage in models, textures, pictures and zip files of the [sample packages](#mods). Needs Python 3.10. |
+| `kit-mystery --hidden --fast --area Attic --auto "wait:20 tour"` | Taps every target in the area and steps on every trap. Reports script errors and scripts that never end. |
+
+`--auto` runs a list of steps. It begins in the attic, with `--menu` at the main menu and with `--intro` at the logos. `--hidden` shows no window and `--fast` does not wait for real time. With either of them nothing can be heard, but music and sounds run on without a loudspeaker. To test the real way to the loudspeaker in silence, set the environment variable `SDL_AUDIO_DRIVER` to `dummy` and leave out `--fast`.
+
+| Step | Meaning |
+|---|---|
+| `area:NAME:MYSTERY[:ENTRY]` | Go to an area |
+| `wait:N`, `skip:N` | Wait N ticks (30 per second); `skip` also clicks through dialogs |
+| `up:N`, `down:N`, `left:N`, `right:N`, `run:N` | Hold a direction for N ticks |
+| `stick:X,Y,N`, `look:X,Y,N` | Hold the left or the right stick for N ticks, -1 to 1 |
+| `pad:NAME` | Press a controller button, SDL name: `a`, `b`, `x`, `y`, `back`, `start`, `leftstick`, `rightstick`, `leftshoulder`, `dpup` ... |
+| `mouse:X,Y,N`, `rdrag:X,Y,N` | Move the mouse by X, Y pixels in each of N ticks; `rdrag` holds the right button meanwhile |
+| `hold:NAMES` | Keep directions held during the next steps, for example `hold:up,run`. `hold:-` lets go. |
+| `kind:NAME` | Show the buttons of `xbox`, `playstation` or `nintendo` |
+| `axis:NAME,V` | Move an axis of the connected virtual controller, for example `axis:lefttrigger,1`, and leave it there |
+| `connect:MAKER:MODEL` | Connect a virtual controller with these USB numbers and use it, for example `connect:054c:0268` |
+| `tap:NAME` | Tap a node or actor by name |
+| `click:X,Y`, `point:X,Y` | Mouse at a position, 0 to 1 across the window |
+| `drag:X,Y,X2,Y2,N` | Press the mouse button at the first position and move to the second within N ticks |
+| `key:NAME`, `type:TEXT` | Press a key, SDL name; type a text letter by letter |
+| `text:TEXT` | Enter a whole text at once, as the keyboard of a console does. Write `~` for a space. |
+| `open:SCREEN` | Open a file of `ui/screens` above the current screen |
+| `fits:NAME` | Fail if something on the screen sticks out of the window or its paper, or if two texts lie on each other. NAME is only for the log. Use it with `--size`. |
+| `fits:texts` | From here on, do the same for every text that somebody says |
+| `tour` | Test the whole area, see above |
+| `hold:closer` | Hold the button for the closer look, until the next `hold:` |
+| `reach` | Count what can be used in the area with a controller, and name what needs the closer look. Anything out of reach counts as a failure. |
+| `eval:CODE`, `expect:CODE` | Run Lua, or fail unless it is true. Write `~` for a space. `expect` also sees `movie`, `opt` and `hud`. |
+| `ui:CODE` | Run Lua as a screen does, for example `ui:ui.use_mods("meme_plaza")` |
+| `state`, `mem`, `shot:FILE.png` | Log the state or the memory in use, or save a screenshot |
+| `sound`, `wav:FILE.wav` | Log which song and how many notes and sounds are playing; write all that would be heard from here on into a file. `wav` needs `--hidden`. |
+
+The exit code is 0 only if there was no failure and no script error.
+
+## Source
+
+| File | Contents |
+|---|---|
+| `src/vfs.c` | Finds game files, loose or in the archive, ignoring upper and lower case |
+| `src/mods.c`, `src/zip.c` | Packages: finding them, `mod.xml`, order, laying their files over those of the game; zip files |
+| `src/mods_check.c` | What `--check` says about packages |
+| `src/pak.c`, `src/pak_names.txt` | Reads `FileSystem.pak`; the names of its files, which the archive itself does not have |
+| `src/dstex.c` | Reads and writes textures |
+| `src/extract.c`, `src/convert.c` | The programs `kit-extract` and `kit-dstex` |
+| `src/cli.c`, `src/png.c` | What these two share; PNG files |
+| `src/dss.c` | Models: loading, animation, skinning, ray tests |
+| `src/gfx.c` | All OpenGL code, textures, screenshots |
+| `src/script.c`, `src/lundump_wf.c` | Lua host, engine commands, loader for the original bytecode |
+| `src/area.c` | Areas, actors, cutscenes, camera, taps, traps |
+| `src/phys.c` | Player controller of the original. The default steering in `src/area.c` drives it. |
+| `src/gui.c`, `src/xml.c` | Interface toolkit: reads the XML files, layout, focus, mouse and keys |
+| `src/screens.c` | Which screen answers for which movie, layers over the area, functions and data for the XML files |
+| `src/dialog.c`, `src/backdrop.c`, `src/ui.c`, `src/svg.c` | Conversations and messages; the place behind the menus; text and pictures; SVG pictures |
+| `ui/` | All screens, the theme, the fonts, the pictures of controller buttons, `texts.xml` with the new wording for lines about DS controls, `sounds.xml` with the numbers for songs and sounds, and `patches.lua` with fixes for bugs in the original scripts |
+| `src/sound.c` | Music and sounds: decoder, player for the songs, mixer |
+| `src/save.c` | Save slots, as text files, and the folder for them and the options |
+| `src/play.c` | The automated player: reads the steps, finds the way, works the menus |
+| `src/console.c` | The two consoles and their commands |
+| `src/main.c` | Window, input, timing, test driver |
+
+## Documents
+
+| For | Documents |
+|---|---|
+| Making mods | [modding-guide.md](docs/modding-guide.md) first, then [making-characters.md](docs/making-characters.md), [making-areas.md](docs/making-areas.md), [lua-scripting.md](docs/lua-scripting.md) and [making-mysteries.md](docs/making-mysteries.md) |
+| Working on the port | [native-roadmap.md](docs/native-roadmap.md): what is done, what is missing. [engine-review.md](docs/engine-review.md): how the original engine works, and why the port is built this way. [modding-plan.md](docs/modding-plan.md). [vita-port-plan.md](docs/vita-port-plan.md): a plan, nothing is built yet. |
+| File formats | [filesystem-pak.md](docs/filesystem-pak.md), [model-format.md](docs/model-format.md) with the textures, [sound-format.md](docs/sound-format.md), [lua-scripts.md](docs/lua-scripts.md) |
+| History | [extraction-and-decompilation.md](docs/extraction-and-decompilation.md), [gameplay-architecture-and-slice.md](docs/gameplay-architecture-and-slice.md) and [roadmap.md](docs/roadmap.md) are from before this port, or belong to an older attempt with Vulkan |
+
+### Not in this repository
+
+The documents also name folders of the workshop where the port was made:
+
+| Folder | Contents |
+|---|---|
+| `gamedata`, `AGWebfoot_unpacked`, `AGWebfoot_decomp`, `decompiled_lua`, `models` | Files of the game, and what was made from them. They belong to their owners. `kit-extract` takes the files out of your own copy. |
+| `tools` | Python scripts for the file formats, the Webfoot DS add-on for Blender, and the programs that made the models of the samples |
+| `mods` | The samples, see [Mods](#mods) |
+| `host_c` | The older attempt with Vulkan |
+
+## Licence
+
+Original game developed by Webfoot Technologies and published by THQ for American Girl. Copyright © 2008, 2026 American Girl. American Girl and associated trademarks are owned by American Girl, LLC. All other trademarks are the property of their respective owners.
+
+Ported by huckleberrypie and released under the GNU GPL v3 Licence; see [LICENSE](LICENSE) for details. This is a fan-made port and is in no way affiliated or associated with the original owners. Use only on a legally-owned copy of the game.
+
+The game was developed with AI coding assistance. The maintainer of this port would however like to stress that the port was made for research and preservation purposes and is not an endorsement of indiscriminate use of artificial intelligence for the detriment of creative effort or a replacement thereof.
+
+The credits in the main menu name the original developers and all libraries, fonts and pictures; their text is in `ui/screens/credits.xml`.
+
+If you give the program to others, pass `LICENSE`, [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and the folder `ui` along with it. The second file has the notices and licence texts of everything that is built into the Windows version, copied from the originals. After an update of SDL, Lua, Zig or a file in `third_party`, compare its section with the new original.
+
+Third-party code is in `third_party` (stb, and nanosvg as changed by ControllerImage) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port.

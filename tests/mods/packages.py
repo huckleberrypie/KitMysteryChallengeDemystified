@@ -1,0 +1,227 @@
+"""Tests for the packages of docs/modding-guide.md: good, wrong, hostile and damaged ones.
+
+    python tests/mods/packages.py                 all of them, about 15 seconds
+    python tests/mods/packages.py h_loop z_up     only these, with their log
+    python tests/mods/packages.py --fuzz 60       a minute of random damage in models, textures, pictures and zip files
+
+It needs Python 3.10 and a finished build (zig build) with its gamedata; --fuzz also needs the sample packages in it. The packages are made in a temporary folder;
+nothing is written into the game or to the player's notebooks. For each package it says what the client has to log.
+"""
+import glob, io, json, os, random, shutil, struct, subprocess, sys, tempfile, time, zipfile, zlib
+from concurrent.futures import ThreadPoolExecutor
+
+NATIVE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+exe = os.path.join(NATIVE, 'zig-out', 'bin', 'kit-mystery.exe' if os.name == 'nt' else 'kit-mystery'); src = os.path.join(NATIVE, 'zig-out', 'bin', 'mods')
+if not os.path.exists(exe): sys.exit(exe + ' is missing. Run zig build first.')
+if '--fuzz' in sys.argv and not all(os.path.exists(os.path.join(src, m, 'mod.xml')) for m in ('meme_plaza', 'detective_kit')): sys.exit('--fuzz needs the sample packages in ' + src + ', see README.md, Mods.')
+env = dict(os.environ, WF_HEADLESS='1'); work = tempfile.mkdtemp(prefix='kit-mods-'); FUZZ = '--fuzz' in sys.argv
+
+# ---- making the packages --------------------------------------------------------------------------------------------
+
+out = os.path.join(work, 'packages'); os.makedirs(out)
+def xml(id, body='', **a):
+    at = dict(id=id, name=id.title(), version='1.0', api='1', author='Test', license='CC0'); at.update(a)
+    return '<mod ' + ' '.join(f'{k}="{v}"' for k, v in at.items() if v is not None) + '>' + body + '</mod>'
+def pack(name, files):
+    for f, d in files.items():
+        p = os.path.join(out, name, f); os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'wb').write(d.encode() if isinstance(d, str) else d)
+ADD = 'addons/Scripts/Scripts_Attic.lua'
+# --- good ones
+pack('one', {'mod.xml': xml('one', '<description>First\n   package.</description><save flags="Flag_one_A, Flag_one_B" numbers="Number_one_N" items="Item_one_I"/><outfit actor="KitSchool" name="School again"/>'),
+             ADD: 'one_ran = (one_ran or 0) + 1\nfunction Area.Desk_OnTap() Dialog("one") end\nprint("ADDON one", LuaVar.Flag_one_A, LuaVar.Number_one_N, LuaVar.Item_one_I)',
+             'game/Dialogs/English/one.lua': 'Dialogs.one = "from one"',
+             'ui/texts.xml': '<texts><name of="Desk">Old desk</name><replace><was>zebra</was><now>horse {1+1}</now></replace></texts>',
+             'ui/theme.xml': '<theme><color name="gold" value="#80ff80"/></theme>', 'README.md': 'x', 'source/x.blend': b'\0\1', 'game/.DS_Store': 'x'})
+pack('two', {'mod.xml': xml('two', '<needs mod="one" version="1.0"/>'), ADD: '\ufeffprint("ADDON two", one_ran)\nlocal was = Area.Desk_OnTap\nfunction Area.Desk_OnTap() was() Dialog("two") end',
+             'game/Dialogs/English/one.lua': 'Dialogs.one = "from two"', 'ui/screens/map.xml': '<screen movie="Map*" on-back="back_to_area()"><text x="100" y="100" size="60">MAP OF TWO</text></screen>'})
+# --- wrong ones: name -> what must be said
+W = {}
+def wrong(name, files, words): pack(name, files); W[name] = words
+wrong('w_xml', {'mod.xml': '<mod id="w_xml" name="X" version="1" api="1">\n<area name="A"\n</mod>'}, 'mod.xml:')
+wrong('w_none', {'mod.xml': ''}, 'mod.xml')
+wrong('w_id', {'mod.xml': xml('Big')}, 'lower-case')
+wrong('w_api', {'mod.xml': xml('w_api', api='7')}, 'newer version')
+wrong('w_noapi', {'mod.xml': xml('w_noapi', api=None)}, 'api=')
+wrong('w_elem', {'mod.xml': xml('w_elem', '<ares name="x"/>')}, 'no element <ares>')
+wrong('w_attr', {'mod.xml': xml('w_attr', '<area name="x" titel="y"/>')}, 'no attribute titel')
+CASE = '<case title="A case" area="Attic" proofs="1"><page text="End"/></case>'
+wrong('c_title', {'mod.xml': xml('c_title', '<case area="Attic"/>')}, '<case> needs a title')
+wrong('c_long', {'mod.xml': xml('c_long', '<case title="' + 'x' * 37 + '" area="Attic"/>')}, '36 characters')
+wrong('c_area', {'mod.xml': xml('c_area', '<case title="X"/>')}, '<case> needs area')
+wrong('c_where', {'mod.xml': xml('c_where', '<case title="X" area="../Attic"/>')}, '<case> needs area')
+wrong('c_two', {'mod.xml': xml('c_two', CASE + CASE)}, 'only one <case>')
+wrong('c_proofs', {'mod.xml': xml('c_proofs', '<case title="X" area="Attic" proofs="12"/>')}, 'proofs is a number')
+wrong('c_page', {'mod.xml': xml('c_page', '<case title="X" area="Attic"><page picture="x.png"/></case>')}, '<page> needs text')
+wrong('c_picture', {'mod.xml': xml('c_picture', '<case title="X" area="Attic" picture="x.png"/>')}, 'no picture ui/x.png')
+wrong('c_picture2', {'mod.xml': xml('c_picture2', '<case title="X" area="Attic"><page picture="y.png" text="a b"/></case>')}, 'no picture ui/y.png')
+wrong('c_none', {'mod.xml': xml('c_none'), 'case/Attic.lua': ''}, 'no <case>')
+wrong('c_deep', {'mod.xml': xml('c_deep', CASE), 'case/more/Attic.lua': ''}, 'without further folders')
+wrong('c_byte', {'mod.xml': xml('c_byte', CASE), 'case/Attic.lua': b'\x1bLuaQ\0\1\4\4\4\4\1'}, 'This one is compiled')
+wrong('c_nowhere', {'mod.xml': xml('c_nowhere', '<case title="X" area="Nowhere"/>')}, 'has no game/areas/Nowhere')
+wrong('c_file', {'mod.xml': xml('c_file', CASE), 'case/notes.txt': ''}, 'only for scripts')
+wrong('w_area', {'mod.xml': xml('w_area', '<area name="W_Area_X"/>')}, 'has no game/areas/W_Area_X')
+wrong('w_outfit', {'mod.xml': xml('w_outfit', '<outfit actor="W_Kit" name="W"/>')}, 'has no game/Actors')
+wrong('w_map', {'mod.xml': xml('w_map', '<area name="Attic" map="m.png"/>')}, 'no picture ui/m.png')
+wrong('w_lua', {'mod.xml': xml('w_lua'), ADD: 'x = = 1'}, 'addons/Scripts/Scripts_Attic.lua:1:')
+wrong('w_byte', {'mod.xml': xml('w_byte'), 'game/Scripts/Balance.lua': b'\x1bLuaQ\0\1\4\4\4\4\1'}, 'compiled')
+wrong('w_ui', {'mod.xml': xml('w_ui'), 'ui/screens/x.xml': '<screen><bux/></screen>'}, 'no element <bux>')
+wrong('w_uilua', {'mod.xml': xml('w_uilua'), 'ui/widgets.xml': '<widgets><script>x = = 2</script></widgets>'}, 'widgets.xml:1')
+wrong('w_uirun', {'mod.xml': xml('w_uirun'), 'ui/widgets.xml': '<widgets><script>error("boom")</script></widgets>'}, 'boom')
+wrong('w_uiloop', {'mod.xml': xml('w_uiloop'), 'ui/widgets.xml': '<widgets><script>while true do end</script></widgets>'}, 'runs too long')
+wrong('w_uibyte', {'mod.xml': xml('w_uibyte'), 'ui/widgets.xml': '<widgets><script>&#27;Lua</script></widgets>'}, 'compiled')
+wrong('w_font', {'mod.xml': xml('w_font'), 'ui/f.ttf': 'x'}, 'only for .xml')
+wrong('w_font2', {'mod.xml': xml('w_font2'), 'ui/theme.xml': '<theme><font name="body" file="../x.ttf"/></theme>'}, 'not <font>')
+wrong('w_needs', {'mod.xml': xml('w_needs', '<needs mod="nobody"/>')}, 'which is not there')
+wrong('w_core', {'mod.xml': xml('w_core'), 'game/Scripts/Commands.lua': 'error("no")'}, 'cannot start')
+wrong('w_main', {'mod.xml': xml('w_main'), 'game/Scripts/main.lua': '-- nothing'}, 'cannot start')
+wrong('w_addfile', {'mod.xml': xml('w_addfile'), 'addons/x.txt': ''}, 'only for scripts')
+pack('ring_a', {'mod.xml': xml('ring_a', '<needs mod="ring_b"/>')}); pack('ring_b', {'mod.xml': xml('ring_b', '<needs mod="ring_a"/>')})
+pack('foe', {'mod.xml': xml('foe', '<conflicts mod="one"/>')}); pack('old', {'mod.xml': xml('old', '<needs mod="one" version="1.10"/>')})
+# --- mysteries: name -> what the script of the attic does in it
+def case(name, code, more=(), head=CASE): pack(name, {'mod.xml': xml(name, head + f'<save flags="Flag_{name}_A" items="Item_{name}_I"/>'), 'case/Attic.lua': code, 'case/dialogs.lua': 'Dialogs = { End = "The end.", mine = "from ' + name + '" }', **dict(more)})
+case('c_ok', 'print("CASE", LuaVar.Number_Mystery, LuaVar.Flag_c_ok_A, LuaVar.Item_c_ok_I, Area.KitBed_OnTap ~= nil)\nfunction Area.PostLoad() print("TEXTS", Dialogs.mine, Dialogs.Typewriter ~= nil) end\nfunction Area.only_here() end',
+     {ADD: 'print("ADDON after", Area.only_here ~= nil)', 'case/inventory.lua': 'InventoryItemNames = { "c_ok_I" } InventoryItems = { c_ok_I_Type = "Fact", c_ok_I_Label = "L", c_ok_I_Description = "D", c_ok_I_Proof = true } print("LIST")'})
+case('c_err', 'function Area.PostLoad() end\nlocal x = nil x.y = 1'); case('c_loop', 'while true do end'); case('c_file2', 'dofile("../../../mod.xml") dofile("case/Attic.lua") print("STILL HERE")')
+case('c_vars', 'function Area.PostLoad() LuaVar.Number_Mystery = nil LocationSave("Attic", "Entry01") LuaVar.Number_Mystery = {} SlotSaveInsideFlash(LuaVar.SlotGame) end')
+case('c_entry', '', head='<case title="X" area="Attic" entry="Nothing"/>')
+# --- hostile scripts
+def script(name, code): pack(name, {'mod.xml': xml(name), ADD: code})
+script('h_loop', 'while true do end')
+script('h_loop2', 'function Area.OnLoad() while true do end end')
+script('h_loop3', 'function Area.OnLoad() while true do pcall(function() while true do end end) end end')
+script('h_loop4', 'function Area.PostLoad() local t = setmetatable({}, {__index = function(t, k) return t[k + 1] end}) while true do pcall(function() return t[1] end) end end')
+script('h_mem', 'function Area.OnLoad() local s = "x" while true do s = s .. s end end')
+script('h_mem2', 'hoard = {} function Area.OnLoad() local i = 0 while true do i = i + 1 hoard[i] = {i} end end')
+script('h_mem3', 'function Area.OnLoad() local s = string.rep("x", 2^30) print("REP", #s) end')
+script('h_names', 'print("NAMES", io, os, debug, load, loadfile, coroutine, require, package, setfenv, collectgarbage)')
+script('h_byte', 'local f, e = loadstring("\\27LuaQ") print("LOADED", f, e) print("TEXT", loadstring("return 6*7")())')
+script('h_dump', 'local f, e = loadstring(string.dump(function() return 1 end)) print("LOADED", f, e)')
+script('h_file', 'dofile("../../../../../../Windows/win.ini") dofile("C:/Windows/win.ini") dofile("Scripts/../../ui/patches.lua") print("STILL HERE")')
+script('h_nil', 'function Area.PostLoad() LuaVar = nil Area = nil Actor = 3 Dialogs = "x" end')
+script('h_err', 'function Area.PostLoad() local x = nil x.y = 1 end')
+script('h_print', 'function Area.PostLoad() for i = 1, 3 do print(("%d"):format(i)) end ui = nil opt = nil hud = 1 toast = 2 end')
+# --- zip files
+def z(name, id, extra=(), prefix='', mod=None, comment=b'', method=zipfile.ZIP_DEFLATED):
+    p = os.path.join(out, name + '.zip')
+    with zipfile.ZipFile(p, 'w', method) as f:
+        f.writestr(prefix + 'mod.xml', mod or xml(id)); f.writestr(prefix + ADD, 'print("ZIPPED ' + id + '")' + '\n-- ' + 'filler ' * 500)
+        for n, d in extra:
+            i = n if isinstance(n, zipfile.ZipInfo) else zipfile.ZipInfo(n); i.compress_type = method; f.writestr(i, d)
+        f.comment = comment
+    return p
+z('z_ok', 'z_ok'); z('z_stored', 'z_stored', method=zipfile.ZIP_STORED, comment=b'hello PK\5\6 there'); z('z_folder', 'z_folder', prefix='z_folder-main/')
+p = z('z_back', 'z_back', prefix='top/'); d = open(p, 'rb').read(); open(p, 'wb').write(d.replace(b'top/addons/Scripts/', b'top\\addons\\Scripts\\').replace(b'top/mod.xml', b'top\\mod.xml'))
+def zw(name, words, *a, **k): p = z(name, name, *a, **k); W[name + '.zip'] = words; return p
+zw('z_up', 'not allowed', [('../evil.txt', 'x')]); zw('z_up2', 'not allowed', [('game/../../evil.txt', 'x')]); zw('z_abs', 'not allowed', [('/evil.txt', 'x')]); zw('z_drive', 'not allowed', [('C:/evil.txt', 'x')])
+i = zipfile.ZipInfo('game/link.lua'); i.create_system = 3; i.external_attr = 0o120777 << 16; zw('z_link', 'link', [(i, '/etc/passwd')])
+zw('z_caps', 'differ only', [('game/A.txt', 'x'), ('game/a.txt', 'y')])
+p = zw('z_cut', 'zip file'); d = open(p, 'rb').read(); open(p, 'wb').write(d[:len(d) // 2])
+p = zw('z_crc', 'cannot be read'); d = bytearray(open(p, 'rb').read()); k = d.index(b'addons/Scripts/Scripts_Attic.lua') + 40; d[k] ^= 0xff; open(p, 'wb').write(d)
+p = zw('z_bomb', 'too large', [('game/big.bin', b'\0' * (70 << 20))])
+p = zw('z_lie', 'cannot be read', [('game/liar.lua', b'-- ' + b' ' * 100000)]); d = bytearray(open(p, 'rb').read()); c = d.rindex(b'game/liar.lua'); d[c - 46 + 24:c - 46 + 28] = struct.pack('<I', 50); open(p, 'wb').write(d)
+zw('z_empty', 'no mod.xml', mod=None); os.remove(os.path.join(out, 'z_empty.zip'))
+with zipfile.ZipFile(os.path.join(out, 'z_empty.zip'), 'w') as f: f.writestr('readme.txt', 'x')
+open(os.path.join(out, 'z_junk.zip'), 'wb').write(os.urandom(5000)); W['z_junk.zip'] = 'zip file'
+p = zw('z_lock', 'password'); d = bytearray(open(p, 'rb').read()); c = d.rindex(b'PK\1\2'); d[c + 8] |= 1; open(p, 'wb').write(d)
+
+# ---- running them ---------------------------------------------------------------------------------------------------
+
+only = [a for a in sys.argv[1:] if not a.startswith('-')]
+def run(mods, auto='skip:120 state', extra=()):
+    a = [exe, '--hidden', '--fast', '--mods', os.path.join(out, 'nothing'), *extra]
+    for m in mods: a += ['--mod', os.path.join(out, m)]
+    t = time.time()
+    try: r = subprocess.run(a + ([] if '--mystery' in extra else ['--area', 'Attic']) + ['--auto', auto], capture_output=True, timeout=60, env=env, cwd=out)
+    except subprocess.TimeoutExpired as e: return -99, (e.stderr or b'').decode('utf8', 'replace'), 60
+    return r.returncode, r.stderr.decode('utf8', 'replace'), time.time() - t
+def mystery(name): return ('--mystery', name)
+jobs = []
+def job(name, mods, need, auto='skip:120 state', no=(), code=None, extra=()):
+    if not only or name in only: jobs.append((name, mods, [need] if isinstance(need, str) else need, auto, no, code, extra))
+for n, w in W.items(): job(n, [n], ['is not used', w, 'area=Attic phase=5'], code=None if n == 'w_core' else 0)
+job('one', ['one'], ['ADDON one false 0 0', 'package one 1.0: 4 files', 'area=Attic phase=5'], code=0)
+job('both', ['two', 'one'], ['ADDON one', 'ADDON two 1', 'game/Dialogs/English/one.lua is also in the package one', 'OUT from two'], auto='skip:120 eval:dofile("Dialogs/English/one.lua") eval:print("OUT",Dialogs.one) state', code=0)
+job('two', ['two'], ['which is not there']); job('ring', ['ring_a', 'ring_b'], ['that one needs this one', 'cannot be used']); job('foe', ['one', 'foe'], ['does not work together with the package one', 'ADDON one'])
+job('old', ['one', 'old'], ['It needs version 1.10 of the package one. Version 1.0 is there']); job('twice', ['one', 'one'], ['area=Attic'])
+for n in ('h_loop', 'h_loop2', 'h_loop3', 'h_loop4'): job(n, [n], ['runs too long', n + ': addons', 'phase=5'])
+for n in ('h_mem', 'h_mem2', 'h_mem3'): job(n, [n], ['memory', 'phase=5'])
+job('h_names', ['h_names'], ['NAMES nil nil nil nil nil nil nil nil nil nil'], code=0); job('h_byte', ['h_byte'], ['LOADED nil compiled scripts are not allowed', 'TEXT 42'], code=0); job('h_dump', ['h_dump'], ['LOADED nil'], code=0)
+job('h_file', ['h_file'], ['STILL HERE', 'not found']); job('h_nil', ['h_nil'], ['phase'], auto='wait:60 up:20 key:Escape wait:10 key:Escape wait:10 state'); job('h_err', ['h_err'], ['h_err: addons', 'phase=5']); job('h_print', ['h_print'], ['phase=5'], auto='wait:60 key:L wait:5 key:Escape wait:5 state')
+job('c_ok', ['c_ok'], ['CASE c_ok false 0 true', 'ADDON after true', 'LIST', 'TEXTS from c_ok true', 'phase=5'], code=0, extra=mystery('c_ok')); job('c_six', ['c_ok'], ['ADDON after false', 'phase=5'], no=('CASE', 'LIST'), code=0)
+job('c_end', ['c_ok'], ['screen MysteryEndingc_ok', 'screen AccomplishmentScreen'], auto='skip:90 eval:MysteryEndingShow() wait:60 key:Escape wait:60 key:Return wait:60', no=('Mystery1',), code=0, extra=mystery('c_ok'))
+job('c_err', ['c_err'], ['c_err: case/Attic.lua:2:', 'phase=5'], extra=mystery('c_err')); job('c_loop', ['c_loop'], ['runs too long', 'phase=5'], extra=mystery('c_loop'))
+job('c_file2', ['c_file2'], ['STILL HERE', 'phase=5'], extra=mystery('c_file2')); job('c_vars', ['c_vars'], ['phase='], auto='wait:60 key:J wait:30 key:Escape wait:30 key:F5 wait:60 state', extra=mystery('c_vars')); job('c_entry', ['c_entry'], ['has no node "Nothing"', 'phase=5'], extra=mystery('c_entry'))
+for n in ('z_ok', 'z_stored', 'z_folder', 'z_back'): job(n, [n + '.zip'], ['ZIPPED ' + n, 'phase=5'], code=0)
+def one(j):
+    name, mods, need, auto, no, code, extra = j; c, log, t = run(mods, auto, extra); low = log
+    miss = [w for w in need if w not in low] + ['not ' + w for w in no if w in low]; bad = miss or c == -99 or (code is not None and c != code) or c not in (0, 1) or 'fatal' in log
+    return (name, bad, c, t, miss, log)
+def packages():
+    with ThreadPoolExecutor(8) as ex: res = list(ex.map(one, jobs))
+    for name, bad, c, t, miss, log in res:
+        why = [l for l in log.splitlines() if 'is not used' in l or 'too long' in l or 'memory' in l or 'fatal' in l]
+        print(('BAD ' if bad else 'ok  ') + f'{name:12} exit {c} {t:4.1f}s ' + (why[0][:190] if why else ''), ('   MISSING ' + repr(miss)) if miss else '')
+        if bad and only: print(log[-3000:])
+    n = sum(1 for r in res if r[1]); print(len(res) - n, 'of', len(res), 'packages behave as they should'); return n
+
+# ---- random damage ---------------------------------------------------------------------------------------------------
+
+def fuzz(secs):
+    out = os.path.join(work, 'fuzz'); os.makedirs(out)
+    G = lambda p: open(os.path.join(src, p), 'rb').read()
+    dss = [G('meme_plaza/game/areas/meme_plaza/meme_plaza.dss'), G('meme_plaza/game/actors/meme_plaza_bot/MemeBot_walk.dss'), G('detective_kit/game/actors/kit/Kit_run.dss')]
+    tex = [open(f, 'rb').read() for f in glob.glob(os.path.join(src, 'meme_plaza/game/a*/*/*.dstex'))]
+    b = io.BytesIO(); z = zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED); [z.writestr(n, G('meme_plaza/' + n)) for n in ('mod.xml', 'game/Scripts/Scripts_Meme_Plaza.lua', 'game/areas/meme_plaza/meme_plaza.dss', 'ui/texts.xml', 'ui/plaza.png', 'game/Actors/Meme_Plaza_Bot.lua')]; z.close(); ZIP = b.getvalue(); PNG = G('meme_plaza/ui/plaza.png')
+
+    def hurt(r, d, head=0):
+        d = bytearray(d)
+        for _ in range(r.choice((1, 1, 2, 4, 12, 40))):
+            k = r.randrange(7); i = r.randrange(min(len(d), head) if head and r.random() < .5 else len(d))
+            if k == 0: d[i] = r.randrange(256)
+            elif k == 1: d[i] ^= 1 << r.randrange(8)
+            elif k == 2: d[i:i + 2] = b'\xff\xff'
+            elif k == 3: d[i:i + 4] = r.choice((b'\xff\xff\xff\x7f', b'\0\0\0\x80', b'\0\0\0\0', b'\xff\xff\xff\xff'))
+            elif k == 4: del d[i:i + r.choice((1, 2, 4, 64, 4096))]
+            elif k == 5: d[i:i] = bytes(r.randrange(256) for _ in range(r.choice((1, 2, 4, 32))))
+            else: d = d[:max(1, i)]
+            if not d: d = bytearray(b'x')
+        return bytes(d)
+    def w(p, d): os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(d)
+    def job(n):
+        r = random.Random(n); d = os.path.join(out, 'j%d' % n); kind = n % 3; count = 0
+        if kind == 0:     # many models and textures in one package, looked at by --check
+            m = os.path.join(d, 'fz'); w(m + '/mod.xml', b'<mod id="fz" name="Fz" version="1" api="1" author="x" license="x"/>')
+            for i in range(260): x = i % len(dss); w(m + '/game/areas/fz%d/fz%d.dss' % (i, i), hurt(r, dss[x], 3000)); w(m + '/game/areas/fz%d/t%d.dstex' % (i, i), hurt(r, r.choice(tex), 40)); count += 2
+            a = [exe, '--mods', d + '/none', '--mod', m, '--check']
+        elif kind == 1:   # zip files in the mods folder
+            for i in range(60): w(d + '/z%02d.zip' % i, hurt(r, ZIP, 200) if r.random() < .5 else (ZIP[:-900] + hurt(r, ZIP[-900:]))); count += 1
+            a = [exe, '--hidden', '--fast', '--menu', '--saves', d + '/sv', '--mods', d, '--auto', 'wait:20 ui:ui.open("mods") wait:5 ui:ui.use_mods("' + ','.join('meme_plaza?%d' % i for i in range(9)) + '") wait:30 ui:ui.use_mods("meme_plaza") wait:40 state']
+        else:             # a damaged area, character and picture, really used
+            m = os.path.join(d, 'meme_plaza'); shutil.copytree(os.path.join(src, 'meme_plaza'), m, ignore=shutil.ignore_patterns('*.blend')); x = r.randrange(4)
+            if x in (0, 3): w(m + '/game/areas/meme_plaza/meme_plaza.dss', hurt(r, dss[0], 4000))
+            if x in (1, 3): w(m + '/game/actors/meme_plaza_bot/MemeBot_stand.dss', hurt(r, dss[1], 2000))
+            if x in (2, 3): w(m + '/ui/plaza.png', hurt(r, PNG, 60)); w(m + '/game/areas/meme_plaza/plaza_props.dstex', hurt(r, r.choice(tex), 30))
+            count = 1; a = [exe, '--hidden', '--fast', '--mods', d + '/none', '--mod', m, '--area', 'Meme_Plaza', '--auto', 'wait:20 skip:60 up:20 eval:MapShow() wait:20 state']
+        try: q = subprocess.run(a, capture_output=True, timeout=50, env=env, cwd=d); c, l = q.returncode, q.stderr.decode('utf8', 'replace')
+        except subprocess.TimeoutExpired as e: c, l = -99, (e.stderr or b'').decode('utf8', 'replace')
+        ok = c in (0, 1) and ('check: package fz' in l if kind == 0 else 'state:' in l)
+        if ok: shutil.rmtree(d, ignore_errors=True)
+        else: open(os.path.join(d, 'log.txt'), 'w', encoding='utf8').write(l)
+        return kind, count, ok, n, c, l[-300:]
+    t = time.time(); tot = [0, 0, 0]; runs = 0; bad = []; n = random.randrange(10**6)
+    with ThreadPoolExecutor(8) as ex:
+        while time.time() - t < secs and len(bad) < 12:
+            for kind, count, ok, i, c, l in ex.map(job, range(n, n + 48)):
+                tot[kind] += count; runs += 1
+                if not ok: bad.append((i, kind, c, l))
+            n += 48
+    print(runs, 'runs:', tot[0], 'models and textures,', tot[1], 'zip files,', tot[2], 'damaged areas;', len(bad), 'bad')
+    for x in bad: print(x)
+    if bad: print('kept for a closer look:', out)
+    return len(bad)
+
+if FUZZ: failed = fuzz(float(only[0]) if only else 60)
+else: failed = packages()
+if not failed: shutil.rmtree(work, ignore_errors=True)
+sys.exit(1 if failed else 0)

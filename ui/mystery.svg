@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <!-- For a mystery of a package without a picture. Drawn for this port. -->
+  <rect width="640" height="480" fill="#3a2a1c"/>
+  <path d="M0 0H640V480H0Z M40 34L606 22L618 452L30 462Z" fill="#2c1f14" fill-rule="evenodd"/>
+  <path d="M58 60L590 48L600 436L48 444Z" fill="#e9dcc0"/>
+  <path d="M96 118L300 113 M96 158L262 154 M96 198L280 194 M96 238L236 235 M96 278L262 275 M96 318L226 316 M96 358L300 354 M96 398L270 395" stroke="#b9a582" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M479 336L560 418" stroke="#5a3a22" stroke-width="34" stroke-linecap="round" fill="none"/>
+  <path d="M486 343L553 411" stroke="#8a5c36" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <circle cx="402" cy="236" r="128" fill="#f6efdf"/>
+  <circle cx="402" cy="236" r="128" fill="none" stroke="#c79a3f" stroke-width="20"/>
+  <circle cx="402" cy="236" r="117" fill="none" stroke="#8a6526" stroke-width="4"/>
+  <path d="M322 196A92 92 0 0 1 372 150" stroke="#ffffff" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <path d="M362 206C362 178 382 164 406 164C432 164 450 180 450 204C450 236 408 236 406 270" stroke="#a5281e" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="406" cy="312" r="15" fill="#a5281e"/>
+</svg>

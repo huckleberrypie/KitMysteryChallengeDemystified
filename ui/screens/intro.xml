@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What comes first: the logos of the companies, then the title. Enter, A or a click goes on to the next one.
+     The logos are pictures of the original game. THQ.png, WF.png or AG.png in the folder ui takes the place of one of them; it is shown
+     as large as the window allows, best with 1920 x 1080 pixels. The option "menu" of the program skips all of it. -->
+<screen movie="Intro*" on-tick="watch()" on-back="go()">
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" eye="-0.2 -1.2 3.0" at="-2.6 3.0 1.0" blur="14"/>
+  <script><![CDATA[
+    -- own: replaces the picture if there is such a file. ground: the colour beside and behind the picture.
+    -- soft: how wide the left and right edges of the original picture fade into that
+    LOGOS = {
+      { own = "THQ.png", picture = "menus/Intro.tbf#0", ground = "#000000" },
+      { own = "WF.png", picture = "menus/Intro.tbf#2", ground = "#000000", soft = 160 },
+      { own = "AG.png", picture = "menus/Intro.tbf#3", ground = "#cd084a" },
+    }
+    STAY, FADE = 3, 0.4 -- seconds that a picture is shown, and those of them in which it appears and goes
+    at = 1 -- since: when that one began
+    function go() if LOGOS[at] then at, since = at + 1, time else ui.finish() end end
+    function watch()
+      since = since or time
+      if LOGOS[at] and time - since >= STAY then go() end
+    end
+    function own() return ui.picture(LOGOS[at].own) end
+    function shown() local t = time - (since or time) return clamp(math.min(t, STAY - t) / FADE, 0, 1) end
+  ]]></script>
+  <on key="advance" do="go()"/>
+  <zone on-click="go()"/>
+
+  <group if="LOGOS[at]">
+    <fill color="black"/>
+    <box height="100%" opacity="{shown()}">
+      <fill color="{LOGOS[at].ground}"/>
+      <image src="{own() and LOGOS[at].own or LOGOS[at].picture}" scale="inside"/>
+      <box if="LOGOS[at].soft and not own()" align="center" width="{math.min(W, H * 4 / 3) + 2}" height="100%">
+        <fill width="{LOGOS[at].soft}" from="{LOGOS[at].ground}" to="{LOGOS[at].ground}/0"/>
+        <fill align="right" width="{LOGOS[at].soft}" from="{LOGOS[at].ground}/0" to="{LOGOS[at].ground}"/>
+      </box>
+    </box>
+  </group>
+
+  <group if="not LOGOS[at]">
+    <fill color="shade/0.45"/>
+    <image src="demystified_logo.svg#720" align="center" valign="middle" width="fit" height="500" opacity="{clamp((time - since - 0.3) / 0.8, 0, 1)}"/>
+    <text align="center" y="858" font="semi" size="34" color="gold" shadow="true" opacity="{clamp(time - since - 1, 0, 1) * (0.85 + 0.15 * math.cos(time * 3))}" text="Press {button('choose')}"/>
+    <column align="center" bottom="44" width="100%" gap="2">
+      <text align="center" size="25" color="cream" shadow="true">Ported by huckleberrypie and released under the GNU GPL v3 Licence; see LICENSE for details.</text>
+      <text align="center" size="25" color="cream" shadow="true">This is a fan-made port and is in no way affiliated or associated with the original owners.</text>
+    </column>
+    <fill color="black" opacity="{clamp(1 - (time - since) / 0.8, 0, 1)}"/>
+  </group>
+</screen>

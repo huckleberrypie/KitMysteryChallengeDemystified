@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpendMoney_05 to SpendMoney_1000: what came of the money that Kit spent. Opened from piggy-bank.xml. -->
+<screen movie="SpendMoney_*" on-back="leave()">
+  <script><![CDATA[
+    -- As in the original, the piggy bank opens again as long as there is money in it for anything
+    function leave()
+      if money() < tonumber(SAVINGS[1]) then back_to_area() else FlashShow("SpendMoney") ui.finish() end
+    end
+    id = movie:match("%d+$")
+    DialogLoad("Dialogs_2DCutscenes.lua")
+    pages = {}
+    -- Money05_01, Money05_02 and so on, as many as there are
+    while Dialogs["Money" .. id .. "_0" .. #pages + 1] do
+      table.insert(pages, story_page(savings_picture(id), Dialogs["Money" .. id .. "_0" .. #pages + 1]))
+    end
+    book = storybook(pages, leave)
+  ]]></script>
+  <on key="advance" do="book.go()"/>
+  <story book="{book}"/>
+</screen>

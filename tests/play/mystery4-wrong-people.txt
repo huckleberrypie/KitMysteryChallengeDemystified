@@ -1,0 +1,54 @@
+# Mystery 4 with mistakes: Kit accuses Ruthie herself and shows the wrong evidence.
+start 4
+expect V.Flag_Mys4OpeningPlayed
+
+# Kate's friends and Mr. Fisher
+go School_Outside
+tap Sarah
+go School_Class
+tap MrFisher
+expect V.Flag_Mys4TalkedToMrFisher
+go School_Stage
+tap Ruthie
+expect V.Flag_Mys4ToldRuthieKatesGone and V.AreaCurrent == "School_Outside"
+
+# The boys, then the invitation behind the stage
+tap Jacob
+tap James
+go School_Stage
+tap ^Item_Invitation
+expect V.Item_FactInvitation == 1 and V.Flag_Mys4SawAnnaRun
+
+# After Anna
+go Downtown
+expect V.Flag_Mys4FoundAnna and V.Item_FactAnnaBag == 1
+
+go School_Outside
+
+tap Ruthie
+expect V.Flag_Mys4ToldRuthieAboutAnna
+
+# Stirling has seen Roger with a bag
+go BackYard
+tap Stirling
+expect V.Item_TestStirlingRogerBag == 1
+go RogerStreet
+tap Roger
+expect V.Item_PhysRogerBag == 1 and V.Item_TestRogerBallGown == 1
+
+solve
+tap Ruthie
+prove Stirling saw Roger's costume... | Roger's bag description | Roger's retort about the ball gown
+expect V.Number_FailedConfronts == 1
+solve
+tap Roger
+prove Kate's alibi | Jacob saw nothing | James saw nothing
+expect V.Number_FailedConfronts == 2 and not V.Flag_Mys4Solved
+solve
+tap Roger
+prove Stirling saw Roger's costume... | Roger's bag description | James saw nothing
+expect V.Number_FailedConfronts == 3 and not V.Flag_Mys4Solved
+solve
+tap Roger
+prove Stirling saw Roger's costume... | Roger's bag description | Roger's retort about the ball gown
+ends 4

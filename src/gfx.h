@@ -1,0 +1,54 @@
+/* Renderer. OpenGL 3.3 core is private to gfx.c, so another backend only has to replace that file. */
+#ifndef GFX_H
+#define GFX_H
+#include "dss.h"
+
+typedef struct { m44 proj, view, vp; v3 eye, right, up, back; float px, py, znear, zfar; } Cam;
+typedef struct { int node; v3 *pos, *nrm; } SkinPose; /* corner order, scene space */
+typedef struct { float r, g, b, a; } Col;
+typedef struct { u32 id; int w, h; } Tex;
+
+bool gfx_init(void *(*getproc)(const char *));
+enum { AA_OFF, AA_FXAA, AA_MSAA };
+void gfx_antialias(int mode);
+void gfx_begin(int w, int h, Col clear);
+void gfx_camera(Cam *c, const m34 *world, const float proj[16], float aspect, float nearest); /* world matrix of a camera node; nearest: the near plane at most, 0 leaves it as it is */
+void gfx_set_camera(const Cam *c);
+/* overlay: one colour per node (alpha = strength), or NULL. The translucent parts are queued for gfx_flush3d. */
+void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int nposes, const Col *overlay, float alpha);
+void gfx_decal(Tex t, const Vert *v, int n);     /* a picture on the ground; queued as well */
+bool gfx_see_through(const Model *m, const Node *mat);
+bool gfx_solid(const Model *m, const Node *mat); /* neither translucent nor full of holes, such as leaves */
+void gfx_flush3d(void);
+void gfx_wire_box(const m34 *m, v3 lo, v3 hi, Col c);
+void gfx_line(v3 a, v3 b, Col c);
+void gfx_filter(bool smooth);
+Tex gfx_texture(const u8 *rgba, int w, int h, bool smooth);
+void gfx_texture_free(Tex t); /* not between a draw with it and gfx_2d_end */
+/* What is drawn in between goes into a small picture, which is then laid over the window, blurred. soft: in pixels of the window; alpha: 1 hides what was there. False if this system cannot do it. */
+bool gfx_blur_begin(int w, int h, Col clear);
+void gfx_blur_leave(int w, int h);               /* back to the window, for things below the blurred picture */
+void gfx_blur_end(int w, int h, float soft, float alpha);
+void gfx_blur_free(void);
+u8 *dstex_decode(const char *path, int *w, int *h, bool *translucent); /* a file of the game */
+u8 *dstex_pixels(u8 *file, size_t n, int *w, int *h, bool *translucent); /* frees the file, which may be NULL */
+
+/* Between gfx_2d_begin and gfx_2d_end: what is drawn in 3D goes into this part of the window, in pixels from the top left corner. */
+void gfx_view_begin(float x0, float y0, float x1, float y1);
+void gfx_view_end(void);
+
+/* 2D, in pixels from the top left corner */
+void gfx_2d_begin(int w, int h);
+void gfx_quad(float x0, float y0, float x1, float y1, Col c);
+void gfx_quad4(float x0, float y0, float x1, float y1, Col tl, Col tr, Col br, Col bl);
+void gfx_tri2(float x0, float y0, float x1, float y1, float x2, float y2, Col c);
+void gfx_image(Tex t, float x0, float y0, float x1, float y1, Col c);
+void gfx_glyph(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Col c);
+void gfx_atlas_update(int x, int y, int w, int h, const u8 *a8); /* 2048 x 2048 glyph atlas */
+void gfx_atlas_clear(void);
+void gfx_scissor(float x0, float y0, float x1, float y1); /* x1 <= x0 turns it off */
+void gfx_2d_end(void);
+bool gfx_screenshot(const char *path, int w, int h);
+void gfx_sweep(void); /* frees the models that no scene shows, with their textures and vertices; not between gfx_scene and gfx_flush3d */
+extern int gfx_draws, gfx_tris, gfx_ntex; extern size_t gfx_tex_bytes, gfx_buf_bytes; /* of the last frame; all that exist now */
+#endif

@@ -1,0 +1,361 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Building blocks and functions that all screens can use. A template is used like an element: <menu-item text="PLAY"/> -->
+<widgets>
+  <script><![CDATA[
+    -- Names of the places, and the picture of Map.tbf that shows them
+    PLACES = {
+      Attic = { "Kit's Attic", 13 }, BackYard = { "Backyard", 2 }, Bedroom_Charlies = { "Charlie's Room", 4 }, Bedroom_Nurses = { "Nurses' Room", 4 },
+      Bedroom_Parents = { "Parents' Room", 4 }, Bedroom_Stirling = { "Stirling's Room", 4 }, ButcherShop = { "Butcher Shop", 7 }, Diningroom = { "Dining Room", 3 },
+      Downtown = { "Downtown", 7 }, FrontYard = { "Front Yard", 5 }, GeneralStore = { "General Store", 7 }, Hallway = { "Hallway", 3 },
+      HoboJungle = { "Hobo Jungle", 6 }, Livingroom = { "Living Room", 3 }, MrHugosBlock = { "Mr. Hugo's Block", 12 }, RogerStreet = { "Roger's Street", 9 },
+      RuthieStreet = { "Ruthie's Street", 8 }, School_Class = { "Classroom", 11 }, School_Hall = { "School Hall", 11 }, School_Outside = { "School Grounds", 10 },
+      School_Stage = { "School Stage", 11 }, SleepingPorch = { "Sleeping Porch", 3 }, Testroom = { "Test Room", 5 }, Testroom2 = { "Test Room 2", 5 },
+    }
+    local by_name = {}
+    for name, place in pairs(PLACES) do by_name[name:lower()] = place end
+    -- The scripts are not strict about capitals: "LivingRoom", "Livingroom". ui.places are those of the packages.
+    local function place(name) name = str(name):lower() return ui.places[name] or by_name[name] end
+    function place_title(name) local p = place(name) return p and p[1] or str(name) end
+    -- For the map: a picture of Map.tbf, or one that a package brings
+    function place_picture(name) local p = place(name) p = p and p[2] or 5 return type(p) == "number" and "menus/Map.tbf#" .. p or p end
+
+    CASES = {
+      -- picture: the painting on the title screen, last: the last painting of the ending
+      { title = "The Chicken Coop Quandary", picture = 1, last = 4 }, { title = "The Lost Pearls", picture = 1, last = 2 },
+      { title = "The Early Morning Job", picture = 2, last = 4 }, { title = "The Cinderella Costume", picture = 1, last = 5 },
+      { title = "The Missing Rose", picture = 1, last = 4 }, { title = "Kit's Quick Cases", picture = 1, last = 2 },
+    }
+    -- LuaVar.Number_Mystery is 1 to 6 or, for a mystery of a package, the id of that package. ui.cases holds those: id, title, picture, area,
+    -- entry, player, proofs, author, about, pages (picture, text) and slot. Without an id it is the one that is being played, if it is one of them.
+    function user_case(id) id = id or LuaVar.Number_Mystery for _, c in ipairs(ui.cases) do if c.id == id then return c end end end
+    local function number(n) return clamp(tonumber(n) or 1, 1, 6) end
+    function case_name(n)
+      local c = user_case(n) if c then return c.title end
+      n = number(n) return n == 6 and CASES[n].title or "The Case of " .. CASES[n].title:gsub("^The", "the")
+    end
+    function case_picture(n)
+      local c = user_case(n) if c then return c.picture ~= "" and c.picture or "mystery.svg#600" end
+      return "menus/titlescreen_mystery" .. number(n) .. ".tbf#" .. CASES[number(n)].picture
+    end
+    function ending_picture(n, i)
+      local c = user_case(n) if c then for k = #c.pages, 1, -1 do if c.pages[k].picture ~= "" then return c.pages[k].picture end end return case_picture(n) end
+      return "menus/mysteryending" .. number(n) .. ".tbf#" .. (i or CASES[number(n)].last)
+    end
+    -- Pictures of packages can have any shape: how wide one may be, so that it is not wider or higher than this
+    function fit_width(picture, wide, high) local there, w, h = ui.picture(picture) return there and h > 0 and math.min(wide, high * w / h) or wide end
+
+    -- A mystery of a package has a save slot of its own behind those of the notebooks, so main.lua opens it like a fourth notebook. The way in is
+    -- user-mysteries.xml, open_user_case, main.lua (loads the slot), cases.xml, enter_user_case. The way out ends in the list again.
+    USER = {} -- start: the id of the one that is being opened, state: "new", "begun" or "solved", back: show the list again
+    function open_user_case(c)
+      USER.start, USER.state = c.id, ui.case_state(c.id)
+      if USER.state == "new" then for _, k in ipairs({ "AreaCurrent", "EntryCurrent", "PlayerActor" }) do LuaVar[k .. "_Mys" .. c.id] = "" end end
+      LuaVar.SlotGame = c.slot
+      LuaVar["Slot" .. c.slot .. "Used"] = USER.state ~= "new"
+      ui.finish("LoadGame")
+    end
+    function enter_user_case()
+      local c = USER.start and user_case(USER.start)
+      if not c then USER.back = true ui.finish("SlotMenu") return end
+      if USER.state == "new" then
+        LuaVar["AreaCurrent_Mys" .. c.id], LuaVar["EntryCurrent_Mys" .. c.id], LuaVar["PlayerActor_Mys" .. c.id] = c.area, c.entry, c.player
+        LuaVar.Flag_InventoryButtonShowing, LuaVar.Flag_ObjectivesButtonShowing = true, true -- the first mystery explains them one by one
+      end
+      USER.start = nil
+      LuaVar.Number_Mystery = c.id ui.forget_place() ui.finish("TitleScreen_Mystery")
+    end
+    -- The counters of the scripts: score("CoinsFound")
+    function score(name) return tonumber(LuaVar["Number_" .. name]) or 0 end
+
+    -- "<font=ArialBold>Kit:</font> Hello!" -> "Kit", "Hello!"
+    function split_speech(text)
+      local who, words = text:match("^<font=ArialBold>([^<]+):</font>%s*(.*)$")
+      return who or "", words or text
+    end
+    -- Letters of a text without its markup, and letters that are typed in some seconds (the same speeds as in conversations)
+    function letters(text) return #text:gsub("<[^>]*>", "") end
+    function typed(seconds) return seconds * ({ 30, 55, 110, 100000 })[opt.text_speed + 1] end
+    -- Paintings with lines that are read one after the other, for the template <story>.
+    -- pages: { { picture = "...", who = "Kit", words = "..." }, ... }, after: a function for the end
+    function storybook(pages, after)
+      local s, page, since, hurry = { prints = {} }
+      local function turn_to(n)
+        page, since, hurry = n, time, false
+        -- A new painting is laid on the ones before it
+        if n == 1 or pages[n].picture ~= pages[n - 1].picture then table.insert(s.prints, { picture = pages[n].picture, since = time }) end
+        s.page = pages[n]
+      end
+      function s.shown() return hurry and 100000 or typed(time - since) end
+      function s.done() return s.shown() >= letters(s.page.words) end
+      -- The first press finishes the line, the next one goes on
+      function s.go() if not s.done() then hurry = true elseif page < #pages then turn_to(page + 1) else after() end end
+      function s.fade(print) return clamp((time - print.since) * 2.5, 0, 1) end
+      turn_to(1)
+      return s
+    end
+    function print_width(p) return fit_width(p.picture, math.min(920, W - 160), 640) end
+    -- A line of a dialog file as a page of a storybook
+    function story_page(picture, line) local who, words = split_speech(str(line)) return { picture = picture, who = who, words = words } end
+
+    -- The save slot that made trouble last: 1 to 3 is a notebook, 0 the file with the volumes and the list of the notebooks, more is a mystery of a package
+    function failed_slot() return LuaVar and tonumber(LuaVar.SaveDataSlot) or 0 end
+
+    -- Free Play is the reward for a notebook with all six mysteries solved: every place of the game and of the packages, with any mystery. The two
+    -- test rooms are among them on purpose. They are a museum piece: this is how the developers tried things out.
+    -- Before that, only the places of packages are open. Those that belong to a mystery of a package (secret) are never shown.
+    -- It is in the main menu and nowhere else, so that nobody jumps out of a mystery by accident.
+    function all_solved()
+      for i = 1, 3 do if (tonumber(LuaVar["Slot" .. i .. "Progress"]) or 0) >= 6 then return true end end
+      return hud.anywhere -- started with --area
+    end
+    function free_places()
+      local t, all = {}, all_solved()
+      for _, name in ipairs(ui.areas) do local p = ui.places[name:lower()] if p and p.free or all and not (p and p.secret) then table.insert(t, name) end end
+      return t
+    end
+    function free_play() return #free_places() > 0 end
+
+    -- What Kit can spend her savings on: the price in cents, as the names in the scripts spell it. last: the one she looked at last
+    SAVINGS = { "05", "15", "25", "50", "100", "250", "500", "700", "1000", last = 1 }
+    function savings_picture(id) return "menus/spendmoney_" .. id .. ".tbf#1" end
+    function money() return tonumber(LuaVar.Item_Money) or 0 end
+
+    -- A line of a <report> takes as long as this many letters
+    LINE = 24
+    function report_done(lines, shown) return shown > (#lines + 1) * LINE end
+    function stamp_size(age) return 1 + clamp(0.15 - age, 0, 0.15) * 3 end
+
+    -- The scripts write flags as true, 1 or "not there"
+    function yes(v) return v ~= nil and v ~= false and v ~= 0 end
+    function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+    function left_margin() return math.max(110, W * 0.07) end
+    -- Ends a screen that was opened from an area; Kit is then where she was
+    function back_to_area() LuaVar.AreaNext = "Return" LuaVar.EntryNext = "Return" ui.finish("MainGame") end
+
+    -- "Off|On" -> { "Off", "On" }
+    local lists = {}
+    function list(s)
+      if not lists[s] then lists[s] = {} for w in s:gmatch("[^|]+") do table.insert(lists[s], w) end end
+      return lists[s]
+    end
+    -- For <choice>: an option is true/false or counts from 0. of: the table that holds it, if it is not opt
+    function chosen(key, of) local v = (of or opt)[key] if type(v) == "boolean" then return v and 2 or 1 end return v + 1 end
+    function choose(key, names, step, round, of)
+      of = of or opt
+      local n, i, flag = #list(names), chosen(key, of) + step, type(of[key]) == "boolean"
+      if round or flag then i = (i - 1) % n + 1 else i = clamp(i, 1, n) end
+      if flag then of[key] = i == 2 else of[key] = i - 1 end
+    end
+    function slide(key, min, max, v)
+      local was = opt[key]
+      opt[key] = clamp(math.floor(v + 0.5), min, max)
+      if key == "sound" and opt[key] ~= was then hear_volume() end
+    end
+    -- A bird sings when the volume of the sounds is changed, as in the original. That asked for a sound called menu_switch, which does
+    -- not exist, and got number 0.
+    function hear_volume() SoundStop(Sounds.bird_01) SoundPlay(Sounds.bird_01) end
+
+    -- What shows the game: opt.fullscreen. Each kind has its own size; the borderless one always has that of the desktop.
+    WINDOW, BORDERLESS, EXCLUSIVE = 0, 1, 2
+    function display_now() return { opt.fullscreen, opt.window_w, opt.window_h, opt.screen_w, opt.screen_h } end
+    function display_set(d) opt.fullscreen, opt.window_w, opt.window_h, opt.screen_w, opt.screen_h = d[1], d[2], d[3], d[4], d[5] end
+    DISPLAY = {} -- before: what it was, for the screen "keep-picture"
+
+    -- The three kinds of control: opt.controls
+    MODERN_BUTTONS, MODERN_CLICKS, CLASSIC = 0, 1, 2
+    -- What the player has to press: name, on the keyboard, the picture of the button of a controller, and the line on the page of
+    -- the options. This is only what the screens show. Which key does what is decided in src/main.c: key_event, pad_event and held.
+    -- The pictures are in buttons/, one folder for each kind of controller: n, e, s and w are the four buttons on the right,
+    -- by their place, and leftxy and rightxy are the sticks.
+    CONTROLS = {
+      { "walk", "W A S D", "leftxy", "Walk" }, { "run", "Shift", "rightshoulder", "Run" }, { "use", "E", "s", "Look, talk, pick up" },
+      { "turn", "Hold right mouse", "rightxy", "Look around" }, { "look", "F", "n", "Look through Kit's eyes" },
+      { "closer", "Z", "lefttrigger", "Hold to look closely, and aim at things" },
+      { "journal", "J", "w", "Clue book" }, { "inventory", "I", "leftshoulder", "Evidence" }, { "solve", "T", "leftstick", "Solve mode" }, { "log", "L", "back", "Past conversations" },
+      { "menu", "Esc", "start", "Pause" },
+      -- in menus
+      { "choose", "Enter", "s" }, { "back", "Esc", "e" }, { "page", "Tab", "rightshoulder" },
+    }
+    local controls = {}
+    for _, c in ipairs(CONTROLS) do controls[c[1]] = c end
+    -- controller is the kind that was used last, or "xbox". ui.icon gives a letter that is shown as the picture.
+    function pad_button(c) return ui.icon("buttons/" .. controller .. "/" .. c[3] .. ".svg") end
+    -- For prompts: button("solve") is "T" or the picture of the left stick, whatever the player uses at the moment.
+    -- pad is false while the keyboard or the mouse is used.
+    function button(action)
+      local c = controls[action] or error("there is no control \"" .. tostring(action) .. "\", see CONTROLS in widgets.xml")
+      return pad and pad_button(c) or c[2]
+    end
+  ]]></script>
+
+  <!-- Frame of the left-hand menus: darkened edge, title with a gold line, a column for the entries.
+       reach: how far the dark edge goes, part of the window. line: length of the gold line. top: where the entries begin. -->
+  <template name="side-menu" params="title reach line top wide">
+    <box height="100%">
+      <fill width="{W * reach}" from="shade/0.88" to="shade/0"/>
+      <text x="{left_margin()}" y="100" font="type" size="58" color="gold" shadow="true" text="{title}"/>
+      <fill x="{left_margin()}" y="166" width="{line}" height="3" from="gold" to="gold/0"/>
+      <column x="{left_margin() - 18}" y="{top}" width="{(wide or 400) + 18}" gap="4"><slot/></column>
+    </box>
+  </template>
+  <template name="menu-item" params="text note off">
+    <item height="{note and 74 or 50}" disabled="{off}" skin="{focused and 'selected'}">
+      <text x="18" y="6" font="semi" size="38" shadow="true" color="{off and 'dim/0.6' or focused and 'gold' or 'cream'}" text="{text}"/>
+      <text if="note" x="18" y="41" size="26" shadow="true" color="{off and 'dim/0.7' or 'dim'}" text="{note}"/>
+    </item>
+  </template>
+  <!-- An original painting as a print on paper -->
+  <template name="photo" params="picture">
+    <box>
+      <box x="-14" y="-14" right="-14" bottom="-14" skin="paper"/>
+      <image src="{picture}"/>
+      <slot/>
+    </box>
+  </template>
+
+  <!-- Options: a label on the left, the value on the right -->
+  <template name="choice" params="label key names from of">
+    <item height="40" on-click="choose(key, names, 1, true, of)" on-left="choose(key, names, -1, false, of)" on-right="choose(key, names, 1, false, of)">
+      <text y="3" font="semi" size="32" shadow="true" color="{focused and 'gold' or 'cream'}" text="{label}"/>
+      <box x="{from or '55%'}" right="0" height="40">
+        <fill color="black/0.35"/>
+        <frame thickness="1.5" color="{focused and 'gold/0.7' or 'cream/0.7'}"/>
+        <fill x="40" width="1.5" color="{focused and 'gold/0.7' or 'cream/0.7'}"/>
+        <fill right="38.5" width="1.5" color="{focused and 'gold/0.7' or 'cream/0.7'}"/>
+        <triangle x="14.4" y="13" width="10.5" height="14" point="left" color="{focused and 'gold' or 'cream'}"/>
+        <triangle right="14.4" y="13" width="10.5" height="14" point="right" color="{focused and 'gold' or 'cream'}"/>
+        <text align="center" y="4" font="semi" size="30" color="{focused and 'gold' or 'cream'}" text="{list(names)[chosen(key, of)]}"/>
+        <zone width="50%" on-click="choose(key, names, -1, false, of)"/>
+        <zone x="50%" width="50%" on-click="choose(key, names, 1, false, of)"/>
+      </box>
+    </item>
+  </template>
+  <template name="slider" params="label key min max">
+    <item height="40" on-left="slide(key, min, max, opt[key] - 1)" on-right="slide(key, min, max, opt[key] + 1)">
+      <text y="3" font="semi" size="32" shadow="true" color="{focused and 'gold' or 'cream'}" text="{label}"/>
+      <box x="55%" right="80" height="40">
+        <fill y="17" height="6" color="black/0.6"/>
+        <fill y="17" height="6" width="{(opt[key] - min) / (max - min) * 100}%" color="gold"/>
+        <fill x="{(opt[key] - min) / (max - min) * 100}%" y="6" width="12" height="28" pivot="0.5" color="cream"/>
+        <zone on-drag="slide(key, min, max, min + u * (max - min))"/>
+      </box>
+      <text right="0" width="40" y="4" font="semi" size="30" color="{focused and 'gold' or 'cream'}" text="{opt[key]}"/>
+    </item>
+  </template>
+  <template name="tab-bar" params="names">
+    <box height="64">
+      <row x="0" right="0" height="62">
+        <zone each="i, name in list(names)" grow="1" on-click="tab = i">
+          <fill if="i == tab" from="gold/0.30" to="gold/0.05" direction="down"/>
+          <text align="center" y="12" font="semi" size="38" shadow="true" color="{i == tab and 'gold' or 'dim'}" text="{name}"/>
+        </zone>
+      </row>
+      <fill y="62" height="2" color="gold"/>
+    </box>
+  </template>
+  <template name="right-link" params="text">
+    <item y="18" right="-10" width="fit" padding="6 10 0 20" height="50" on-click="ui.back()">
+      <text font="semi" size="34" shadow="true" color="{focused and 'gold' or 'cream'}" text="{text}"/>
+    </item>
+  </template>
+
+  <!-- A sheet of paper with a title and a long text -->
+  <template name="sheet" params="title text start">
+    <box align="center" x="40" right="40" max-width="1000" y="70" bottom="90" skin="paper">
+      <text align="center" y="40" font="type" size="52" color="ink" text="{title}"/>
+      <fill x="60" right="60" y="104" height="2" color="ink/0.35"/>
+      <scroll x="66" right="74" y="130" bottom="90" start="{start}" bar="gold/0.9" track="ink/0.2">
+        <text wrap="true" size="32" color="ink" text="{text}"/>
+      </scroll>
+      <item x="40" bottom="20" width="140" height="56" on-click="ui.back()"><text x="26" y="10" font="semi" size="34" color="red">Back</text></item>
+    </box>
+  </template>
+
+  <!-- What somebody says: a sheet of paper with the speaker's name on a tab. shown: letters typed so far, more: a key goes on -->
+  <template name="speech" params="who words shown more">
+    <box align="center" x="40" right="40" max-width="1180" bottom="44" min-height="170" padding="32 38 26 38" skin="paper">
+      <box if="who" x="-10" y="-66" width="fit" height="52" padding="11 18 0 18">
+        <fill x="-18" right="-18" y="-11" height="50" color="ink"/>
+        <fill x="-18" right="-18" y="39" height="2" color="gold"/>
+        <text font="type" size="34" color="gold" text="{who}"/>
+      </box>
+      <text wrap="true" size="34" color="ink" reveal="{shown}" text="{words}"/>
+      <triangle if="more" right="-12" bottom="{2 - math.sin(time * 6) * 3}" width="18" height="12" point="down" color="red"/>
+    </box>
+  </template>
+
+  <!-- A storybook() that is read page by page. The screen needs <on key="advance" do="book.go()"/> for the keys. -->
+  <template name="story" params="book">
+    <box height="100%">
+      <zone on-click="book.go()"/>
+      <fill color="shade/0.6"/>
+      <box align="center" y="56" width="{math.min(920, W - 160)}">
+        <photo each="i, p in book.prints" x="{({ 0, 22, -16 })[(i - 1) % 3 + 1] + (1 - book.fade(p)) * 60 + (math.min(920, W - 160) - print_width(p)) / 2}" y="{({ 0, 12, 24 })[(i - 1) % 3 + 1]}" width="{print_width(p)}" opacity="{book.fade(p)}" picture="{p.picture}"/>
+      </box>
+      <speech who="{book.page.who}" words="{book.page.words}" shown="{book.shown()}" more="{book.done()}"/>
+      <hints y="30" bottom="{false}"><hint action="back" text="Skip"/></hints>
+    </box>
+  </template>
+
+  <!-- The sheet that is typed when a case is closed, with a painting beside it if there is room.
+       lines: { { "Eggs Sold:", 3 }, ... }, shown: letters typed so far. The user's own elements follow below the lines. -->
+  <template name="report" params="title intro lines shown picture caption">
+    <row align="center" valign="middle" gap="86">
+      <column if="W >= 1440" width="600" y="70">
+        <photo align="center" width="{fit_width(picture, 600, 500)}" picture="{picture}"/>
+        <text align="center" y="46" font="type" size="31" color="gold" shadow="true" text="{caption}"/>
+      </column>
+      <column width="680" padding="54 60 34 60" skin="paper">
+        <text align="center" font="type" size="50" color="ink" text="{title}"/>
+        <text align="center" y="6" font="type" size="30" color="ink" text="{intro}"/>
+        <fill y="22" height="2" color="ink/0.35"/>
+        <box each="i, line in lines" y="{i == 1 and 26 or 0}" height="54">
+          <text font="type" size="32" color="ink" reveal="{shown - i * LINE}" text="{line[1]}"/>
+          <text right="0" font="type" size="32" color="ink" reveal="{shown - i * LINE - #line[1]}" text="{line[2]}"/>
+          <fill bottom="6" height="1.5" color="ink/0.2"/>
+        </box>
+        <slot/>
+        <item align="center" y="22" width="220" height="56" on-click="ui.back()">
+          <fill if="focused" color="gold/0.55"/>
+          <text align="center" y="9" font="semi" size="34" color="red">Continue</text>
+        </item>
+      </column>
+    </row>
+  </template>
+  <!-- A rubber stamp. age: seconds since it came down; it is invisible before that -->
+  <template name="stamp" params="text age">
+    <box height="96" opacity="{age * 10}">
+      <box align="center" valign="middle" width="fit" height="{76 * stamp_size(age)}" padding="0 30">
+        <frame x="-30" right="-30" thickness="5" color="red"/>
+        <frame x="-21" right="-21" y="9" bottom="9" thickness="2" color="red"/>
+        <text y="{20 * stamp_size(age)}" font="type" size="{40 * stamp_size(age)}" color="red" text="{text}"/>
+      </box>
+    </box>
+  </template>
+
+  <!-- Darkens the area behind a screen that was opened over it -->
+  <template name="veil"><fill if="ui.layered()" color="#05040373"/></template>
+
+  <!-- What to press, see button(): a key in its frame, or the picture of a button -->
+  <template name="keycap" params="key">
+    <box width="fit" min-width="36" height="36" padding="{pad and 0 or '0 9'}" skin="{not pad and 'key'}"><text align="center" y="{pad and 0 or 5}" font="semi" size="{pad and 36 or 24}" color="cream" text="{key}"/></box>
+  </template>
+  <!-- Prompts at the lower right: <hints><hint action="back" text="Back"/></hints>. action: see CONTROLS above -->
+  <template name="hints">
+    <row if="opt.hints" right="48" bottom="30" height="36" gap="30">
+      <fill x="-110" width="90" y="-10" bottom="-10" from="#0504039e/0" to="#0504039e"/>
+      <fill x="-20" right="-48" y="-10" bottom="-10" color="#0504039e"/>
+      <slot/>
+    </row>
+  </template>
+  <template name="hint" params="action text">
+    <row gap="12"><keycap key="{button(action)}"/><text y="1" size="28" color="cream" shadow="true" text="{text}"/></row>
+  </template>
+  <template name="menu-hints" params="tabs">
+    <hints>
+      <hint if="tabs" action="page" text="Next page"/>
+      <hint action="choose" text="Choose"/>
+      <hint action="back" text="Back"/>
+    </hints>
+  </template>
+</widgets>

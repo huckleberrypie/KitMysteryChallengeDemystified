@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Answers for movies that have no screen of their own. All movies of the original have one; its scripts name a few more that were never made. -->
+<screen movie="*" on-back="leave()">
+  <script><![CDATA[
+    function leave() if movie:lower():find("^cutscene") then ui.finish("LoadGame") else back_to_area() end end
+  ]]></script>
+  <fill color="shade/0.6"/>
+  <box align="center" width="900" y="300" height="400" skin="paper">
+    <text x="60" y="50" font="type" size="48" color="ink" text="{movie}"/>
+    <text x="60" right="60" y="140" wrap="true" size="34" color="ink">This screen of the original game has no native version yet. The scripts carry on as if it had been closed.</text>
+    <item x="40" y="300" width="220" height="60" on-click="ui.back()"><text x="20" y="10" font="semi" size="36" color="red">Carry on</text></item>
+  </box>
+  <menu-hints/>
+</screen>

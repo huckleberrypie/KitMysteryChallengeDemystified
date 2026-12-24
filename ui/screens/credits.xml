@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<screen movie="Credits*" on-back="ui.finish('MainMenu')">
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="0.4 0.6 2.5" at="3.6 3.4 1.0"/>
+  <script><![CDATA[
+    if type(_G.Credits) ~= "table" then dofile("Dialogs\\English\\Credits.lua") end
+    lines = {}
+    for i, line in ipairs(_G.Credits or {}) do lines[i] = str(line) .. "\n" end
+    -- What comes after the credits of the original game
+    port = [=[
+
+KIT MYSTERY CHALLENGE: DEMYSTIFIED PORT
+
+- Open-Source Libraries -
+SDL 3
+© 1997-2026 Sam Lantinga and contributors, zlib licence
+SDL package for Zig
+© 2024 Carl Åstholm, MIT licence
+Lua 5.1
+© 1994-2012 Lua.org, PUC-Rio, MIT licence
+stb_truetype, stb_image and stb_image_write
+Sean Barrett and contributors, public domain
+NanoSVG
+© 2013-14 Mikko Mononen, zlib licence
+With changes from ControllerImage
+Zig runtime library, with parts of musl
+© Zig contributors, © 2005-2020 Rich Felker and others, MIT licence
+MinGW-w64 runtime library
+© 2009-2013 The mingw-w64 project, Zope Public License 2.1
+The full licence texts are in THIRD-PARTY-LICENSES.txt.
+
+- Controller Graphics -
+ControllerImage
+Ryan C. Gordon and contributors, public domain
+Original art: Nicolae (XELU) Berbece and Paul Paun
+SVG versions: Bekoha
+
+- Fonts -
+Barlow Semi Condensed
+© 2017 The Barlow Project Authors, SIL Open Font License 1.1
+Special Elite
+© 2010 Brian J. Bonislawsky, Astigmatic, Apache License 2.0
+
+- Game Archive Format -
+webfoot-ds-pak by irdkwia
+
+Original game developed by Webfoot Technologies and published by THQ for American Girl. Copyright © 2008, 2026 American Girl. American Girl and associated trademarks are owned by American Girl, LLC. All other trademarks are the property of their respective owners.
+
+Ported by huckleberrypie and released under the GNU GPL v3 Licence; see LICENSE for details. This is a fan-made port and is in no way affiliated or associated with the original owners. Use only on a legally-owned copy of the game.
+
+The game was developed with AI coding assistance. The maintainer of this port would however like to stress that the port was made for research and preservation purposes and is not an endorsement of indiscriminate use of artificial intelligence for the detriment of creative effort or a replacement thereof.]=]
+  ]]></script>
+  <sheet title="Credits" text="{table.concat(lines) .. port}"/>
+  <menu-hints/>
+</screen>

@@ -1,0 +1,197 @@
+# PS Vita port: feasibility and plan
+
+State of 2026-12-23. This is a plan. Of its steps, only step 1 is built, except for the `.new` files. Nothing has run on a Vita yet.
+It belongs to the [native client](../README.md) and extends the [roadmap](native-roadmap.md).
+
+## Summary
+
+- **The port is feasible.** The client already compiles for the Vita's processor type, runs correctly as a 32-bit program, and uses only libraries that exist for the Vita.
+- **60 frames per second look reachable.** The largest obstacle is gone: the client looked up every texture by name for every surface it drew, which took 97% of the time of a frame in the dining room. Now all rooms and the five menus that were measured should fit.
+- **Memory is no problem any more.** The game needs 7 to 8 MB of data in any place, about 12 MB at most with many pictures of the interface, and this does not grow while playing. SDL and vitaGL need memory of their own, which only a console can show.
+- **The story does not have to be finished first.** Scripts, interface files and nearly all of the C code are shared. A story bug that is fixed on the PC is fixed on the Vita.
+- **The main work is around the game:** the graphics start-up, a build with VitaSDK, a place for the game files, buttons the Vita does not have, and larger text.
+- **Largest uncertainties:** the real speed of the processor with this program, and the shader compiler that players have to install themselves.
+
+**Recommendation:** make the shared improvements first (step 1), then a small prototype on a real Vita (steps 2 and 3). Decide about the rest with its measurements. Release only after mysteries 2 to 6 have been played through on the PC.
+
+## What was tested
+
+These tests used the source of 2026-12-22, before the memory work. The times and memory figures under [Does it fit?](#does-it-fit) were measured again on 2026-12-23. Only the time measurements used a scratch copy with timers in it.
+
+| Question | Result |
+|---|---|
+| Does the code compile for the Vita's processor? | Yes. All 14 files of the client and 24 of Lua compile for a Cortex-A9 with Zig's compiler. VitaSDK uses GCC instead, which has not been tried. |
+| Does the game work as a 32-bit program? | Yes. A 32-bit Windows build toured all 24 areas in all 6 mysteries. All 144 results are equal to those of the 64-bit build. No script errors. |
+| Do the graphics calls exist? | Yes. All 52 OpenGL functions that the client uses are declared in vitaGL. Whether each behaves the same is open. |
+| Is SDL3 available? | Yes. VitaSDK packages 3.4.22, the same version that the client uses. |
+| Can Zig build for the Vita alone? | No. Zig 0.17.1 knows the target `arm-vita`, but has no C library for it. |
+| How much is drawn? | 62 to 267 draw calls and 1,700 to 4,600 triangles per frame in the 17 areas counted. That is little. The shadows added since then cost one more draw call per character. |
+| Does the interface work at 960 × 544? | Yes, but the text is small, see [Screen](#screen). |
+
+## Does it fit?
+
+### Processor
+
+Time on the PC (Ryzen 5 5600, one core) for two frames and one logic tick. The Vita has 33.3 ms for that at 60 frames per second.
+
+| Place | Before | Now | On the Vita now, estimated |
+|---|---|---|---|
+| Dining room | 5.6 ms | 0.14 ms | 6 ms (4 to 9) |
+| Dining room after ten other places | 8.5 ms | 0.14 ms | 6 ms (4 to 9) |
+| Back yard, slowest of all 22 places | not measured | 0.24 ms | 10 ms (6 to 14) |
+| Evidence, slowest of five menus | 2.8 ms | 0.37 ms | 15 ms (9 to 22) |
+
+- **The estimate assumes that one core of the Vita at 444 MHz is 40 times slower than the PC**, with 25 to 60 as the range. This factor is a guess from the known data of the processor. Only a real console can confirm it.
+- **Graphics calls come on top.** Another port measured about 18 µs per draw call with vitaGL. For the back yard that is about 9 ms, so 19 of 33.3 ms in all.
+- **The lookup is done once now.** Each material remembers its texture. Before, it also became slower with every place visited, because the list of textures only grew.
+- **Menus are the largest cost now.** All of their expressions are evaluated again in every frame. Doing that 30 times per second instead of 60 would nearly halve it.
+- **The camera is a small part.** It takes 0.0075 ms per logic tick on the PC, so about 0.3 ms on the Vita. Before it stayed below ceilings, it took 0.010 ms, because it sent out more rays than it needed. The ceilings of a place are listed once while it loads, which takes up to 0.2 ms on the PC and 14 KB. Asking the list takes 0.0003 ms at most there, and nothing while Kit stands still.
+- **There is a reserve.** The client uses one thread. The Vita gives a game three cores.
+
+### Memory
+
+| | In one place | Available |
+|---|---|---|
+| Models | 1 to 2 MB | 256 MB, or about 356 MB with a setting in the package |
+| Scripts | about 1 MB | the same |
+| Textures and vertices | 1 to 2 MB | 112 MB of video memory |
+| Music and sounds | 0.2 to 0.5 MB. All of them together would be 1.7 MB. | the same as models |
+| Letters for the interface | 4 MB | the same |
+| Pictures of the interface | up to 4 MB | the same |
+
+While a place is loading, the last one is still in memory, so both count for a moment. Then everything that only the last place needed is released. Kit and people who are in both places stay loaded.
+
+Before, nothing was ever released, and each model file took at least 1 MB. All 174 models took 189 MB, more than the 128 MB that a program gets on the Vita by default.
+
+F3 shows the memory in use, and the test step `mem` writes it to the log. This will also serve for the measurement on the console.
+
+### Loading
+
+The game has 2,030 small files, and other ports report that opening files on a memory card is slow. One archive avoids this. The client can read `FileSystem.pak` directly since 2026-12-23, so nothing has to be unpacked. Entering a room should then take about 1 to 3 seconds. This is an estimate as well.
+
+## What has to change
+
+Size: S is a small, contained job. M touches several systems. L needs research.
+
+| Part | Today | On the Vita | Size |
+|---|---|---|---|
+| Game files | `FileSystem.pak` or loose files in the folder `gamedata` | `FileSystem.pak` in `ux0:data/` | S |
+| Graphics start-up | SDL opens an OpenGL 3.3 window | SDL opens a plain window, vitaGL starts by itself | S |
+| Shaders | Two small programs in GLSL 3.30 | The same two in a form that vitaGL accepts | S |
+| Opaque surfaces | One shader tests every pixel for transparency | Second shader without the test, which suits the Vita's graphics chip | S |
+| Build | `zig build` | `zig build vita` calls VitaSDK and makes a `.vpk` | M |
+| Buttons | Solve Mode is on L3, the closer look on LT | The Vita has neither | S |
+| Button pictures | Xbox pictures for unknown controllers | A folder `ui/buttons/vita`, chosen in `main.c`. ControllerImage has a set for the Vita. | S |
+| Touch | None | Arrives as mouse clicks already, but prompts then switch to keyboard names. The control kind with the mouse view makes no sense there and is left out. | S |
+| Typing | Real keyboard, or the one of the system through SDL | Tell vitaGL while the Vita's keyboard is open | S |
+| Text size | Fixed | A scale for the interface | M, shared |
+| Options | Display, resolution, anti-aliasing, vertical sync | Hide what has no meaning | S |
+| Saving | Works | Also accept the `.new` file, see below | S, shared |
+| Tests | Command line | Test steps from a file, log to a file | S |
+| Sound | Works, mixed in software | The same code, through SDL. On this PC it takes about 0.4 % of one processor core. With the factor above that would be about 16 % of one on the Vita, in a thread of its own. | No extra work expected |
+
+**Typing.** Four of Aunt Millie's questions want a typed answer. The Vita's own keyboard is enough for that: SDL opens it when text input starts, and sends the finished answer as one text. The client needs no letters of its own.
+
+The client is ready for this. The keyboard opens only when a question wants a text, a whole answer is accepted at once, and "Write again" opens the keyboard once more. This was tested with a stand-in that behaves like SDL's code for the Vita, not on a console. One thing is left: while the keyboard is open, vitaGL has to be told so with each frame (`vglSwapBuffers(GL_TRUE)`).
+
+Other systems where SDL opens a keyboard, such as the Steam Deck and the Xbox, use the same way.
+
+**Saving.** The client writes `slot1.txt.new` and then swaps it with the old file. The Vita's C library deletes the old file first and renames after that. If the console switches off between the two, only the `.new` file is left. The client has to look for it when a notebook is missing. If the card is full, the new "Not saved" screen already handles it.
+
+## Graphics layer
+
+| Way | For | Against |
+|---|---|---|
+| **vitaGL** (recommended) | All functions exist, maintained, packaged, used together with SDL3 by other ports | Players need `libshacccg.suprx`. Licence LGPL 3. |
+| PVR_PSP2 (OpenGL ES 2) | Supported by SDL3 itself | Several driver files must be added to the package. Their licence has to be checked. |
+| Sony's sceGxm directly | Fastest, no extra files for players | A second version of `gfx.c` |
+| SDL's 2D renderer | Simple | It has no depth buffer, so it does not suit 3D rooms |
+
+`libshacccg.suprx` is Sony's shader compiler. It may not be shipped with the game. Players extract it once from their own console, and many other ports need it too.
+
+It may be possible to avoid this. The client has only two shader programs, and vitaGL has functions to store and load compiled ones. SDL's own Vita renderer ships compiled shaders in the same way. Whether vitaGL then starts without the file has to be tried.
+
+All drawing is in `gfx.c`, so a later change to sceGxm stays inside one file.
+
+**Depth buffer.** The picture starts 0.05 units from the camera or closer. That needs a depth buffer with 24 bits: things 50 units away are then told apart from 0.003 units on, with 16 bits only from 0.8 units on, and distant walls would flicker. If the console only offers 16 bits, raise `near` in `<camera>` in `ui/theme.xml`.
+
+## Controls
+
+| Action | Vita | Change |
+|---|---|---|
+| Walk, look around | Left and right stick | None |
+| Look, talk, pick up | Cross, or tap the thing | None |
+| Back | Circle | None |
+| Clue book | Square | None |
+| Kit's eyes | Triangle | None |
+| Evidence, previous page | L | None |
+| Run, next page | R | None |
+| Pause, past conversations | Start, Select | None |
+| **Solve Mode** | L3 is missing | Proposal: an entry in the evidence and pause screens, for Cross or a tap |
+| **The closer look** (aim at things that A does not get otherwise) | LT is missing, L and R are taken | None: a tap on the thing does the same. If it is wanted for the zoom as well, hold Triangle for it and press it briefly for Kit's eyes. |
+| Free Play (any place directly) | In the main menu | None |
+
+- **Tapping suits the game.** The DS version was built around it. Dragging eggs and answers works with the same code as the mouse.
+- **The rear touch pad** stays unused, so that holding the console does nothing.
+- **PlayStation TV** has L3, R3 and L2 with a DualShock, but no touch screen. The game must therefore stay fully playable with buttons.
+
+## Screen
+
+![The evidence screen at the resolution of the Vita](images/vita-evidence.png)
+
+The layout works at 960 × 544 without changes. The body text is about 15 pixels high, which is less than 2 mm on the 5-inch screen. It is sharp, but tiring to read. A scale of about 1.3 for text would help. Some screens then need another layout, mainly the evidence, the cases and the options. The roadmap already lists a text size option for all systems.
+
+## Steps
+
+| Step | Content | Done when |
+|---|---|---|
+| **1. Shared improvements** | Done: texture lookup, memory, text input for the keyboard of the system. Left: `.new` files | All tests pass, pictures are unchanged, a long session stays fast on the PC |
+| **2. First picture** | VitaSDK build, graphics start-up, shaders, game files from `ux0:data/` | The main menu appears on a real Vita |
+| **3. Measurement** | Test steps from a file, tour of all areas on the console, times written to a log | Real numbers for rooms, menus, loading and memory. **Decide here whether to go on.** |
+| **4. Playable** | Buttons, touch, button pictures, text size, options | Mystery 1 played from start to end on the console |
+| **5. Speed** | Only what step 3 shows: menus at 30 Hz, second shader, second thread | 60 frames per second in all areas and menus |
+| **6. Release** | One archive, precompiled shaders if possible, icon and pictures, guide for players | All six mysteries played on the PC, at least two on the Vita |
+
+Step 1 is useful even if the port is never made.
+
+## The other mysteries
+
+Mystery 1 was played from start to end on the PC without noticeable problems. Mysteries 2 to 6 have been finished by the automated player, with nothing but controller input (`zig build play`). So there is no dead end on the way to their endings. Wording, camera, sound and timing still need somebody who looks.
+
+- **Play them on the PC.** Finding and repairing a story bug is much faster there, and the result counts for both systems.
+- **Steps 1 to 3 do not depend on it**, so both can go on side by side.
+- **Mystery 6 needs special attention on the Vita**, because of the typed answers.
+
+## What players will need
+
+- A Vita or PlayStation TV that can run homebrew
+- `libshacccg.suprx`, unless step 6 makes it unnecessary
+- The game files from their own copy. The package contains none.
+
+## Risks
+
+| Risk | Effect | Answer |
+|---|---|---|
+| The processor is slower than estimated | Menus or full rooms below 60 frames per second | Step 3 measures early. Reserves: menus at 30 Hz, second thread. A picture rate of 30 would still be playable. |
+| vitaGL behaves differently in a detail | Wrong picture | Compare with the PC's pictures: the test steps can take the same ones |
+| GCC rejects something that Zig's compiler accepts | Build errors | Expected to be small. Shows at once in step 2. |
+| Testing without a console | Wrong conclusions about speed | The emulator Vita3K helps with the picture and the logic, not with speed. Its support for vitaGL is unclear. |
+| Two builds drift apart | Bugs on one system only | One source tree, and `zig build check` for both |
+
+## Decisions for you
+
+1. **Do you have a Vita that runs homebrew?** Without one, the plan ends after step 1. The rest cannot be judged on an emulator.
+2. **May the first version require `libshacccg.suprx`?** Recommended: yes. Removing the need can come later.
+3. **Where should Solve Mode go?** Recommended: an entry in the evidence and pause screens, on all systems.
+4. **Is PlayStation TV a goal?** Recommended: yes, as long as it needs no extra work beyond the button prompts.
+
+## Sources
+
+Read on 2026-12-22:
+
+- [SDL 3 on the Vita](https://github.com/libsdl-org/SDL/blob/main/docs/README-vita.md), and SDL's Vita source files in `zig-pkg`
+- [vitaGL](https://github.com/Rinnegatamante/vitaGL), description and header file
+- [VitaSDK](https://vitasdk.org/), its [packages](https://github.com/vitasdk/packages), [build scripts](https://github.com/vitasdk/buildscripts) (GCC 15.2) and [C library](https://github.com/vitasdk/newlib)
+- [Memory of the Vita](https://vita-rust.github.io/book/dev/mem.html), from the Rust community
+- Other ports: [Engstrom](https://github.com/fthdgn-gh/Engstrom/blob/main/docs/port/vita.md) (SDL3 with vitaGL, with measurements of memory and draw calls), [SuperTux](https://github.com/SuperTux/supertux/pull/3908) (SDL3, slow file access), [drl-vita](https://github.com/xob0t/drl-vita) (vitaGL, SDL3 and Lua 5.1.5)
+- [PVR_PSP2](https://gamebrew.org/wiki/PVR_PSP2_Vita)

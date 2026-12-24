@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Follows the ending of case 6. The original asks for the credits when it ends, but main.lua always goes on to the list of cases. -->
+<screen movie="ScoreSheet*" on-back="go()">
+  <script><![CDATA[
+    wrong = score("FailedConfronts")
+    rank = wrong == 0 and "SuperSleuth" or wrong < 5 and "DaringDetective" or wrong < 12 and "ClueCollector" or "Rookie"
+    lines = {
+      { Texts.ScoreSheet_Accuracy, wrong },
+      { Texts.ScoreSheet_Evidence, score("EvidenceTotal") },
+      { Texts.ScoreSheet_MoneyEarned, "$" .. MoneyString(score("MoneyTotal")) },
+      { Texts.ScoreSheet_EggsSold, score("EggsSoldTotal") },
+      { Texts.ScoreSheet_CoinsDiscovered, score("CoinsFound") },
+      { Texts.ScoreSheet_SpecialErrands, score("ErrandsComplete") },
+    }
+
+    function shown() return hurry and 100000 or typed(time) end
+    function go() if report_done(lines, shown()) then ui.finish() else hurry = true end end
+    function age() if not stamped and report_done(lines, shown()) then stamped = time end return stamped and time - stamped or 0 end
+  ]]></script>
+  <on key="advance" do="go()"/>
+  <fill color="shade/0.6"/>
+  <report title="Detective Score Sheet" intro="{Texts.ScoreSheet_Congrats}" lines="{lines}" shown="{shown()}" picture="{ending_picture(6)}" caption="{case_name(6)}">
+    <text align="center" y="24" font="type" size="32" color="ink" reveal="{shown() - #lines * LINE}" text="{Texts.ScoreSheet_Rank}"/>
+    <stamp y="6" text="{Texts['ScoreSheet_Rank_' .. rank]:upper()}" age="{age()}"/>
+    <text if="free_play()" align="center" y="14" size="30" color="ink" opacity="{age() * 10}">Free Play is open in the main menu.</text>
+  </report>
+</screen>

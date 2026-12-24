@@ -1,0 +1,28 @@
+# Made by the build. zig-out also holds the player's gamedata.
+/.zig-cache/
+/zig-out/
+/zig-pkg/
+
+# Files of the original game never belong into this repository.
+gamedata/
+AGWebfoot_unpacked/
+decompiled_lua/
+*.nds
+*.srl
+*.pak
+*.sav
+
+# Logos that a player has put into ui, see README.md. They belong to their owners.
+/ui/THQ.png
+/ui/WF.png
+/ui/AG.png
+
+# Left behind by programs
+__pycache__/
+*.orig
+*.bak
+*.blend1
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

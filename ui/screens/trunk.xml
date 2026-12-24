@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kit changes her clothes: each outfit is an actor of its own. She stands beside the list and wears what is selected. -->
+<screen movie="Trunk*" on-back="back_to_area()" on-tick="turn = turn - stick.look * 0.015">
+  <script><![CDATA[
+    OUTFITS = {
+      { "Kit", "Everyday purple" }, { "KitOveralls", "Overalls" }, { "KitChristmas", "Christmas dress" }, { "KitSchool", "School clothes" }, { "KitStriped", "Striped dress" },
+      { "KitYellow", "Yellow dress" }, { "KitBirthday", "Birthday dress" }, { "KitScooter", "Scooter outfit" }, { "KitOrange", "Orange feed-sack dress", flag = "Flag_GotOrangeDress" },
+    }
+    for _, o in ipairs(ui.outfits) do table.insert(OUTFITS, o) end -- those of the packages
+    function missing(o) return o.flag and not yes(LuaVar[o.flag]) end
+    -- What Kit wears in the picture: the outfit that is selected. For one that she does not have yet, and for "Close the trunk", what she has on.
+    function worn() local o = OUTFITS[focus] return o and not missing(o) and o[1] or LuaVar.PlayerActor end
+    -- As high as the list, but not longer than the window: a line has 50 and a gap of 4, one that is "Not made yet" has 74
+    function height() local h = 50 for _, o in ipairs(OUTFITS) do h = h + (missing(o) and 78 or 54) end return math.min(h, 780) end
+    turn = 0.06 -- how far she has turned to her left; 1 is once around
+  ]]></script>
+  <side-menu title="Kit's trunk" reach="0.6" line="520" top="200" wide="420">
+    <scroll height="{height()}" gap="4" bar="gold/0.9" track="cream/0.2">
+      <menu-item each="o in OUTFITS" text="{o[2]}" off="{missing(o)}" note="{missing(o) and 'Not made yet'}" autofocus="{o[1] == LuaVar.PlayerActor}"
+        on-click="LuaVar.PlayerActor = o[1] back_to_area()" on-left="turn = turn - 0.125" on-right="turn = turn + 0.125"/>
+      <menu-item text="Close the trunk" on-click="ui.back()"/>
+    </scroll>
+  </side-menu>
+  <actor type="{worn()}" turn="{turn}" x="{left_margin() + 480}" right="60" y="60" bottom="70"/>
+  <hints>
+    <hint action="turn" text="Turn Kit"/>
+    <hint action="choose" text="Choose"/>
+    <hint action="back" text="Back"/>
+  </hints>
+</screen>

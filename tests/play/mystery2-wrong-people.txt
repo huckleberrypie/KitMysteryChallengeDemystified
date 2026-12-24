@@ -1,0 +1,108 @@
+# Mystery 2 in another way: other hiding places are searched, and Kit accuses the wrong people and shows the wrong evidence.
+start 2
+
+# Mother's room: three things have to be looked at before Kit may leave
+tap NewVanity
+tap Nightstand
+tap Nightstand02
+expect V.Flag_Mys2NotInMothersRoom
+
+# Stirling's room: four things. The door stays shut until then.
+go Bedroom_Stirling
+tap Box01
+tap Box07
+tap Box01
+tap Dresser
+tap Desk
+expect V.Flag_Mys2CheckedStirlingsRoom
+
+# The nurses' room: five things
+go Bedroom_Nurses
+tap NightsStand
+tap MedicalBag01
+tap Dresser
+tap MedicalBag02
+tap Bookcase
+expect V.Flag_Mys2CheckedNursesRoom
+
+# Everybody in the house
+go Bedroom_Charlies
+tap MrGale
+go Diningroom
+tap MissFinney
+tap AuntMillie
+go Livingroom
+tap MissHart
+tap UncleHendrick
+expect V.Flag_Mys2NoOneHasSeenIt and V.Flag_Mys2TalkedToHendrick
+
+# Mother in the front yard
+go FrontYard
+tap Mother
+tap MrsHoward
+expect V.Flag_Mys2TalkedToMother
+
+# The trail to the hobo jungle. The hobo is there on one of three visits.
+go RuthieStreet
+tap Ruthie
+go HoboJungle
+tap Will
+expect V.Flag_Mys2TalkedToWill
+until V.Flag_Mys2TalkedToHoboMan
+  go RuthieStreet
+  go HoboJungle
+  if V.Flag_Mys2HoboManSpawned
+    tap HoboMan in Trap_TalkToHoboMan
+  end
+end
+go RuthieStreet
+tap Ruthie
+expect V.Flag_Mys2ToldRuthie
+
+# Downtown: Mr. Gale leaves the pawnshop
+go Downtown
+expect V.Flag_Mys2GaleLeavesSuspiciously
+stand in Trap_TicketTakerDialog
+expect V.Item_TestTheaterClosedOnThursday == 1
+tap Pawnbroker
+expect V.Flag_Mys2TalkedToPawnbroker
+
+# With Stirling into Mr. Gale's room
+go Bedroom_Stirling
+
+tap Stirling
+tap Bed01
+tap Bed02
+tap NightStand02
+tap ChestODrawers
+tap JewelryBoxTapMe in Trap_DiscoverJewelBox
+expect V.Item_PhysBrokenClasp == 1
+go Bedroom_Stirling
+tap Stirling
+expect V.Item_PhysMrGaleDrawing == 1
+
+go Downtown
+tap Pawnbroker
+expect V.Item_TestMrGaleBorrowJewelersTools == 1
+
+# The wrong people
+go Livingroom
+solve
+tap UncleHendrick
+prove Broken clasp found | Pawnbroker says Mr. Gale... | Theater closed Thursday
+expect V.Number_FailedConfronts == 1
+
+# The wrong evidence, then two right pieces, then all three
+go Bedroom_Charlies
+solve
+tap MrGale
+prove Miss Finney's alibi | Miss Hart's alibi | Uncle Hendrick said...
+expect V.Number_FailedConfronts == 2 and not V.Flag_Mys2Solved
+solve
+tap MrGale
+prove Broken clasp found | Pawnbroker says Mr. Gale... | Miss Hart's alibi
+expect V.Number_FailedConfronts == 3 and not V.Flag_Mys2Solved
+solve
+tap MrGale
+prove Broken clasp found | Pawnbroker says Mr. Gale... | Theater closed Thursday
+ends 2

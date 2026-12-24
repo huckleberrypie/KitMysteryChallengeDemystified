@@ -1,0 +1,36 @@
+# The Lilac Letter, the sample mystery in the repository of the samples: all six pieces of evidence, then the proof
+start lilac
+expect V.Number_Mystery == "lilac" and V.AreaCurrent == "Attic" and V.Flag_lilac_Began
+
+# The attic
+tap KitBed
+expect V.Item_lilac_Letter == 1
+tap Stirling
+expect V.Item_lilac_Stick == 1
+
+# The living room
+go Livingroom
+tap UncleHendrick
+expect V.Item_lilac_Ink == 1
+tap ?Extra_SewingDesk
+answer newspaper
+expect V.Item_lilac_Blotter == 1
+
+# The front yard. Its ways out are closed.
+go FrontYard
+tap MrsHoward
+tap Ruthie
+expect V.Item_lilac_Sprig == 1 and V.Item_lilac_Pictures == 1 and V.Number_EvidenceTotal == 6
+
+# The save is written when Kit enters a place. It is closed and opened again here.
+go Hallway
+leave
+start lilac
+expect V.Item_lilac_Sprig == 1 and V.Number_Mystery == "lilac"
+
+# The proof
+go Livingroom
+solve
+tap UncleHendrick
+prove A stick on the stairs | He knew about the ink | Blotting paper
+ends lilac

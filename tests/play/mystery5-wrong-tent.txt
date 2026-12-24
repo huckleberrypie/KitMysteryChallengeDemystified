@@ -1,0 +1,48 @@
+# Mystery 5 with a mistake: Kit looks into the wrong tent. Her second chance comes by luck, when only Will is there.
+start 5
+tap Elizabeth in Trap_NearElizabeth
+go GeneralStore
+tap GeneralStoreKeeper
+go Hallway
+go BackYard
+tap Dad in Trap_Mys5FindDad
+go Bedroom_Stirling
+tap MrsHoward
+tap Stirling
+go HoboJungle
+tap John
+tap Will
+tap FootprintsPlaceholder in Trap_AtFootprints
+tap John
+expect V.Flag_Mys5FoundOwner and V.Item_PhysJohnBoots == 1
+tap Will
+expect V.Flag_Mys5FinishedAtHoboJungle
+go Bedroom_Charlies
+tap Elizabeth
+tap Elizabeth
+go HoboJungle
+tap Will in Trap_TimeForDistraction
+tap EmersonTent
+expect V.Flag_FailedToSearch and not V.Flag_Mys5FoundHairbrush
+tap Will
+expect V.Flag_Mys5RandomHoboSegment
+until V.Flag_Mys5KitSecondChance
+  go FrontYard
+  go HoboJungle
+end
+tap JohnTent
+expect V.Item_PhysHairbrush == 1
+
+# The wrong man, the wrong evidence, then the proof
+solve
+tap Emerson
+prove Mrs. Howard heard whispers... | John's Boots | Hairbrush
+expect V.Number_FailedConfronts == 1
+solve
+tap John
+prove Mrs. Howard heard whispers... | John's Boots | Rose hasn't been seen for days
+expect V.Number_FailedConfronts == 2 and not V.Flag_Mys5Solved
+solve
+tap John
+prove Mrs. Howard heard whispers... | John's Boots | Hairbrush
+ends 5

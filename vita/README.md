@@ -2,7 +2,7 @@
 
 The game itself is the same as on a PC: everything in `src` and `ui` is shared. This folder holds only what the Vita does differently.
 
-**It runs on a real console**, at 60 frames per second in nearly all menus and places that were measured there. Most tests were made in the emulator Vita3K. What was tested and measured is in [vita-port-plan.md](../docs/vita-port-plan.md#measured-on-a-real-console).
+**It runs on a real console**, at 60 frames per second in all menus and most places that were measured there. Most tests were made in the emulator Vita3K. What was tested and measured is in [vita-port-plan.md](../docs/vita-port-plan.md#measured-on-a-real-console).
 
 | File | What it does |
 |---|---|
@@ -51,7 +51,8 @@ FOLDER is the one with `bin` and `arm-vita-eabi` in it. Without `-Dvitasdk`, the
 - **Holes in textures are made a little smaller.** The shader for them leaves out what is less than 50 % opaque, and the PC draws the line at 40 %. Without a correction, thin things such as the wire of the chicken coop disappear from a distance. `gl.c` makes the smaller versions of such textures itself for this reason.
 - **New letters go straight into their texture.** `glTexSubImage2D` of vitaGL copies the whole texture if the chip has used it lately. For the 4 MB with the letters that takes 60 ms. A new letter is written where nothing has been drawn from yet, so `gl.c` does without the copy.
 - **Some smaller versions of textures are made here.** If a width is a multiple of 8 plus 1, such as 25, vitaGL takes the rows for shorter than they are, and its smaller version is slanted. On the console this showed as dark squares around small pictures, but not in Vita3K.
-- **The shaders are compiled already.** The Vita cannot compile shaders without a file by Sony, and those of `src/gfx.c` would need it. The three here can only move a corner and multiply a texture by a colour. `gl.c` does the rest: it works out the light on the processor, and draws tints and the blur in several passes.
+- **The shaders are compiled already.** The Vita cannot compile shaders without a file by Sony, and those of `src/gfx.c` would need it. The three here can only move a corner and multiply a texture by a colour. `gl.c` does the rest: it works out the light on the processor, eight corners at once, and draws tints and the blur in several passes. Corners with fixed colours need no light and stay in the memory of the graphics chip.
+- **`glDrawArrays` starts at 0 if the colours are new.** For another first corner, this version of vitaGL takes the wrong ones if a part of them is not in a buffer. `attributes()` in `gl.c` moves the addresses instead.
 
 A new function of OpenGL in `src/gfx.c` has to be added to the list at the end of `gl.c`. If it is missing, the log says so and the game does not start.
 

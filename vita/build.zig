@@ -25,7 +25,9 @@ const libraries = [_][]const u8{
     "stdc++",           "m",                 "c",                 "pthread",               "gcc",
 };
 /// The processor of the Vita, and the rules by which the libraries of VitaSDK were compiled: float values in float registers, enums as small as possible.
-const processor = [_][]const u8{ "-target", "thumb-freestanding-eabihf", "-mcpu=cortex_a9", "-fshort-enums", "-D__vita__", "-D__VITA__" };
+/// It can read numbers from any address, and there is a C library. Without a system in the target's name, the compiler counts on neither and calls memcpy() for
+/// four bytes and sqrtf() for a square root.
+const processor = [_][]const u8{ "-target", "thumb-freestanding-eabihf", "-mcpu=cortex_a9", "-munaligned-access", "-fhosted", "-fno-math-errno", "-fshort-enums", "-D__vita__", "-D__VITA__" };
 
 pub const Options = struct {
     version: []const u8,

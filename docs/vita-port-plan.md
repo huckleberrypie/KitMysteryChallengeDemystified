@@ -5,15 +5,15 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 
 ## State of 2026-12-25
 
-**The Vita version runs on a real console, and it can be finished in the emulator Vita3K.** On the console, the menus and four places were measured, but no mystery was played to its end yet. How to build, install and use it is in [vita/README.md](../vita/README.md).
+**The Vita version runs on a real console, and it can be finished in the emulator Vita3K.** On the console, the menus and eleven places were measured, but no mystery was played to its end yet. How to build, install and use it is in [vita/README.md](../vita/README.md).
 
 | Step of the plan | State |
 |---|---|
 | 1. Shared improvements | Done, except for the `.new` files |
 | 2. First picture | Done, in the emulator |
-| 3. Measurement | Done for the menus and four places, see [below](#measured-on-a-real-console). The back yard and the dining room, which have the most to draw, are still missing. |
+| 3. Measurement | Done twice, for the menus and eleven places, see [below](#measured-on-a-real-console) |
 | 4. Playable | Done |
-| 5. Speed | What the measurement showed is changed. A second measurement has to confirm it. |
+| 5. Speed | The first round of changes is confirmed. A second one, for the front yard and the dining room, still has to be measured on a console. |
 | 6. Release | The package is there. Still missing is a mystery played to its end on a console. |
 
 ### What became different
@@ -29,32 +29,42 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 
 ### Measured on a real console
 
-The [profiler](profiling.md) ran for four and a half minutes on 2026-12-25. This is the version before the changes below. At 60 frames per second, a frame has 16.7 ms.
+The [profiler](profiling.md) ran twice on 2026-12-25: for four and a half minutes, and after the first changes for nine more. At 60 frames per second, a frame has 16.7 ms. The numbers are from the second time, and include about 1 ms for the profiler itself.
 
-| Place | Frames per second | Processor | Graphics chip |
+| Place | Frames per second | Processor | of that, drawing the place | Graphics chip |
+|---|---|---|---|---|
+| Main menu | 60 | 9.6 ms | 5.2 ms | 9.8 ms |
+| Credits | 60, before 31 | 10.7 ms, before 31.7 | 5.2 ms | 9.8 ms |
+| Evidence | 60 | 12.0 ms | 4.8 ms | 12.0 ms |
+| Hallway | 60 | 12.1 ms | 7.8 ms | 6.6 ms |
+| Attic | 60 | 10.4 ms | 6.5 ms | 9.1 ms |
+| Living Room | 60 | 13.5 ms | 8.8 ms | 5.8 ms |
+| Backyard | 60 | 12.9 ms | 8.3 ms | 7.5 ms |
+| **Front Yard** | **56** | **17.6 ms** | 11.9 ms | 4.7 ms |
+| **Dining Room** | **56** | **17.8 ms** | 12.6 ms | 3.2 ms |
+| Three bedrooms and the sleeping porch | 60 | 7.5 to 9.3 ms | 3.6 to 5.3 ms | 8.8 to 10.9 ms |
+
+**First round.** The steady work was fine then, except for the credits. What disturbed were single long frames:
+
+| What was slow | Reason | Change | Second measurement |
 |---|---|---|---|
-| Main menu | 60 | 9.8 ms | 9.9 ms |
-| Options | 60 | 11.6 ms | 8.1 ms |
-| **Credits** | **31** | **31.7 ms** | 6.4 ms |
-| Parents' Room | 60 | 8.2 ms | 10.5 ms |
-| Nurses' Room | 60 | 9.2 ms | 9.1 ms |
-| Hallway | 60 | 12.1 ms | 6.4 ms |
-| Attic | 60 | 10.6 ms | 8.8 ms |
-| Evidence | 60 | 11.8 ms | 10.5 ms |
-| Trunk | 59 | 14.2 ms | 5.2 ms |
+| About 60 frames of 60 to 70 ms, all over the game | Each time a new letter was needed, vitaGL copied the whole texture with all letters, 4 MB, out of the slow memory of the graphics chip | The letter is written into the texture directly | Gone |
+| Credits, 24 ms per frame for the interface | In every frame the whole text was wrapped twice and drawn once, also what is outside of the window | The line breaks are remembered, and only visible lines are drawn | 3.9 ms |
+| Entering the hallway, about 400 ms | More than half of it went into about 160 small reads | The archive is read in blocks, and the last ones are kept | About 250 ms |
+| The title, once 411 ms | The logo with its shadow was drawn just when it had to appear | It is drawn at the start, while the screen is still black | 37 ms |
 
-So the steady work fits. What disturbed were single long frames, and the credits:
+**Second round.** Drawing took too long in the front yard and the dining room. The number of draw calls was not the reason, but the work for each corner of a triangle, more than 200 cycles of the processor:
 
-| What was slow on the console | Reason | Now |
-|---|---|---|
-| About 60 frames of 60 to 70 ms, all over the game | Each time a new letter was needed, vitaGL copied the whole texture with all letters, 4 MB, out of the slow memory of the graphics chip | The letter is written into the texture directly. Nothing is copied. |
-| Credits, 24 ms per frame for the interface | In every frame the whole text was wrapped twice and drawn once, also what is outside of the window | The line breaks are remembered, and only visible lines are drawn. In Vita3K: 1.3 instead of 3.9 ms. |
-| Entering a place, about 400 ms | More than half of it went into about 160 small reads, 1.5 ms each | The archive is read in blocks of 32 KB, and the last four are kept. For the hallway that is 14 reads instead of 162. |
-| The title, once 411 ms | The logo with its shadow was drawn just when it had to appear | It is drawn at the start, while the screen is still black |
+| Reason | Change |
+|---|---|
+| Most corners of a place bring fixed colours, 9,500 of 13,300 in the front yard. They were converted and copied again in every frame. | They go to the graphics chip once, together with the model |
+| The light on the others called four functions of the C library for each corner | It is worked out for eight corners at once, with the vector unit of the processor. The colours are exactly the same: 10 million corners were compared. |
+| The compiler did not count on a C library, and called functions to copy four bytes or for a square root | It is told what the console has |
+| The blocks for reading were too large for the memory card: 0.8 ms for a read, but 0.14 ms more for each KB | 16 blocks of 8 KB instead of 4 of 32 KB. Calculated for five places: 12 % less time. |
 
-**The right column has not been measured on a console yet.** The emulator does not show the first problem at all.
+In Vita3K, drawing the dining room takes 1.2 instead of 2.8 ms now, and the front yard 1.0 instead of 1.6 ms. **On a console this round has not been measured yet.**
 
-The same test showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K either.
+The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.
 
 ### The blur behind the title
 

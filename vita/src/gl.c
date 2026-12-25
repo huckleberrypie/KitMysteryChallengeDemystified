@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "vita.h"
 #include <vitaGL.h>
+#include <arm_neon.h>
 
 #define SHADER(name, file) static const u8 name[] __attribute__((aligned(16))) = {
 SHADER(MOVE, "textured_v")
@@ -74,28 +75,32 @@ static void set_matrix(GLint i, GLsizei n, GLboolean turned, const GLfloat *m) {
 
 /* ---- corners ---- */
 
-/* A buffer that stays (a model) is split: places and texture go to the graphics chip once, and what the light needs stays here.
+/* A buffer that stays (a model) goes to the graphics chip once, with the colours that its corners bring. Most of a place is drawn like that, without any work
+   for the processor. What the light needs stays here: the normals, the same colours again, and room for those that come out.
    A buffer for one frame is only remembered. gfx.c leaves the data alone until it has drawn it. */
 typedef struct { float x, y, z, u, v; } Place;
-typedef struct { s16 n[3]; u8 c[4]; } Shade;
-typedef struct { GLuint gl; Shade *shade; const void *data; bool used; } Buf;
+typedef struct { Place p; u8 c[4]; } Corner;
+typedef struct { GLuint gl; s16 (*normal)[4]; u8 (*own)[4], (*lit)[4]; const void *data; bool used; } Buf; /* own and lit are in the same block as normal */
 static Buf *bufs; static int nbuf; static Buf *bound;
+static const void *streams; /* where the chip gets its corners at the moment, see attributes() */
 
 static void gen_buffers(GLsizei n, GLuint *id) {
+    streams = NULL;
     while (n--) {
         int i = 0; while (i < nbuf && bufs[i].used) i++;
         if (i == nbuf) { const ptrdiff_t at = bound ? bound - bufs : -1; bufs = realloc(bufs, sizeof *bufs * (size_t)++nbuf); if (at >= 0) bound = bufs + at; }
         bufs[i] = (Buf){ .used = true }; *id++ = (GLuint)i + 1;
     }
 }
-static void delete_buffers(GLsizei n, const GLuint *id) { for (; n--; id++) if (*id) { Buf *b = &bufs[*id - 1]; if (b->gl) glDeleteBuffers(1, &b->gl); free(b->shade); *b = (Buf){ 0 }; if (bound == b) bound = NULL; } }
+static void delete_buffers(GLsizei n, const GLuint *id) { streams = NULL; for (; n--; id++) if (*id) { Buf *b = &bufs[*id - 1]; if (b->gl) glDeleteBuffers(1, &b->gl); free(b->normal); *b = (Buf){ 0 }; if (bound == b) bound = NULL; } }
 static void bind_buffer(GLenum target, GLuint id) { (void)target; bound = id ? &bufs[id - 1] : NULL; }
 static void buffer_data(GLenum target, GLsizeiptr size, const void *data, GLenum usage) {
     (void)target; if (usage != GL_STATIC_DRAW) { bound->data = data; return; }
-    const Vert *v = data; const int n = (int)((size_t)size / sizeof *v); Place *p = malloc(sizeof *p * (size_t)(n + 1)); free(bound->shade); bound->shade = malloc(sizeof(Shade) * (size_t)(n + 1));
+    const Vert *v = data; const int n = (int)((size_t)size / sizeof *v), room = n + 8; Corner *p = malloc(sizeof *p * (size_t)(n + 1)); /* + 8: light_static() works on 8 at once */
+    free(bound->normal); bound->normal = calloc((size_t)room, 16); bound->own = (u8 (*)[4])(bound->normal + room); bound->lit = bound->own + room; streams = NULL;
     for (int i = 0; i < n; i++) {
-        p[i] = (Place){ v[i].p.x, v[i].p.y, v[i].p.z, v[i].u, v[i].v }; Shade *s = &bound->shade[i]; memcpy(s->c, v[i].c, 4);
-        s->n[0] = (s16)(clampf(v[i].n.x, -1, 1) * 32767); s->n[1] = (s16)(clampf(v[i].n.y, -1, 1) * 32767); s->n[2] = (s16)(clampf(v[i].n.z, -1, 1) * 32767);
+        p[i] = (Corner){ { v[i].p.x, v[i].p.y, v[i].p.z, v[i].u, v[i].v } }; memcpy(p[i].c, v[i].c, 4); memcpy(bound->own[i], v[i].c, 4); s16 *to = bound->normal[i];
+        to[0] = (s16)(clampf(v[i].n.x, -1, 1) * 32767); to[1] = (s16)(clampf(v[i].n.y, -1, 1) * 32767); to[2] = (s16)(clampf(v[i].n.z, -1, 1) * 32767);
     }
     if (!bound->gl) glGenBuffers(1, &bound->gl);
     glBindBuffer(GL_ARRAY_BUFFER, bound->gl); glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sizeof *p * (size_t)n), p, GL_STATIC_DRAW); glBindBuffer(GL_ARRAY_BUFFER, 0); free(p);
@@ -160,57 +165,81 @@ static void tex_part(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GL
 static bool depth_kept = true;
 static void depth_mask(GLboolean on) { depth_kept = on; glDepthMask(on); }
 
-typedef struct { Place p; u8 c[4]; } Corner;
-static u8 (*colours)[4]; static Corner *corners; static int ncolour, ncorner;
+static Corner *corners; static int ncorner;
 static Corner *room(int n) { if (n > ncorner) { ncorner = n + n / 2; corners = realloc(corners, sizeof *corners * (size_t)ncorner); } return corners; }
-static void attributes(const Buf *b, int first) {
-    if (b) { /* two streams: the places are with the graphics chip, the colours are new */
-        const char *at = (const char *)(sizeof(Place) * (size_t)first); glBindBuffer(GL_ARRAY_BUFFER, b->gl);
-        glVertexAttribPointer(POS, 3, GL_FLOAT, GL_FALSE, sizeof(Place), at); glVertexAttribPointer(TEX, 2, GL_FLOAT, GL_FALSE, sizeof(Place), at + offsetof(Place, u));
-        glBindBuffer(GL_ARRAY_BUFFER, 0); glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 4, colours);
-    } else {
-        glVertexAttribPointer(POS, 3, GL_FLOAT, GL_FALSE, sizeof(Corner), &corners->p.x); glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Corner), corners->c);
-        glVertexAttribPointer(TEX, 2, GL_FLOAT, GL_FALSE, sizeof(Corner), &corners->p.u);
-    }
+/* Where the corners come from: b, or "corners" if it is NULL. own: with the colours they bring, otherwise with b->lit. Returns the number of the first corner
+   for glDrawArrays. Each change costs vitaGL some work, so it is told only when there is one. But if a part of a corner is not in a buffer, vitaGL takes the
+   wrong ones for any first corner except 0, so the places are moved instead. */
+static int attributes(const Buf *b, bool own, int first) {
+    const bool stays = !b || own; const void *from = b ? (const void *)b : corners; if (!b) first = 0; if (stays && from == streams) return first;
+    const Corner *at = b ? (const Corner *)(sizeof *at * (size_t)(stays ? 0 : first)) : corners; streams = stays ? from : NULL; if (b) glBindBuffer(GL_ARRAY_BUFFER, b->gl);
+    glVertexAttribPointer(POS, 3, GL_FLOAT, GL_FALSE, sizeof *at, &at->p.x); glVertexAttribPointer(TEX, 2, GL_FLOAT, GL_FALSE, sizeof *at, &at->p.u);
+    if (stays) glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *at, at->c);
+    glBindBuffer(GL_ARRAY_BUFFER, 0); if (!stays) glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 4, b->lit + first);
+    return stays ? first : 0;
 }
 /* These shaders want the matrix by rows, and gfx.c has it by columns. */
-static void draw(const Program *p, const float matrix[16], GLenum mode, int n) {
+static void draw(const Program *p, const float matrix[16], GLenum mode, int first, int n) {
     float rows[16]; for (int i = 0; i < 16; i++) rows[i] = matrix[i % 4 * 4 + i / 4];
-    glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows); glDrawArrays(mode, 0, n); measure_drawn();
+    glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows); glDrawArrays(mode, first, n); measure_drawn();
 }
 
 static u8 byte(float v) { return (u8)(clampf(v, 0, 1) * 255 + 0.5f); }
-static u8 *colour_at(const Buf *b, int i) { return b ? colours[i] : corners[i].c; }
-static void one_colour(const Buf *b, int n, const float rgb[3], float a) {
-    const u8 c[4] = { byte(rgb[0]), byte(rgb[1]), byte(rgb[2]), byte(a) }; for (int i = 0; i < n; i++) memcpy(colour_at(b, i), c, 4);
+static void one_colour(u8 *to, int step, int n, const float rgb[3], float a) { const u8 c[4] = { byte(rgb[0]), byte(rgb[1]), byte(rgb[2]), byte(a) }; for (; n--; to += step) memcpy(to, c, 4); }
+
+/* Light on a corner: dif * max(0, normal . l) + amb, at most top. This is the largest part of the work for a place, so it is done for 8 corners at once. */
+typedef struct { v3 l, dif, amb; float top; u8 a; } Light;
+static inline uint8x8x4_t light8(const Light *k, const float32x4_t x[2], const float32x4_t y[2], const float32x4_t z[2]) {
+    uint16x4_t c[3][2]; const float32x4_t top = vdupq_n_f32(k->top), none = vdupq_n_f32(0); const float *dif = &k->dif.x, *amb = &k->amb.x;
+    for (int i = 0; i < 2; i++) {
+        const float32x4_t f = vmaxq_f32(none, vmlaq_n_f32(vmlaq_n_f32(vmulq_n_f32(x[i], k->l.x), y[i], k->l.y), z[i], k->l.z));
+        for (int j = 0; j < 3; j++) c[j][i] = vmovn_u32(vcvtq_u32_f32(vminq_f32(top, vmlaq_n_f32(vdupq_n_f32(amb[j]), f, dif[j]))));
+    }
+    uint8x8x4_t out; for (int j = 0; j < 3; j++) out.val[j] = vmovn_u16(vcombine_u16(c[j][0], c[j][1]));
+    out.val[3] = vdup_n_u8(k->a); return out;
+}
+static void light_static(const Light *k, const s16 (*normal)[4], u8 (*to)[4], int n) { /* may write up to 7 more */
+    for (int i = 0; i < n; i += 8) {
+        const int16x8x4_t s = vld4q_s16(normal[i]); float32x4_t v[3][2];
+        for (int j = 0; j < 3; j++) { v[j][0] = vcvtq_f32_s32(vmovl_s16(vget_low_s16(s.val[j]))); v[j][1] = vcvtq_f32_s32(vmovl_s16(vget_high_s16(s.val[j]))); }
+        vst4_u8(to[i], light8(k, v[0], v[1], v[2]));
+    }
+}
+static void light_moving(const Light *k, const Vert *from, Corner *to, int n) {
+    for (int i = 0; i < n; i += 8) {
+        float32x4_t v[3][2]; u32 c[8];
+        for (int h = 0; h < 2; h++) { /* four normals, each with the number behind it, turned into four x, four y and four z */
+            const Vert *q = from + i + h * 4, *end = from + n - 1; float32x4_t r[4]; for (int j = 0; j < 4; j++) r[j] = vld1q_f32(&(q + j < end ? q + j : end)->n.x);
+            const float32x4x2_t a = vtrnq_f32(r[0], r[1]), b = vtrnq_f32(r[2], r[3]);
+            v[0][h] = vcombine_f32(vget_low_f32(a.val[0]), vget_low_f32(b.val[0])); v[1][h] = vcombine_f32(vget_low_f32(a.val[1]), vget_low_f32(b.val[1])); v[2][h] = vcombine_f32(vget_high_f32(a.val[0]), vget_high_f32(b.val[0]));
+        }
+        vst4_u8((u8 *)c, light8(k, v[0], v[1], v[2])); for (int j = 0; j < 8 && i + j < n; j++) memcpy(to[i + j].c, &c[j], 4);
+    }
 }
 
-/* The program for scenes. Light on a corner: dif * max(0, normal . L) + amb. uMode 1: the corners bring their colours. uOver tints everything. */
+/* The program for scenes. uMode 1: the corners bring their colours, 0: the light gives them. uOver tints everything. */
 static void draw_scene(GLenum mode, int first, int n) {
-    const Buf *b = bound->shade ? bound : NULL; const Shade *shade = b ? b->shade + first : NULL; const Vert *vert = b ? NULL : (const Vert *)bound->data + first;
-    const float *l = value[uL], *dif = value[uDif], *amb = value[uAmb], *over = value[uOver], alpha = value[uAlpha][0], cut = value[uCut][0], own = 1 - over[3]; const bool lit = value[uMode][0] == 0;
-    if (b) { if (n > ncolour) { ncolour = n + n / 2; colours = realloc(colours, sizeof *colours * (size_t)ncolour); } } else room(n);
-    const float k = own * 255, unit = b ? 1.f / 32767 : 1; const v3 to = V3(l[0] * unit, l[1] * unit, l[2] * unit), d = V3(dif[0] * k, dif[1] * k, dif[2] * k), a = V3(amb[0] * k + 0.5f, amb[1] * k + 0.5f, amb[2] * k + 0.5f); const float top = k + 0.5f; const u8 opaque = byte(alpha);
-    for (int i = 0; i < n; i++) {
-        u8 *c = colour_at(b, i); if (!b) corners[i].p = (Place){ vert[i].p.x, vert[i].p.y, vert[i].p.z, vert[i].u, vert[i].v };
-        if (lit) {
-            const float x = fmaxf(0, b ? (float)shade[i].n[0] * to.x + (float)shade[i].n[1] * to.y + (float)shade[i].n[2] * to.z : dot(vert[i].n, to));
-            c[0] = (u8)fminf(top, d.x * x + a.x); c[1] = (u8)fminf(top, d.y * x + a.y); c[2] = (u8)fminf(top, d.z * x + a.z); c[3] = opaque;
-        } else { const u8 *s = b ? shade[i].c : vert[i].c; for (int j = 0; j < 3; j++) c[j] = (u8)((float)s[j] * own + 0.5f); c[3] = (u8)((float)s[3] * alpha + 0.5f); }
-    }
+    const Buf *b = bound->gl ? bound : NULL; const Vert *vert = b ? NULL : (const Vert *)bound->data + first; const float *l = value[uL], *dif = value[uDif], *amb = value[uAmb], *over = value[uOver];
+    const float alpha = value[uAlpha][0], cut = value[uCut][0], own = 1 - over[3]; const bool lit = value[uMode][0] == 0, as_is = b && !lit && own == 1 && alpha == 1;
+    if (!b) { room(n); for (int i = 0; i < n; i++) corners[i].p = (Place){ vert[i].p.x, vert[i].p.y, vert[i].p.z, vert[i].u, vert[i].v }; }
+    const int step = b ? 4 : sizeof(Corner); u8 *to = b ? b->lit[first] : corners->c;
+    if (lit) {
+        const float k = own * 255, unit = b ? 1.f / 32767 : 1; const Light with = { V3(l[0] * unit, l[1] * unit, l[2] * unit), V3(dif[0] * k, dif[1] * k, dif[2] * k), V3(amb[0] * k + 0.5f, amb[1] * k + 0.5f, amb[2] * k + 0.5f), k + 0.5f, byte(alpha) };
+        if (b) light_static(&with, b->normal + first, b->lit + first, n); else light_moving(&with, vert, corners, n);
+    } else if (!as_is) for (int i = 0; i < n; i++) { const u8 *s = b ? b->own[first + i] : vert[i].c; u8 *c = to + i * step; for (int j = 0; j < 3; j++) c[j] = (u8)((float)s[j] * own + 0.5f); c[3] = (u8)((float)s[3] * alpha + 0.5f); }
     static m44 matrix; static float was[32]; float is[32]; memcpy(is, value[uVP], sizeof(m44)); memcpy(is + 16, value[uW], sizeof(m44));
     if (memcmp(was, is, sizeof is)) { memcpy(was, is, sizeof is); matrix = m44_mul((const m44 *)is, (const m44 *)(is + 16)); }
 
-    attributes(b, first); const u8 look = LOOK(texture);
-    if (cut >= 0.1f) draw(look & HOLES ? &cut_out : &paint, matrix.m, mode, n); /* solid things. Without holes the chip can sort them before it paints. */
+    int at = attributes(b, as_is, first); const u8 look = LOOK(texture);
+    if (cut >= 0.1f) draw(look & HOLES ? &cut_out : &paint, matrix.m, mode, at, n); /* solid things. Without holes the chip can sort them before it paints. */
     else if (cut > 0 && look & CLEAR) { /* translucent, with parts that are not there: those must not hide anything. First the picture, then the depth of what is opaque enough. */
-        glDepthMask(GL_FALSE); draw(&paint, matrix.m, mode, n);
-        if (depth_kept) { glDepthMask(GL_TRUE); one_colour(b, n, (float[]){ 1, 1, 1 }, 1); attributes(b, first); glBlendFunc(GL_ZERO, GL_ONE); draw(&cut_out, matrix.m, mode, n); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
-    } else draw(&paint, matrix.m, mode, n);
+        glDepthMask(GL_FALSE); draw(&paint, matrix.m, mode, at, n);
+        if (depth_kept) { glDepthMask(GL_TRUE); one_colour(to, step, n, (float[]){ 1, 1, 1 }, 1); at = attributes(b, false, first); glBlendFunc(GL_ZERO, GL_ONE); draw(&cut_out, matrix.m, mode, at, n); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
+    } else draw(&paint, matrix.m, mode, at, n);
     if (over[3] > 0) { /* the tint is added where the pixels of this very thing are in front */
-        const bool blended = cut < 0.1f; one_colour(b, n, over, over[3] * alpha); attributes(b, first);
+        const bool blended = cut < 0.1f; one_colour(to, step, n, over, over[3] * alpha); at = attributes(b, false, first);
         glBindTexture(GL_TEXTURE_2D, white); glDepthFunc(GL_EQUAL); if (!blended) glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-        draw(&paint, matrix.m, mode, n);
+        draw(&paint, matrix.m, mode, at, n);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); if (!blended) glDisable(GL_BLEND); glDepthFunc(GL_LEQUAL); glBindTexture(GL_TEXTURE_2D, texture);
     }
 }
@@ -219,7 +248,7 @@ static const float *flat_matrix(void) { static float m[16]; m[0] = 2 / value[uSc
 static void draw_flat(GLenum mode, int first, int n) {
     const FlatCorner *f = (const FlatCorner *)bound->data + first; Corner *c = room(n);
     for (int i = 0; i < n; i++) { c[i].p = (Place){ f[i].x, f[i].y, 0, f[i].u, f[i].v }; memcpy(c[i].c, f[i].c, 4); }
-    attributes(NULL, 0); draw(&paint, flat_matrix(), mode, n);
+    attributes(NULL, false, 0); draw(&paint, flat_matrix(), mode, 0, n);
 }
 
 /* One direction of a Gaussian blur: the picture is added up from copies of itself, each moved a little. What was there before is darkened first, by as much
@@ -227,14 +256,14 @@ static void draw_flat(GLenum mode, int first, int n) {
 static void draw_blur(GLenum mode, int first, int n) {
     enum { LAYERS = 13 }; const FlatCorner *f = (const FlatCorner *)bound->data + first; const float alpha = (float)f->c[3] / 255; Corner *c = room(n);
     for (int i = 0; i < n; i++) c[i].p = (Place){ f[i].x, f[i].y, 0, f[i].u, f[i].v };
-    glBindTexture(GL_TEXTURE_2D, white); one_colour(NULL, n, (float[]){ 0, 0, 0 }, alpha); attributes(NULL, 0); draw(&paint, flat_matrix(), mode, n);
+    glBindTexture(GL_TEXTURE_2D, white); one_colour(c->c, sizeof *c, n, (float[]){ 0, 0, 0 }, alpha); attributes(NULL, false, 0); draw(&paint, flat_matrix(), mode, 0, n);
     glBindTexture(GL_TEXTURE_2D, texture); glBlendFunc(GL_ONE, GL_ONE);
     float sum = 0, part = 0; for (int k = 0; k < LAYERS; k++) sum += expf(-0.125f * (float)((k - LAYERS / 2) * (k - LAYERS / 2)));
     for (int k = 0, done = 0; k < LAYERS; k++) {
         const float at = (float)(k - LAYERS / 2) * 0.5f; part += expf(-0.5f * at * at); const int w = (int)(part / sum * alpha * 255 + 0.5f) - done; if (w <= 0) continue;
         done += w; const float x = value[uStep][0] * value[uSigma][0] * at, y = value[uStep][1] * value[uSigma][0] * at;
         Corner *l = corners; for (int i = 0; i < n; i++) { l[i].p.u += x; l[i].p.v += y; memset(l[i].c, w, 4); }
-        attributes(NULL, 0); draw(&paint, flat_matrix(), mode, n); for (int i = 0; i < n; i++) { l[i].p.u -= x; l[i].p.v -= y; }
+        attributes(NULL, false, 0); draw(&paint, flat_matrix(), mode, 0, n); for (int i = 0; i < n; i++) { l[i].p.u -= x; l[i].p.v -= y; }
     }
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }

@@ -23,7 +23,7 @@ static Glyph *glyphs; static int nglyph; static int ax = 1, ay = 1, arow;
 #define HASH 16384
 
 bool ui_font(int i, const char *file) {
-    void *d = SDL_LoadFile(file, NULL); stbtt_fontinfo f;
+    void *d = file_load(file, NULL); stbtt_fontinfo f;
     if (!d || !stbtt_InitFont(&f, d, 0)) { SDL_free(d); return false; }
     int a, b, g; stbtt_GetFontVMetrics(&f, &a, &b, &g);
     SDL_free(fonts[i].data); fonts[i].f = f; fonts[i].data = d; fonts[i].ascent = (float)a / (float)(a - b); return true;
@@ -174,7 +174,7 @@ static Tex png(const char *file) {
 }
 /* "logo.svg#200" is drawn 200 pixels high. With " rim" it gets a thin light edge, so that dark parts can be seen on a dark ground. */
 static Tex svg(const char *file, const char *how) {
-    Tex t = { 0, 0, 0 }; int h = clampi(SDL_atoi(how), 8, 2048), w = 0; char *d = SDL_LoadFile(gui_path(file), NULL); bool all = true; u8 *p = d ? svg_pixels(d, h, &w, &all) : NULL; SDL_free(d); if (!p) return t;
+    Tex t = { 0, 0, 0 }; int h = clampi(SDL_atoi(how), 8, 2048), w = 0; char *d = (char *)file_load(gui_path(file), NULL); bool all = true; u8 *p = d ? svg_pixels(d, h, &w, &all) : NULL; SDL_free(d); if (!p) return t;
     if (!all) wf_log("warning: %s has a filter that cannot be shown. Drop shadows on single shapes work", file);
     if (strstr(how, "rim")) {
         float r = fmaxf(1, (float)h * 0.035f); int n = (int)ceilf(r); u8 *q = malloc((size_t)(w * h) * 4);
@@ -203,8 +203,9 @@ Tex ui_image(const char *src) {
     if (npic == COUNT(pics)) { wf_log("warning: more than %d pictures at once, %s is left out", COUNT(pics), src); return (Tex){ 0, 0, 0 }; }
     char f[96]; snprintf(f, sizeof f, "%s", src); char *no = strchr(f, '#'); if (no) *no++ = 0;
     const char *dot = strrchr(f, '.'); if (!dot) dot = ""; if (!no) no = "0";
+    const int was = prof(P_LOADING);
     Tex t = !SDL_strcasecmp(dot, ".png") ? png(f) : !SDL_strcasecmp(dot, ".svg") ? svg(f, no) : !SDL_strcasecmp(dot, ".dstex") ? dstex(f) : !SDL_strcasecmp(dot, ".bin") ? sprite(f, no) : tbf(f, SDL_atoi(no));
-    if (!t.id) wf_log("warning: picture %s not found or damaged", src);
+    prof(was); if (!t.id) wf_log("warning: picture %s not found or damaged", src);
     snprintf(pics[npic].src, sizeof pics[npic].src, "%s", src); pics[npic].used = now; pics[npic++].t = t; return t;
 }
 void ui_images_changed(void) { while (npic) pic_drop(npic - 1); }

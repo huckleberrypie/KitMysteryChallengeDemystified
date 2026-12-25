@@ -13,6 +13,7 @@
 #ifndef UI_H
 #define UI_H
 #include "game.h"
+#include "prof.h"
 
 /* The mouse turns the view and only buttons use things; the mouse points at things and clicks on them; the original's steering, where left and right turn Kit. */
 enum { MODERN_BUTTONS, MODERN_CLICKS, CLASSIC };
@@ -23,6 +24,7 @@ typedef struct {
     int fullscreen, window_w, window_h, screen_w, screen_h; /* WINDOW ...; size of the window; resolution of the exclusive full screen, 0: that of the desktop */
     int given_w, given_h, own_w, own_h;      /* --size is for one run: as long as the window has the given size, the settings keep the own one */
     int given_scale, own_scale;              /* the same for --ui-scale */
+    int profiler, given_profiler;            /* PROF_OFF ... of prof.h. Not in the options of the game: it is set in settings.txt or in the console. given: 1 + what --profiler wants */
     int antialias;                           /* AA_OFF ... of gfx.h */
     int ui_scale;                            /* how large the interface is, in percent, from 100 */
     int controls, mouse_speed;               /* MODERN_BUTTONS ...; 1 to 10 */
@@ -38,6 +40,8 @@ typedef struct {
     bool window;                             /* a choice of windows, resolutions and anti-aliasing */
     bool mouse;                              /* a mouse and a keyboard. Without them the prompts always show the buttons of the controller. */
     bool corners;                            /* L2, R2, L3 and R3 are the corners of a rear touch pad */
+    bool whole_window;                       /* the graphics chip draws the window in one go, so nobody can tell how long it works on the scene and on the interface */
+    bool (*usage)(Usage *u);                 /* for the profiler, if prof.c does not know how to ask this system */
 } System;
 extern System sys;
 extern int ui_w, ui_h;                       /* drawable size in pixels */

@@ -194,6 +194,7 @@ The icons are `ui/kit-mystery.png`, `ui/kit-extract.png` and `ui/kit-dstex.png`,
 | `--saves DIR` | Folder for the save slots and options. |
 | `--size WxH` | Size of the window for this run. The size in the options stays as it is. |
 | `--ui-scale N` | Size of the interface in percent for this run, from 100. The size in the options stays as it is. |
+| `--profiler WHERE` | Show where the time of a frame goes: `screen`, `file` or `both`, see [Profiler](#profiler). |
 | `--dev` | Open a console window beside the game, see [Console](#console). |
 | `--devtilde` | Let the tilde key open a console in the game, see [Console](#console). |
 | `--check` | Load every model, texture, script and interface file, then quit. With `--mod`, look for mistakes in the package as well. |
@@ -257,6 +258,10 @@ Both take the same commands:
 Anything else is run as Lua and the result is shown, for example `LuaVar.Item_Money` or `opt.fps = true`.
 
 `--help`, `--check`, `--play` and `--auto` write to the terminal that the program was started from.
+
+## Profiler
+
+A line `profiler 1` in `settings.txt` shows how long the processor and the graphics chip work on a frame and on what, with memory, disk and the reason for the last late frame. `profiler 2` writes the same into `profile.csv` beside it, one line per second, and `profiler 3` does both. It works on every system and is not in the options of the game. What the numbers mean is in [docs/profiling.md](docs/profiling.md).
 
 ## Controls
 
@@ -377,6 +382,7 @@ The exit code is 0 only if there was no failure and no script error.
 | `src/save.c` | Save slots, as text files, and the folder for them and the options |
 | `src/play.c` | The automated player: reads the steps, finds the way, works the menus |
 | `src/console.c` | The two consoles and their commands |
+| `src/prof.c` | The profiler |
 | `src/main.c` | Window, input, timing, test driver |
 | `src/icon.c`, `src/kit.rc` | Icon, name and version of the programs on Windows; `icon.c` only runs during the build |
 | `package/` | What is only in the [packages](#packages) for Windows and Linux, and the program that packs them |
@@ -386,7 +392,7 @@ The exit code is 0 only if there was no failure and no script error.
 | For | Documents |
 |---|---|
 | Making mods | [modding-guide.md](docs/modding-guide.md) first, then [making-characters.md](docs/making-characters.md), [making-areas.md](docs/making-areas.md), [lua-scripting.md](docs/lua-scripting.md) and [making-mysteries.md](docs/making-mysteries.md) |
-| Working on the port | [native-roadmap.md](docs/native-roadmap.md): what is done, what is missing. [engine-review.md](docs/engine-review.md): how the original engine works, and why the port is built this way. [modding-plan.md](docs/modding-plan.md). [vita-port-plan.md](docs/vita-port-plan.md): a plan, nothing is built yet. |
+| Working on the port | [native-roadmap.md](docs/native-roadmap.md): what is done, what is missing. [engine-review.md](docs/engine-review.md): how the original engine works, and why the port is built this way. [modding-plan.md](docs/modding-plan.md). [vita-port-plan.md](docs/vita-port-plan.md): state of the PS Vita version, and the plan it was built from. [profiling.md](docs/profiling.md): measuring speed and memory. |
 | File formats | [filesystem-pak.md](docs/filesystem-pak.md), [model-format.md](docs/model-format.md) with the textures, [sound-format.md](docs/sound-format.md), [lua-scripts.md](docs/lua-scripts.md) |
 | History | [extraction-and-decompilation.md](docs/extraction-and-decompilation.md), [gameplay-architecture-and-slice.md](docs/gameplay-architecture-and-slice.md) and [roadmap.md](docs/roadmap.md) are from before this port, or belong to an older attempt with Vulkan |
 

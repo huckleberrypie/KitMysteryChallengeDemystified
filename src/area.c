@@ -703,7 +703,8 @@ void area_tick(void) {
     if (G.phase == PH_OFF) return;
     if (G.phase == PH_LOAD) {
         G.go = false; lv_set_num("ExitFlash", 0);
-        if (!load_area()) { wf_log("warning: area %s could not be loaded", G.next_area); screen_lost(G.area); area_leave(); lv_set_str("StateNext", "MainMenu"); G.phase = PH_OFF; script_wake(W_SCREEN); return; }
+        const int was = prof(P_LOADING); const bool there = load_area(); prof(was);
+        if (!there) { wf_log("warning: area %s could not be loaded", G.next_area); screen_lost(G.area); area_leave(); lv_set_str("StateNext", "MainMenu"); G.phase = PH_OFF; script_wake(W_SCREEN); return; }
         /* main.lua shows Failure now. Nothing of the area has run yet, and the same way in is used again afterwards. */
         if (not_saved()) { area_leave(); lv_set_str("AreaNext", G.next_area); lv_set_str("EntryNext", G.next_entry); G.phase = PH_OFF; script_wake(W_SCREEN); return; }
         script_start("Area", "OnLoad", NULL); G.phase = PH_ONLOAD; G.fade_target = 1;
@@ -774,7 +775,7 @@ void area_tick(void) {
 typedef struct { v3 *pos, *nrm; int cap; } PoseBuf;
 static PoseBuf pose_buf[MAX_ACTOR * 2][2];
 
-static int poses(Actor *a, int clip, double t, SkinPose *out, PoseBuf (*buf)[2], int side, const m34 *am) {
+static int poses_of(Actor *a, int clip, double t, SkinPose *out, PoseBuf (*buf)[2], int side, const m34 *am) {
     Scene *s = &a->anims[clip].scene; const Model *m = s->model; m34 r = *am; int n = 0; r.t = V3(0, 0, 0); r = m_inv(&r);
     s->cam_right = m_dir(&r, G.view.right); s->cam_up = m_dir(&r, G.view.up); s->cam_back = m_dir(&r, G.view.back);
     scene_eval(s, t);
@@ -832,6 +833,7 @@ static void draw_shadow(const Actor *a, v3 at, float alpha) {
 }
 
 #define FADE_TIME 0.16
+static int poses(Actor *a, int clip, double t, SkinPose *out, PoseBuf (*buf)[2], int side, const m34 *am) { const int was = prof(P_ANIMATION), n = poses_of(a, clip, t, out, buf, side, am); prof(was); return n; }
 static void draw_actor(int i, float alpha) {
     Actor *a = G.actors[i]; SkinPose p[2], q[2]; double rt = G.render_time;
     m34 m = m_lerp_rigid(&a->prev, &a->m, G.alpha), rz = m_rotz(mixf(a->turn_vis_prev, a->turn_vis, G.alpha)); m = m_mul(&m, &rz); draw_shadow(a, m.t, alpha);

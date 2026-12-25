@@ -12,14 +12,14 @@
 
 /* ---- names of the format ---- */
 
-typedef enum { E_BOX, E_ITEM, E_ZONE, E_COLUMN, E_ROW, E_GRID, E_SCROLL, E_FILL, E_FRAME, E_TEXT, E_IMAGE, E_ACTOR, E_TRIANGLE, E_BOXES,
+typedef enum { E_BOX, E_ITEM, E_ZONE, E_COLUMN, E_ROW, E_GRID, E_SCROLL, E_FILL, E_FRAME, E_TEXT, E_IMAGE, E_ACTOR, E_TRIANGLE, E_GRAPH, E_BOXES,
     E_GROUP = E_BOXES, E_SLOT, E_ON, E_SCRIPT, E_BACKDROP, E_SCREEN, E_TEMPLATE = 100 } Elem; /* E_TEMPLATE + i: templates of widgets.xml */
-static const char *const ELEMS[] = { "box", "item", "zone", "column", "row", "grid", "scroll", "fill", "frame", "text", "image", "actor", "triangle", "group", "slot", "on", "script", "backdrop", "screen" };
+static const char *const ELEMS[] = { "box", "item", "zone", "column", "row", "grid", "scroll", "fill", "frame", "text", "image", "actor", "triangle", "graph", "group", "slot", "on", "script", "backdrop", "screen" };
 
 enum { A_X = 1, A_Y, A_RIGHT, A_BOTTOM, A_WIDTH, A_HEIGHT, A_MINW, A_MINH, A_MAXW, A_MAXH, A_ALIGN, A_VALIGN, A_PADDING, A_GAP, A_COLUMNS, A_GROW, A_PIVOT, A_KEEP,
     A_COLOR, A_FROM, A_TO, A_DIRECTION, A_THICKNESS, A_FONT, A_SIZE, A_SHADOW, A_WRAP, A_TEXT, A_REVEAL, A_SRC, A_SCALE, A_SKIN, A_OPACITY, A_POINT, A_BAR, A_TRACK, A_START,
     A_ID, A_DISABLED, A_AUTOFOCUS, A_TABS, A_IF, A_EACH, A_CLICK, A_LEFT, A_RIGHTKEY, A_DRAG, A_BACK, A_OPEN, A_TYPE, A_TYPING, A_TICK, A_DO, A_KEY, A_MOVIE,
-    A_MODEL, A_CAMERA, A_HIDE, A_EYE, A_AT, A_ENTER_EYE, A_ENTER_AT, A_BLUR, A_ACTOR, A_CLIP, A_TURN, A_PARAM };
+    A_MODEL, A_CAMERA, A_HIDE, A_EYE, A_AT, A_ENTER_EYE, A_ENTER_AT, A_BLUR, A_ACTOR, A_CLIP, A_TURN, A_LEVELS, A_PARAM };
 enum { LUA_NEVER, LUA_VALUE, LUA_CONDITION, LUA_CODE }; /* plain text; text with {expressions}; an expression; statements */
 static const struct { const char *name; int id, lua; } ATTRS[] = {
     { "x", A_X, 1 }, { "y", A_Y, 1 }, { "right", A_RIGHT, 1 }, { "bottom", A_BOTTOM, 1 }, { "width", A_WIDTH, 1 }, { "height", A_HEIGHT, 1 }, { "min-width", A_MINW, 1 }, { "min-height", A_MINH, 1 },
@@ -29,7 +29,7 @@ static const struct { const char *name; int id, lua; } ATTRS[] = {
     { "start", A_START, 1 }, { "id", A_ID, 1 }, { "disabled", A_DISABLED, 1 }, { "autofocus", A_AUTOFOCUS, 1 }, { "tabs", A_TABS, 1 }, { "if", A_IF, 2 }, { "each", A_EACH, 2 }, { "on-click", A_CLICK, 3 }, { "on-left", A_LEFT, 3 },
     { "on-right", A_RIGHTKEY, 3 }, { "on-drag", A_DRAG, 3 }, { "on-back", A_BACK, 3 }, { "on-open", A_OPEN, 3 }, { "on-type", A_TYPE, 3 }, { "typing", A_TYPING, 2 }, { "on-tick", A_TICK, 3 }, { "do", A_DO, 3 }, { "key", A_KEY, 0 }, { "movie", A_MOVIE, 0 },
     { "model", A_MODEL, 0 }, { "camera", A_CAMERA, 0 }, { "hide", A_HIDE, 0 }, { "eye", A_EYE, 0 }, { "at", A_AT, 0 }, { "enter-eye", A_ENTER_EYE, 0 }, { "enter-at", A_ENTER_AT, 0 }, { "blur", A_BLUR, 0 },
-    { "type", A_ACTOR, 1 }, { "clip", A_CLIP, 1 }, { "turn", A_TURN, 1 } };
+    { "type", A_ACTOR, 1 }, { "clip", A_CLIP, 1 }, { "turn", A_TURN, 1 }, { "levels", A_LEVELS, 1 } };
 static const struct { const char *name; size_t off; } KEYS[] = { { "menu", offsetof(Input, menu) }, { "back", offsetof(Input, back) }, { "journal", offsetof(Input, journal) }, { "inventory", offsetof(Input, inventory) }, { "log", offsetof(Input, log) },
     { "solve", offsetof(Input, solve) }, { "look", offsetof(Input, first_person) }, { "advance", offsetof(Input, advance) } };
 
@@ -59,7 +59,7 @@ const char *gui_path(const char *f) { static char p[2][1200]; static int k; k ^=
 /* A file of the interface: that of the last package that has it, or the one in the folder ui */
 static const char *in_mod(const char *f) { for (int i = mods_used(); i--;) { const char *k = mods_file(mods_use(i), "ui", f); if (k) return k; } return NULL; }
 static bool stays(const char *f) { for (const char *p = f; (p = strstr(p, "..")); p++) if ((p == f || p[-1] == '/' || p[-1] == '\\') && (!p[2] || p[2] == '/' || p[2] == '\\')) return false; return true; }
-u8 *gui_file(const char *f, size_t *n) { size_t k; if (!n) n = &k; *n = 0; const char *m = in_mod(f); return m ? vfs_read(m, n) : stays(f) ? SDL_LoadFile(gui_path(f), n) : NULL; }
+u8 *gui_file(const char *f, size_t *n) { size_t k; if (!n) n = &k; *n = 0; const char *m = in_mod(f); return m ? vfs_read(m, n) : stays(f) ? file_load(gui_path(f), n) : NULL; }
 bool gui_there(const char *f) { SDL_PathInfo pi; return in_mod(f) || (stays(f) && SDL_GetPathInfo(gui_path(f), &pi) && pi.type == SDL_PATHTYPE_FILE && pi.size); }
 int gui_screen_count(void) { return set ? set->nscreen : 0; }
 
@@ -162,7 +162,7 @@ static void link(Set *s, XmlNode *n) {
 /* m: the package, or NULL for the folder ui. The id of a package stands in front of its messages. */
 static XmlDoc *read(Set *s, const Mod *m, const char *file, const char *root) {
     char err[300], shown[96]; const char *k = m ? mods_file(m, "ui", file) : NULL; if (m && !k) return NULL;
-    char *src = m ? (char *)vfs_read(k, NULL) : SDL_LoadFile(gui_path(file), NULL); snprintf(shown, sizeof shown, "%s%s%s", m ? m->id : "", m ? ": " : "", file);
+    char *src = m ? (char *)vfs_read(k, NULL) : (char *)file_load(gui_path(file), NULL); snprintf(shown, sizeof shown, "%s%s%s", m ? m->id : "", m ? ": " : "", file);
     if (!src) { snprintf(err, sizeof err, "%s cannot be read", shown); if (!s->errors++) problem(err); return NULL; }
     XmlDoc *d = xml_parse(shown, src, err, sizeof err); SDL_free(src);
     if (!d) { if (!s->errors++) problem(err); else wf_log("warning: ui: %s", err); return NULL; }
@@ -439,7 +439,7 @@ static void apply(View *v, Box *b, const XmlNode *n, int scope, const Tpl *tpl) 
         case A_DIRECTION: b->down = !strcmp(x.s, "down"); break; case A_THICKNESS: b->thick = f; break; case A_SIZE: b->size = f; break; case A_SHADOW: b->shadow = x.yes; break; case A_WRAP: b->wrap = x.yes; break;
         case A_FONT: { int k = font_find(set, x.s); b->font = k < 0 ? 0 : k; break; } case A_TEXT: b->text = worded(v, x.s); break; case A_REVEAL: b->reveal = x.nil ? -1 : (int)fmaxf(0, f); break;
         case A_SRC: b->tex = !*x.s ? (Tex){ 0, 0, 0 } : ui_image(x.s); break; case A_SCALE: b->inside = !strcmp(x.s, "inside"); break; case A_SKIN: b->skin = *x.s ? x.s : NULL; break; case A_OPACITY: b->opacity = clampf(f, 0, 1); break; case A_POINT: b->point = *x.s; break;
-        case A_ACTOR: b->actor = x.s; break; case A_CLIP: b->clip = x.s; break; case A_TURN: b->turn = f; break;
+        case A_ACTOR: b->actor = x.s; break; case A_CLIP: b->clip = x.s; break; case A_TURN: b->turn = f; break; case A_LEVELS: b->text = x.s; break;
         case A_START: b->to_end = !strcmp(x.s, "end"); break; case A_ID: b->id = x.s; break; case A_DISABLED: b->disabled = x.yes; break; case A_AUTOFOCUS: b->autofocus = x.yes; break; default: break;
         }
     }
@@ -542,7 +542,7 @@ static float natural_h(View *v, Box *b, float w) {
     b->memo_w = w; return b->memo_h = h + b->pad[0] + b->pad[2] + (n > 1 ? b->gapy * (float)(n - 1) : 0);
 }
 static float height_of(View *v, Box *b, float w, float room) {
-    bool fills = b->kind == E_FILL || b->kind == E_FRAME || b->kind == E_ZONE || b->kind == E_SCROLL || b->kind == E_ACTOR || b->inside; float r = fmaxf(room, 0);
+    bool fills = b->kind == E_FILL || b->kind == E_FRAME || b->kind == E_ZONE || b->kind == E_SCROLL || b->kind == E_ACTOR || b->kind == E_GRAPH || b->inside; float r = fmaxf(room, 0);
     float h = b->h.on ? of(b->h, r) : room >= 0 && (fills || (b->y.on && b->bottom.on)) ? room - of(b->y, room) - of(b->bottom, room) : fills ? 0 : natural_h(v, b, w);
     return fmaxf(0, limit(h, b->minh, b->maxh, r));
 }
@@ -578,7 +578,7 @@ static void place(View *v, int id, float X, float Y, float W, float H) {
 /* From here on, sizes are those of this screen. Its files read W, H and pointer, so this comes before anything of it runs. */
 float gui_high(const View *v) { return ui_fit(v ? strtof(xml_get(v->root, "min-height", "1080"), NULL) : 0); }
 static void enter(const View *v) {
-    const float h = gui_high(v), u = ui_unit(); host_num("W", (float)ui_w * u); host_num("H", h);
+    const float h = gui_high(v), u = ui_unit(); host_num("W", (float)ui_w * u); host_num("H", h); host_num("PIXELS", (float)ui_h / h);
     gui_push_host(L0); lua_getfield(L0, -1, "pointer"); if (lua_istable(L0, -1)) { lua_pushnumber(L0, In.mx * u); lua_setfield(L0, -2, "x"); lua_pushnumber(L0, In.my * u); lua_setfield(L0, -2, "y"); } lua_pop(L0, 2);
 }
 /* Turns the elements into placed boxes. The focus can move to another item once it is known which items there are. */
@@ -616,6 +616,10 @@ static void draw(View *v, int id, float alpha) {
         }
         gfx_image(b->tex, x0, y0, x1, y1, c); break;
     case E_ACTOR: if (*b->actor) figure_draw(b->actor, b->clip, b->turn, x0, y0, x1, y1); break;
+    case E_GRAPH: { /* bars side by side. Each letter is one: a space is nothing, and ~ is as high as the element. */
+        const int n = (int)strlen(b->text); const float w = (x1 - x0) / (float)(n ? n : 1);
+        for (int i = 0; i < n; i++) { const float k = (float)(b->text[i] - ' ') / ('~' - ' '), x = x0 + w * (float)i, y = y1 - (y1 - y0) * k; if (k > 0) gfx_quad(x, y, x + w, y1, (Col){ mixf(c.r, to.r, k), mixf(c.g, to.g, k), mixf(c.b, to.b, k), mixf(c.a, to.a, k) }); }
+        break; }
     case E_TRIANGLE: {
         float mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
         if (b->point == 'l') gfx_tri2(x1, y0, x1, y1, x0, my, c); else if (b->point == 'r') gfx_tri2(x0, y0, x1, my, x0, y1, c); else if (b->point == 'u') gfx_tri2(x0, y1, mx, y0, x1, y1, c); else gfx_tri2(x0, y0, x1, y0, mx, y1, c);

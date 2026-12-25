@@ -85,6 +85,8 @@ void wf_quiet(bool on);
 void wf_fatal(const char *fmt, ...);
 extern int wf_warnings; /* number of messages that start with "warning" */
 
+u8 *file_load(const char *path, size_t *size); /* vfs.c: a file of the system, zero-terminated, or NULL; SDL_free(). The profiler counts it. */
+
 /* vfs.c: case-insensitive access to the game files, loose or in FileSystem.pak; original backslash paths accepted */
 const char *vfs_init(const char *root);       /* a folder or the archive; returns what is wrong, or NULL */
 u8 *vfs_read(const char *path, size_t *size); /* zero-terminated, or NULL; SDL_free() */

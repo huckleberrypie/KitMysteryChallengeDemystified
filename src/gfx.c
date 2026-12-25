@@ -19,7 +19,8 @@
     X(PFNGLGENERATEMIPMAPPROC, GenerateMipmap) X(PFNGLDELETEBUFFERSPROC, DeleteBuffers) X(PFNGLBUFFERSUBDATAPROC, BufferSubData) \
     X(PFNGLGENFRAMEBUFFERSPROC, GenFramebuffers) X(PFNGLBINDFRAMEBUFFERPROC, BindFramebuffer) X(PFNGLFRAMEBUFFERTEXTURE2DPROC, FramebufferTexture2D) X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, CheckFramebufferStatus) \
     X(PFNGLDELETEFRAMEBUFFERSPROC, DeleteFramebuffers) X(PFNGLGENRENDERBUFFERSPROC, GenRenderbuffers) X(PFNGLBINDRENDERBUFFERPROC, BindRenderbuffer) X(PFNGLRENDERBUFFERSTORAGEPROC, RenderbufferStorage) \
-    X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, FramebufferRenderbuffer) X(PFNGLDELETERENDERBUFFERSPROC, DeleteRenderbuffers)
+    X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, FramebufferRenderbuffer) X(PFNGLDELETERENDERBUFFERSPROC, DeleteRenderbuffers) \
+    X(PFNGLGENQUERIESPROC, GenQueries) X(PFNGLBEGINQUERYPROC, BeginQuery) X(PFNGLENDQUERYPROC, EndQuery) X(PFNGLGETQUERYOBJECTIVPROC, GetQueryObjectiv) X(PFNGLGETQUERYOBJECTUI64VPROC, GetQueryObjectui64v)
 #define GL1(X) \
     X(void, Clear, (GLbitfield)) X(void, ClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) X(void, Enable, (GLenum)) X(void, Disable, (GLenum)) \
     X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) X(void, Scissor, (GLint, GLint, GLsizei, GLsizei)) X(void, BlendFunc, (GLenum, GLenum)) \
@@ -142,7 +143,9 @@ bool gfx_init(void *(*gp)(const char *)) {
     GenTextures(1, &atlas); gfx_atlas_clear(); gfx_ntex++; gfx_tex_bytes += 2048 * 2048;
     return true;
 }
+static u32 atlas_age;
 void gfx_atlas_clear(void) {
+    atlas_age++;
     u8 *z = calloc(2048, 2048); BindTexture(GL_TEXTURE_2D, atlas);
     TexImage2D(GL_TEXTURE_2D, 0, GL_R8, 2048, 2048, 0, GL_RED, GL_UNSIGNED_BYTE, z); free(z);
     TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -235,9 +238,9 @@ void gfx_antialias(int mode) {
 /* ---- 3D ---- */
 
 void gfx_begin(int w, int h, Col c) {
+    gfx_clock(GPU_SCENE);
     aa.open = aa_mode == AA_FXAA && aa_ready(w, h); BindFramebuffer(GL_FRAMEBUFFER, window_fb()); if (aa_mode == AA_MSAA) Enable(GL_MULTISAMPLE); else Disable(GL_MULTISAMPLE);
     Viewport(0, 0, w, h); Disable(GL_SCISSOR_TEST); DepthMask(GL_TRUE); ClearColor(c.r, c.g, c.b, 1); Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    gfx_draws = gfx_tris = 0;
 }
 void gfx_camera(Cam *c, const m34 *w, const float p[16], float aspect, float nearest) {
     /* The shipped projection is 4:3. Keep its vertical field of view; on narrow windows keep the horizontal one. */
@@ -371,17 +374,23 @@ void gfx_wire_box(const m34 *m, v3 lo, v3 hi, Col c) {
 
 typedef struct { float x, y, u, v; u8 c[4]; } V2;
 static V2 *b2; static int nb2, capb2, scr_w, scr_h; static GLuint t2; static bool in2d;
+static struct { V2 *v; int n, cap, nrun, w, h; struct { GLuint tex; int n; } run[48]; u32 atlas; bool on; } kept;
 
-static void flush2(void) { /* the program and its values are set */
-    BindVertexArray(vao); DisableVertexAttribArray(3); Disable(GL_DEPTH_TEST); Disable(GL_CULL_FACE); Enable(GL_BLEND); BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+static void flush_as(GLenum from, GLenum to) { /* the program and its values are set */
+    BindVertexArray(vao); DisableVertexAttribArray(3); Disable(GL_DEPTH_TEST); Disable(GL_CULL_FACE); Enable(GL_BLEND); BlendFunc(from, to);
     BindBuffer(GL_ARRAY_BUFFER, vbo_2d); BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sizeof *b2 * (size_t)nb2), b2, GL_STREAM_DRAW);
     VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(V2), (const void *)offsetof(V2, x));
     VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(V2), (const void *)offsetof(V2, u));
     VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(V2), (const void *)offsetof(V2, c));
     DrawArrays(GL_TRIANGLES, 0, nb2); gfx_draws++; nb2 = 0;
 }
+static void flush2(void) { flush_as(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
 void gfx_2d_end(void) {
     if (!nb2) return;
+    if (kept.on && kept.nrun < COUNT(kept.run)) {
+        if (kept.n + nb2 > kept.cap) { kept.cap = (kept.n + nb2) * 3 / 2; kept.v = realloc(kept.v, sizeof *b2 * (size_t)kept.cap); }
+        memcpy(kept.v + kept.n, b2, sizeof *b2 * (size_t)nb2); kept.n += nb2; kept.run[kept.nrun].tex = t2; kept.run[kept.nrun++].n = nb2;
+    }
     UseProgram(prog2); Uniform2f(uScreen, (float)scr_w, (float)scr_h); Uniform1i(uAtlas, t2 == atlas); BindTexture(GL_TEXTURE_2D, t2); flush2();
 }
 static void push2(float x, float y, float u, float v, Col c) {
@@ -396,12 +405,22 @@ static void quad2(float x0, float y0, float x1, float y1, float u0, float v0, fl
 void gfx_2d_begin(int w, int h) {
     scr_w = w; scr_h = h; in2d = true; nb2 = 0; t2 = white;
     if (aa.open) { /* the finished scene */
+        gfx_clock(GPU_SMOOTHING);
         const Col one = { 1, 1, 1, 1 }; aa.open = false; BindFramebuffer(GL_FRAMEBUFFER, 0); Viewport(0, 0, w, h); Disable(GL_SCISSOR_TEST); UseProgram(prog_fxaa); Uniform2f(uFxaaScreen, (float)w, (float)h); Uniform2f(uFxaaStep, 1 / (float)w, 1 / (float)h); BindTexture(GL_TEXTURE_2D, aa.tex);
         quad2(0, 0, (float)w, (float)h, 0, 1, 1, 0, one, one, one, one); flush2();
     }
-    if (aa_mode != AA_OFF) Enable(GL_MULTISAMPLE); /* for models in the interface; the scene is done */
+    gfx_clock(GPU_INTERFACE); if (aa_mode != AA_OFF) Enable(GL_MULTISAMPLE); /* for models in the interface; the scene is done */
 }
 static void use2(GLuint t) { if (t != t2) { gfx_2d_end(); t2 = t; } }
+void gfx_2d_keep(bool on) { gfx_2d_end(); if (on) { kept.n = kept.nrun = 0; kept.w = scr_w; kept.h = scr_h; kept.atlas = atlas_age; } kept.on = on; }
+bool gfx_2d_again(void) {
+    if (!kept.nrun || kept.nrun == COUNT(kept.run) || kept.w != scr_w || kept.h != scr_h || kept.atlas != atlas_age) return false; /* the letters may be somewhere else now */
+    const V2 *v = kept.v; for (int i = 0; i < kept.nrun; i++) {
+        const int n = kept.run[i].n; use2(kept.run[i].tex); if (nb2 + n > capb2) { capb2 = nb2 + n; b2 = realloc(b2, sizeof *b2 * (size_t)capb2); }
+        memcpy(b2 + nb2, v, sizeof *v * (size_t)n); nb2 += n; v += n;
+    }
+    return true;
+}
 void gfx_quad(float x0, float y0, float x1, float y1, Col c) { use2(white); quad2(x0, y0, x1, y1, 0, 0, 1, 1, c, c, c, c); }
 void gfx_quad4(float x0, float y0, float x1, float y1, Col a, Col b, Col c, Col d) { use2(white); quad2(x0, y0, x1, y1, 0, 0, 1, 1, a, b, c, d); }
 void gfx_tri2(float x0, float y0, float x1, float y1, float x2, float y2, Col c) { use2(white); push2(x0, y0, 0, 0, c); push2(x1, y1, 0, 0, c); push2(x2, y2, 0, 0, c); }
@@ -422,32 +441,68 @@ void gfx_view_begin(float x0, float y0, float x1, float y1) {
 }
 void gfx_view_end(void) { Disable(GL_SCISSOR_TEST); Viewport(0, 0, scr_w, scr_h); }
 
+/* ---- the clock of the graphics chip ---- */
+
+/* The answer to a question must not be waited for, or the processor would stand still until the picture is finished. So there are some questions on the way. */
+static struct { GLuint id[64]; struct { int part; u32 frame; } of[64]; u32 asked, answered, frame; int part; bool on, whole; } clk = { .part = GPU_NOTHING };
+void gfx_clocks(bool on, bool whole_window) { if (on && !clk.id[0]) GenQueries(COUNT(clk.id), clk.id); clk.on = on; clk.whole = whole_window; clk.answered = clk.asked; }
+void gfx_clock(int part) {
+    if (!clk.on) return;
+    if (clk.whole && part > GPU_BLUR) part = GPU_SCENE;
+    if (part != clk.part) {
+        gfx_2d_end(); if (clk.part >= 0) EndQuery(GL_TIME_ELAPSED);
+        clk.part = GPU_NOTHING; const u32 i = clk.asked % COUNT(clk.id);
+        if (part >= 0 && clk.asked - clk.answered < COUNT(clk.id)) { BeginQuery(GL_TIME_ELAPSED, clk.id[i]); clk.of[i].part = clk.part = part; clk.of[i].frame = clk.frame; clk.asked++; }
+    }
+    if (part < 0) clk.frame++;
+}
+int gfx_clock_answer(float *ms, u32 *ago) {
+    if (clk.answered == clk.asked) return -1;
+    const u32 i = clk.answered % COUNT(clk.id); GLint there = 0; GetQueryObjectiv(clk.id[i], GL_QUERY_RESULT_AVAILABLE, &there); if (!there) return -1;
+    GLuint64 ns = 0; GetQueryObjectui64v(clk.id[i], GL_QUERY_RESULT, &ns); clk.answered++; *ms = (float)((double)ns * 1e-6); *ago = clk.frame - clk.of[i].frame; return clk.of[i].part;
+}
+
 /* ---- blur ---- */
 
-/* The scene is drawn with BLUR_H lines only: nobody can see more behind the blur, and it costs next to nothing. */
-enum { BLUR_H = 360 };
-static struct { GLuint fb[2], tex[2], depth; int w; bool broken; } bl;
+/* A wide blur of all pixels of the window is far too much work for a small graphics chip. But nobody can see a detail behind it, so the scene is drawn with
+   SCENE_H lines, made smaller by SHRINK, blurred there, and only then stretched over the window. Both changes of size blur a little too, which is known and
+   left out of the rest. All this comes before gfx_begin(): chips that work in tiles, like those of phones, must not leave the window in the middle. */
+enum { SCENE_H = 360, SHRINK = 4, SMALL_H = SCENE_H / SHRINK };
+static struct { GLuint fb[3], tex[3], depth; int w; bool broken; } bl; /* the scene, and two small pictures with the width w */
+static size_t blur_bytes(void) { return (size_t)bl.w * SMALL_H * (SHRINK * SHRINK * 8 + 2 * 4); }
 void gfx_blur_free(void) {
     if (!bl.w) return;
-    DeleteFramebuffers(2, bl.fb); DeleteTextures(2, bl.tex); DeleteRenderbuffers(1, &bl.depth); gfx_ntex -= 2; gfx_tex_bytes -= (size_t)bl.w * BLUR_H * 12; bl.w = 0;
+    DeleteFramebuffers(3, bl.fb); DeleteTextures(3, bl.tex); DeleteRenderbuffers(1, &bl.depth); gfx_ntex -= 3; gfx_tex_bytes -= blur_bytes(); bl.w = 0;
 }
 bool gfx_blur_begin(int w, int h, Col c) {
-    int bw = clampi((int)((float)BLUR_H * (float)w / (float)h + 0.5f), 16, 2048); if (bl.broken) return false;
-    if (bw != bl.w) {
-        gfx_blur_free(); bl.w = bw; GenFramebuffers(2, bl.fb); GenRenderbuffers(1, &bl.depth); BindRenderbuffer(GL_RENDERBUFFER, bl.depth); RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, bw, BLUR_H); gfx_ntex += 2; gfx_tex_bytes += (size_t)bw * BLUR_H * 12;
-        for (int i = 0; i < 2; i++) { bl.tex[i] = plain_texture(bw, BLUR_H); BindFramebuffer(GL_FRAMEBUFFER, bl.fb[i]); FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bl.tex[i], 0); if (!i) FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, bl.depth); bl.broken |= CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE; }
-        if (bl.broken) { wf_log("warning: no blur, this graphics driver cannot draw into a picture"); BindFramebuffer(GL_FRAMEBUFFER, window_fb()); gfx_blur_free(); return false; }
+    const int sw = clampi((int)((float)SMALL_H * (float)w / (float)h + 0.5f), 4, 512); if (bl.broken) return false;
+    gfx_clock(GPU_BLUR);
+    if (sw != bl.w) {
+        gfx_blur_free(); bl.w = sw; GenFramebuffers(3, bl.fb); GenRenderbuffers(1, &bl.depth); BindRenderbuffer(GL_RENDERBUFFER, bl.depth); RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, sw * SHRINK, SCENE_H); gfx_ntex += 3; gfx_tex_bytes += blur_bytes();
+        for (int i = 0; i < 3; i++) {
+            bl.tex[i] = i ? plain_texture(sw, SMALL_H) : plain_texture(sw * SHRINK, SCENE_H); BindFramebuffer(GL_FRAMEBUFFER, bl.fb[i]); FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bl.tex[i], 0);
+            if (!i) FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, bl.depth);
+            bl.broken |= CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE;
+        }
+        if (bl.broken) { wf_log("warning: no blur, this graphics driver cannot draw into a picture"); gfx_blur_free(); return false; }
     }
-    BindFramebuffer(GL_FRAMEBUFFER, bl.fb[0]); Viewport(0, 0, bw, BLUR_H); Disable(GL_SCISSOR_TEST); DepthMask(GL_TRUE); ClearColor(c.r, c.g, c.b, 1); Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); return true;
+    BindFramebuffer(GL_FRAMEBUFFER, bl.fb[0]); Viewport(0, 0, sw * SHRINK, SCENE_H); Disable(GL_SCISSOR_TEST); DepthMask(GL_TRUE); ClearColor(c.r, c.g, c.b, 1); Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); return true;
 }
-void gfx_blur_leave(int w, int h) { BindFramebuffer(GL_FRAMEBUFFER, window_fb()); Viewport(0, 0, w, h); }
-void gfx_blur_end(int w, int h, float soft, float alpha) {
-    const Col one = { 1, 1, 1, 1 }, c = { 1, 1, 1, alpha }; const float bw = (float)bl.w, bh = BLUR_H, sigma = soft * bh / (float)h; nb2 = 0;
-    for (int i = 0; i < 2; i++) { /* sideways into the second picture, then up and down into the window */
-        BindFramebuffer(GL_FRAMEBUFFER, i ? window_fb() : bl.fb[1]); if (i) Viewport(0, 0, w, h); else Viewport(0, 0, bl.w, BLUR_H);
-        UseProgram(prog_blur); Uniform2f(uBlurScreen, bw, bh); Uniform2f(uStep, i ? 0 : 1 / bw, i ? 1 / bh : 0); Uniform1f(uSigma, sigma); BindTexture(GL_TEXTURE_2D, bl.tex[i]);
-        const Col q = i ? c : one; quad2(0, 0, bw, bh, 0, 1, 1, 0, q, q, q, q); flush2();
+void gfx_blur_end(float soft) {
+    const float sw = (float)bl.w, sh = SMALL_H, sigma = soft * SCENE_H; nb2 = 0; Viewport(0, 0, bl.w, SMALL_H);
+    /* smaller: the mean of 4 x 4 pixels. Between two pixels the chip takes the mean of both, so four looks are enough. */
+    BindFramebuffer(GL_FRAMEBUFFER, bl.fb[1]); ClearColor(0, 0, 0, 1); Clear(GL_COLOR_BUFFER_BIT); UseProgram(prog2); Uniform2f(uScreen, sw, sh); Uniform1i(uAtlas, 0); BindTexture(GL_TEXTURE_2D, bl.tex[0]);
+    for (int i = 0; i < 4; i++) { const float x = (i & 1 ? 1.f : -1.f) / (sw * SHRINK), y = (i & 2 ? 1.f : -1.f) / SCENE_H, w = (i ? 64 : 63) / 255.f; const Col c = { w, w, w, 1 }; quad2(0, 0, sw, sh, x, 1 + y, 1 + x, y, c, c, c, c); }
+    flush_as(GL_ONE, GL_ONE);
+    const float done = (SHRINK * SHRINK - 1) / 12.f + SHRINK * SHRINK / 6.f, left = sqrtf(fmaxf(sigma * sigma - done, 0)) / SHRINK; /* what making it smaller and larger blurs already */
+    for (int i = 0; i < 2; i++) { /* sideways, then up and down */
+        const Col one = { 1, 1, 1, 1 }; BindFramebuffer(GL_FRAMEBUFFER, bl.fb[2 - i]); UseProgram(prog_blur); Uniform2f(uBlurScreen, sw, sh); Uniform2f(uStep, i ? 0 : 1 / sw, i ? 1 / sh : 0); Uniform1f(uSigma, left); BindTexture(GL_TEXTURE_2D, bl.tex[1 + i]);
+        quad2(0, 0, sw, sh, 0, 1, 1, 0, one, one, one, one); flush2();
     }
+}
+void gfx_blur_lay(int w, int h, float alpha) {
+    const Col c = { 1, 1, 1, alpha }; if (!clk.whole) gfx_clock(GPU_BLUR);
+    nb2 = 0; UseProgram(prog2); Uniform2f(uScreen, (float)w, (float)h); Uniform1i(uAtlas, 0); BindTexture(GL_TEXTURE_2D, bl.tex[1]); quad2(0, 0, (float)w, (float)h, 0, 1, 1, 0, c, c, c, c); flush2();
 }
 
 static void png_out(void *ctx, void *data, int n) { SDL_WriteIO(ctx, data, (size_t)n); }

@@ -24,6 +24,7 @@ static const char USAGE[] =
     "  --menu           start at the main menu, without the logos and the title\n"
     "  --size WxH       window size\n"
     "  --ui-scale N     size of the interface in percent, from 100\n"
+    "  --profiler WHERE where the time of a frame goes, and more: screen, file (profile.csv beside the settings) or both; see docs/profiling.md\n"
     "  --dev            a console window beside the game, with the log and for commands\n"
     "  --devtilde       the tilde key (left of 1) opens a console in the game\n"
     "  --saves DIR      keep the save slots and the options in this folder\n"
@@ -44,7 +45,7 @@ static void args(int c, char **v) {
         const char *a = v[i], *n = i + 1 < c ? v[i + 1] : NULL;
 #define ARG(s) (!strcmp(a, s) && n && ++i)
         if (ARG("--data")) a_data = n; else if (ARG("--ui")) a_ui = n; else if (ARG("--area")) a_area = n; else if (ARG("--entry")) a_entry = n; else if (ARG("--player")) a_player = n;
-        else if (ARG("--mystery")) a_mystery = n; else if (ARG("--size")) SDL_sscanf(n, "%dx%d", &a_w, &a_h); else if (ARG("--ui-scale")) a_scale = SDL_atoi(n); else if (ARG("--auto")) a_auto = n; else if (ARG("--play")) play_load(n); else if (ARG("--saves")) opt.save_dir = n; else if (ARG("--mods")) a_mods = n; else if (ARG("--mod")) { if (a_nmod < COUNT(a_mod)) a_mod[a_nmod++] = n; }
+        else if (ARG("--mystery")) a_mystery = n; else if (ARG("--size")) SDL_sscanf(n, "%dx%d", &a_w, &a_h); else if (ARG("--ui-scale")) a_scale = SDL_atoi(n); else if (ARG("--profiler")) opt.given_profiler = 1 + (!strcmp(n, "screen") ? PROF_SCREEN : !strcmp(n, "file") ? PROF_FILE : !strcmp(n, "both") ? PROF_BOTH : PROF_OFF); else if (ARG("--auto")) a_auto = n; else if (ARG("--play")) play_load(n); else if (ARG("--saves")) opt.save_dir = n; else if (ARG("--mods")) a_mods = n; else if (ARG("--mod")) { if (a_nmod < COUNT(a_mod)) a_mod[a_nmod++] = n; }
         else if (ARG("--seed")) a_seed = SDL_atoi(n); else if (ARG("--controls")) a_controls = !strcmp(n, "buttons") ? MODERN_BUTTONS : !strcmp(n, "clicks") ? MODERN_CLICKS : !strcmp(n, "classic") ? CLASSIC : -1;
         else if (!strcmp(a, "--hidden")) a_hidden = true; else if (!strcmp(a, "--fast")) a_fast = true; else if (!strcmp(a, "--check")) a_check = true; else if (!strcmp(a, "--menu")) a_menu = true; else if (!strcmp(a, "--intro")) a_intro = true; else if (!strcmp(a, "--no-mods")) a_nomods = true; else if (!strcmp(a, "--dev")) a_dev = true; else if (!strcmp(a, "--devtilde")) console_allow(); else if (!strcmp(a, "--quiet")) wf_quiet(true);
         else { console_terminal(); fputs(USAGE, stdout); exit(strcmp(a, "--help") ? 2 : 0); }
@@ -299,6 +300,7 @@ static void auto_tick(void) {
         else if (is("trace:")) G.trace = SDL_atoi(v);
         else if (is("say:")) wf_log("auto: %s", v);
         else if (is("mem")) wf_log("memory: %s", memory_text());
+        else if (is("profile")) wf_log("profile: %s", prof_text());
         else if (is("state")) { Actor *p = actor_find("Player"); wf_log("state: area=%s phase=%d callback=%s active=%d wait=%d what=%s pos=%.3f,%.3f,%.3f facing=%.3f view=%.3f room=%.2f eyes=%d grab=%d use=%s typing=%d errors=%d warnings=%d", G.area, G.phase, G.last_callback, t_cb.active, t_cb.active ? (int)t_cb.wait : -1, t_cb.active ? t_cb.what : "", p ? p->m.t.x : 0, p ? p->m.t.y : 0, p ? p->m.t.z : 0, p ? area_heading(&p->m) : 0, G.cam.yaw, G.cam.dist, G.cam.first_person, grabbed, G.hover >= 0 && G.hover < G.ntarget ? G.targets[G.hover].handler : "-", SDL_TextInputActive(win), G.errors, wf_warnings); }
         else if (is("expect:")) { snprintf(b, sizeof b, "%s", v); for (char *p = b; *p; p++) if (*p == '~') *p = ' '; char c[200]; snprintf(c, sizeof c, "return %s", b); bool ok = !luaL_loadstring(L0, c); if (ok) { gui_push_host(L0); lua_setfenv(L0, -2); ok = !lua_pcall(L0, 0, 1, 0) && lua_toboolean(L0, -1); } /* sees opt, movie and hud too */ lua_pop(L0, 1); wf_log("%s %s", ok ? "pass:" : "FAIL:", b); if (!ok) au_fail++; }
         else if (is("click:") || is("point:")) { float x = 0, y = 0; SDL_sscanf(v, "%f,%f", &x, &y); In.mx = x * (float)ui_w; In.my = y * (float)ui_h; In.mouse_moved = true; In.click = is("click:"); au_left = 1; return; } /* 0..1 of the window */
@@ -409,12 +411,12 @@ int main(int argc, char **argv) {
 
     double acc = 0; Uint64 last = SDL_GetPerformanceCounter(); const double freq = (double)SDL_GetPerformanceFrequency(); bool run = true, vs = !opt.vsync, sm = false; int aa = -1; double fps_t = 0; int fps_n = 0; float fps = 0;
     while (run && !ui_quit) {
-        if (ui_restart) game_again(ui);
+        prof_frame(); if (ui_restart) game_again(ui);
         if (vs != opt.vsync) { vs = opt.vsync; SDL_GL_SetSwapInterval(vs && !a_fast ? 1 : 0); }
         window_apply();
         if (sm != opt.smooth_tex) { sm = opt.smooth_tex; gfx_filter(sm); }
         if (aa != opt.antialias) { aa = opt.antialias; gfx_antialias(aa); }
-        SDL_Event e;
+        SDL_Event e; prof(P_INPUT);
         while (SDL_PollEvent(&e)) {
         if (console_event(&e)) continue;
         if (play_on() && e.type >= SDL_EVENT_MOUSE_MOTION && e.type <= SDL_EVENT_MOUSE_WHEEL) continue; /* whoever watches does not disturb it */
@@ -440,24 +442,24 @@ int main(int argc, char **argv) {
         if (a_fast) dt = 1.0 / 60; else { double f = dt * hz, r = floor(f + 0.5); if (r >= 1 && r <= 4 && fabs(f - r) < 0.2) dt = r / hz; } /* a swap interval, without the timer's jitter */
         if (dt > 0.1) dt = 0.1;
         if (a_fast && (tr.on || is("tour") || play_walking() || sound_recording())) acc += 200 * TICK_DT; /* no need to draw every tick */
-        const bool walking = play_walking();
+        const bool walking = play_walking(); prof(P_LOGIC);
         for (acc += dt; acc >= TICK_DT - 1e-9 && run; acc -= TICK_DT) {
             SDL_GetWindowSizeInPixels(win, &ui_w, &ui_h);
             for (int k = 0; k < 8 && screen_wanted[0]; k++) { char n[64]; snprintf(n, sizeof n, "%s", screen_wanted); screen_wanted[0] = 0; screen_open(n); }
             mouse_grab(); if (play_on()) play_tick(); else if (a_auto) { if (au_axes) held(); auto_tick(); mouse_look(); } else held();
             console_tick(); if (console_open()) input_used(); /* the game goes on, but it hears nothing */
-            script_budget(); screen_tick(); input_used(); sound_options(opt.music, opt.sound, opt.smooth_sound); sound_run(TICK_DT); if (au_texts) au_look(); if (au_done || au_shot || play_over() || play_shot || (walking && !play_walking())) { acc = 0; break; } /* menus are drawn after every tick */
+            script_budget(); screen_tick(); input_used(); prof(P_SOUND); sound_options(opt.music, opt.sound, opt.smooth_sound); sound_run(TICK_DT); prof(P_LOGIC); if (au_texts) au_look(); if (au_done || au_shot || play_over() || play_shot || (walking && !play_walking())) { acc = 0; break; } /* menus are drawn after every tick */
         }
-        if (acc < 0) acc = 0;
+        prof(P_OTHER); if (acc < 0) acc = 0;
         text_input(); mouse_grab();
         SDL_GetWindowSizeInPixels(win, &ui_w, &ui_h); if (ui_w < 1 || ui_h < 1) { SDL_Delay(20); continue; }
-        if (screen_in_game()) area_render(ui_w, ui_h, G.paused ? 1 : (float)(acc / TICK_DT), grabbed ? -drag_x * mouse_turns() : 0, grabbed ? drag_y * mouse_turns() : 0); else backdrop_draw(ui_w, ui_h, (float)dt);
-        gfx_2d_begin(ui_w, ui_h); script_budget(); screen_draw((float)dt); console_draw((float)dt); if (opt.fps) { char b[32]; snprintf(b, sizeof b, "%.0f fps", fps); text_shadow(F_SEMI, 26, S(20), (float)ui_h - S(44), b, C_CREAM); } gfx_2d_end(); ui_images_sweep(); figures_sweep((float)dt);
+        gfx_draws = gfx_tris = 0; prof(P_SCENE); if (screen_in_game()) area_render(ui_w, ui_h, G.paused ? 1 : (float)(acc / TICK_DT), grabbed ? -drag_x * mouse_turns() : 0, grabbed ? drag_y * mouse_turns() : 0); else backdrop_draw(ui_w, ui_h, (float)dt);
+        prof(P_INTERFACE); gfx_2d_begin(ui_w, ui_h); script_budget(); screen_draw((float)dt); console_draw((float)dt); if (opt.fps) { char b[32]; snprintf(b, sizeof b, "%.0f fps", fps); text_shadow(F_SEMI, 26, S(20), (float)ui_h - S(44), b, C_CREAM); } prof_draw((float)dt); gfx_2d_end(); gfx_clock(GPU_NOTHING); ui_images_sweep(); figures_sweep((float)dt); prof(P_OTHER);
         if (au_shot) { const char *f = strchr(au_tok, ':') + 1; wf_log("%s %s", gfx_screenshot(f, ui_w, ui_h) ? "screenshot" : "warning: no screenshot", f); au_shot = false; au_tok[0] = 0; }
         if (play_shot) { wf_log("%s %s", gfx_screenshot(play_shot, ui_w, ui_h) ? "screenshot" : "warning: no screenshot", play_shot); play_shot = NULL; }
-        SDL_GL_SwapWindow(win); if (au_done || play_over()) run = false;
+        prof(P_SWAP); SDL_GL_SwapWindow(win); if (au_done || play_over()) run = false;
     }
     if (play_on()) wf_log("play: %s, %d script errors, %d warnings", play_failed() ? "FAILED" : play_over() ? "all steps done" : "stopped", G.errors, wf_warnings); else if (a_auto && au_texts) wf_log("auto: %d texts looked at", au_ntext); if (a_auto && !play_on()) wf_log("auto: finished, %d failures, %d script errors, %d warnings", au_fail, G.errors, wf_warnings);
     const bool bad = au_fail || (driven && G.errors) || (play_on() && (!play_over() || play_failed() || wf_warnings)); if (bad) wf_quiet(false);
-    settings_save(); sound_quit(); SDL_Quit(); return bad;
+    prof_quit(); settings_save(); sound_quit(); SDL_Quit(); return bad;
 }

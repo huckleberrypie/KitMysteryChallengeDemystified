@@ -62,21 +62,26 @@ static const char *filter_of(const char *text, const char *id) { /* the <filter>
     const char *end = tag_end(tag); while ((u = strstr(u, "filter")) && u < end) { u += 6; if (strncmp(u, ":url(#", 6) && strncmp(u, "=\"url(#", 7)) continue; u = strchr(u, '#') + 1; char v[64]; size_t k = strcspn(u, ")"); if (k >= sizeof v) return NULL; memcpy(v, u, k); v[k] = 0; u = by_id(text, v); return u && !strncmp(u, "<filter", 7) ? u : NULL; }
     return NULL;
 }
-static void box(const u8 *s, u8 *o, int n, int step, int l, int r) { /* each value becomes the mean from l before it to r after it; outside is nothing */
-    unsigned sum = 0, d = (unsigned)(l + r + 1); for (int i = 0; i < r && i < n; i++) sum += s[i * step];
-    for (int i = 0; i < n; i++) { if (i + r < n) sum += s[(i + r) * step]; if (i - l > 0) sum -= s[(i - l - 1) * step]; o[i * step] = (u8)((sum + d / 2) / d); }
+/* n groups of values. Each one becomes the mean from l groups before it to r after it; outside is nothing. The sums of a whole group go along together, so a
+   picture is read row by row for both directions. Processors without a division (the one of the PS Vita) multiply by 2^24 / d instead: for d < 256 the result
+   is the same. */
+static void box(const u8 *s, u8 *o, int n, int group, int l, int r, u32 *sum) {
+    const u32 d = (u32)(l + r + 1), half = d / 2, m = ((1u << 24) + d - 1) / d; memset(sum, 0, sizeof *sum * (size_t)group);
+    for (int i = 0; i < r && i < n; i++) for (int k = 0; k < group; k++) sum[k] += s[i * group + k];
+    for (int i = 0; i < n; i++, o += group) {
+        if (i + r < n) { const u8 *in = s + (i + r) * group; for (int k = 0; k < group; k++) sum[k] += in[k]; }
+        if (i - l > 0) { const u8 *out = s + (i - l - 1) * group; for (int k = 0; k < group; k++) sum[k] -= out[k]; }
+        if (d < 256) for (int k = 0; k < group; k++) o[k] = (u8)((sum[k] + half) * m >> 24); else for (int k = 0; k < group; k++) o[k] = (u8)((sum[k] + half) / d);
+    }
 }
 static bool blur(u8 *p, int w, int h, float sx, float sy) { /* three means in a row are as good as a Gaussian, says the SVG standard */
-    u8 *q = malloc((size_t)w * (size_t)h * 4); if (!q) return false;
-    for (int way = 0; way < 2; way++) {
-        int d = (int)((way ? sy : sx) * 1.8799712f + 0.5f), n = way ? h : w, lines = way ? w : h, step = way ? w * 4 : 4, next = way ? 4 : w * 4, k = d / 2; if (d < 2) continue;
-        for (int i = 0; i < lines; i++) for (int c = 0; c < 4; c++) {
-            u8 *a = p + i * next + c, *b = q + i * next + c;
-            if (d & 1) { box(a, b, n, step, k, k); box(b, a, n, step, k, k); box(a, b, n, step, k, k); } else { box(a, b, n, step, k, k - 1); box(b, a, n, step, k - 1, k); box(a, b, n, step, k, k); }
-        }
+    u8 *q = malloc((size_t)w * (size_t)h * 4); u32 *sum = malloc(sizeof *sum * (size_t)w * 4); if (!q || !sum) { free(q); free(sum); return false; }
+    for (int way = 0; way < 2; way++) { /* sideways each row by itself, four values for a pixel; then all rows at once */
+        const int d = (int)((way ? sy : sx) * 1.8799712f + 0.5f), n = way ? h : w, lines = way ? 1 : h, group = way ? w * 4 : 4, k = d / 2, less = d & 1 ? k : k - 1; if (d < 2) continue;
+        for (int i = 0; i < lines; i++) { u8 *a = p + i * w * 4, *b = q + i * w * 4; box(a, b, n, group, k, less, sum); box(b, a, n, group, less, k, sum); box(a, b, n, group, k, k, sum); }
         memcpy(p, q, (size_t)w * (size_t)h * 4);
     }
-    free(q); return true;
+    free(sum); free(q); return true;
 }
 static float sane(float v) { return v > -4000 ? v < 4000 ? v : 4000 : -4000; } /* also for what is not a number */
 static u8 part(int a, int b) { /* 255 is all of it */ return (u8)((a * b + 127) / 255); }

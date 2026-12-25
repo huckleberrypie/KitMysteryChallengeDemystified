@@ -39,7 +39,7 @@
 
   <group if="not LOGOS[at]">
     <fill color="shade/0.45"/>
-    <image src="demystified_logo.svg#720" align="center" valign="middle" width="fit" height="{squeeze(500, 330)}" opacity="{clamp((time - since - 0.3) / 0.8, 0, 1)}"/>
+    <image src="demystified_logo.svg#{sharp(squeeze(500, 330))}" align="center" valign="middle" width="fit" height="{squeeze(500, 330)}" opacity="{clamp((time - since - 0.3) / 0.8, 0, 1)}"/>
     <text align="center" y="{H - squeeze(222, 170)}" font="semi" size="34" color="gold" shadow="true" opacity="{clamp(time - since - 1, 0, 1) * (0.85 + 0.15 * math.cos(time * 3))}" text="Press {button('choose')}"/>
     <column align="center" bottom="44" width="100%" gap="2">
       <text align="center" size="25" color="cream" shadow="true">Ported by huckleberrypie and released under the GNU GPL v3 Licence; see LICENSE for details.</text>

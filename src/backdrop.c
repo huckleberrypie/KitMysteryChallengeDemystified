@@ -25,7 +25,7 @@ void backdrop_place(const char *model, const char *camera, const char *hide, v3 
 }
 void backdrop_drop(void) { if (bd.on) scene_free(&bd.s); bd.on = false; gfx_blur_free(); }
 void backdrop_draw(int w, int h, float dt) {
-    gfx_begin(w, h, bd.on ? bd.clear : (Col){ 0.03f, 0.02f, 0.015f, 1 }); if (!bd.on) return;
+    if (!bd.on) { gfx_begin(w, h, (Col){ 0.03f, 0.02f, 0.015f, 1 }); return; }
     float k = 1 - expf(-dt * 2.4f); bd.eye = mix(bd.eye, bd.eye_to, k); bd.at = mix(bd.at, bd.at_to, k); bd.t += dt;
     if (bd.blur < 0) bd.blur = bd.blur_to; /* the place has just been loaded */
     bd.blur = bd.blur_to + (bd.blur - bd.blur_to) * (1 - k); if (bd.blur < 0.5f && bd.blur_to <= 0) { bd.blur = 0; gfx_blur_free(); }
@@ -33,7 +33,7 @@ void backdrop_draw(int w, int h, float dt) {
     m34 m; m.t = e; m.z = norm(sub(e, bd.at)); m.x = norm(cross(V3(0, 0, 1), m.z)); m.y = cross(m.z, m.x);
     gfx_camera(&bd.cam, &m, bd.proj, (float)w / (float)h, 0); gfx_set_camera(&bd.cam); bd.s.cam_right = m.x; bd.s.cam_up = m.y; bd.s.cam_back = m.z;
     m34 id = m_id(); scene_eval(&bd.s, bd.t); const float veil = clampf(bd.blur / 6, 0, 1); /* a little blur is the sharp picture with a blurred one over it */
-    const bool soft = bd.blur > 0 && gfx_blur_begin(w, h, bd.clear); if (soft) { gfx_scene(&bd.s, &id, NULL, 0, NULL, 1); gfx_flush3d(); if (veil < 1) gfx_blur_leave(w, h); }
-    if (!soft || veil < 1) { gfx_scene(&bd.s, &id, NULL, 0, NULL, 1); gfx_flush3d(); }
-    if (soft) gfx_blur_end(w, h, fmaxf(bd.blur, 6) * (float)h / UI_HIGH, veil);
+    const bool soft = bd.blur > 0 && gfx_blur_begin(w, h, bd.clear); if (soft) { gfx_scene(&bd.s, &id, NULL, 0, NULL, 1); gfx_flush3d(); gfx_blur_end(fmaxf(bd.blur, 6) / UI_HIGH); }
+    gfx_begin(w, h, bd.clear); if (!soft || veil < 1) { gfx_scene(&bd.s, &id, NULL, 0, NULL, 1); gfx_flush3d(); }
+    if (soft) gfx_blur_lay(w, h, veil);
 }

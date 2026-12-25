@@ -4,13 +4,14 @@
 const std = @import("std");
 const LazyPath = std.Build.LazyPath;
 
-/// Calls that go to __wrap_NAME in src/ instead of SDL.
+/// Calls that go to __wrap_NAME in src/ instead of SDL or the system.
 const wrapped = [_][]const u8{
     "SDL_CreateWindow",        "SDL_GL_SetAttribute", "SDL_GL_CreateContext", "SDL_GL_GetProcAddress", "SDL_GL_SetSwapInterval", "SDL_GL_SwapWindow",
     "SDL_ShowSimpleMessageBox", // window.c
     "SDL_PollEvent",           "SDL_GetGamepadAxis",  "SDL_GetGamepadType", // input.c
+    "sceGxmEndScene", // measure.c; this one is called by vitaGL
 };
-const own_files = [_][]const u8{ "start.c", "window.c", "gl.c", "input.c" };
+const own_files = [_][]const u8{ "start.c", "window.c", "gl.c", "input.c", "measure.c" };
 const libraries = [_][]const u8{
     // From "vdpm sdl3 vitaGL", with what they need
     "SDL3",             "vitaGL",            "vitashark",         "SceShaccCgExt",         "taihen_stub",        "mathneon",

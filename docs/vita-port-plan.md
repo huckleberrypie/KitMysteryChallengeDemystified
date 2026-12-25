@@ -11,7 +11,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 |---|---|
 | 1. Shared improvements | Done, except for the `.new` files |
 | 2. First picture | Done, in the emulator |
-| 3. Measurement | **Open.** It needs a real console. The test steps from a file and the log are there. |
+| 3. Measurement | **Open.** It needs a real console. The [profiler](profiling.md) writes all numbers into a file, see [vita/README.md](../vita/README.md#measuring-on-a-console). |
 | 4. Playable | Done |
 | 5. Speed | Depends on step 3 |
 | 6. Release | The package is there. Still missing is a test on a console. |
@@ -26,6 +26,17 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 | Button pictures from a folder `ui/buttons/vita` | The PlayStation pictures that were there already |
 | A scale of about 1.3 for text | The whole interface grows, to 150 % at first. It is an option on every system, see [Interface size](../ui/README.md#interface-size). |
 | Hide options without a meaning | The shared code asks what a system has, see `system` in [ui/README.md](../ui/README.md). Resolution, anti-aliasing and mouse are left out. |
+
+### The blur behind the title
+
+Without a shader of its own for it, the Vita has to blur by drawing a picture many times over itself. It did so with 14 layers, and once more over the whole window. Now the place is made four times smaller first, blurred there, and stretched over the window once. Beside the old picture, no difference can be seen.
+
+| At 960 x 544 | Before | Now |
+|---|---|---|
+| Pixels to paint for the blur, without the place itself | 10.5 million | 1.0 million |
+| Preparing the logo with its shadow, in Vita3K | 1,085 ms | 133 ms |
+
+The logo is drawn by the processor, with a blur of its own for the shadow. It was drawn larger than it is shown, and it divided for every pixel, which the processor of the Vita has no instruction for.
 
 ### What was tested in Vita3K
 

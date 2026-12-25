@@ -65,7 +65,7 @@ static bool doc_ok(const XmlDoc *d, char *err, size_t max) {
 }
 static u8 *raw(const Mod *m, const char *name, int no, size_t *n) { /* one file of the package; no: its number in the zip file */
     if (m->zip) return no < 0 ? NULL : zip_read(m->zip, no, n);
-    char p[1300]; snprintf(p, sizeof p, "%s/%s", m->path, name); return SDL_LoadFile(p, n);
+    char p[1300]; snprintf(p, sizeof p, "%s/%s", m->path, name); return file_load(p, n);
 }
 static XmlDoc *doc_read(const Mod *m, char *err, size_t max) {
     int no = -1; char want[160]; snprintf(want, sizeof want, "%smod.xml", m->root); for (int i = 0; m->zip && i < m->zip->n; i++) if (!strcmp(m->zip->f[i].name, want)) no = i;

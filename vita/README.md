@@ -11,6 +11,7 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 | `src/window.c` | The screen, and the start of vitaGL |
 | `src/gl.c` | The part of OpenGL that `src/gfx.c` uses |
 | `src/input.c` | The corners of the rear touch pad as L2, R2, L3 and R3 |
+| `src/measure.c` | What the profiler asks: graphics chip, processor and memory |
 | `shaders` | Three compiled shaders from [ClassiCube](https://github.com/ClassiCube/ClassiCube) |
 | `sce_sys` | Icon and pictures for the home screen of the Vita |
 
@@ -61,6 +62,16 @@ The Vita has no command line. If `ux0:data/kit-mystery/options.txt` exists, it h
 ```
 
 Without `options.txt`, the game starts as usual. The log is `ux0:data/kit-mystery/log.txt`.
+
+### Measuring on a console
+
+How fast the game runs on a real Vita is the largest open question. To find out:
+
+1. Start the game once and end it. Create `ux0:data/kit-mystery/saves/settings.txt` with the line `profiler 3`, or change that line if the file is there already.
+2. Play: the title, the menus, the back yard, the dining room, some conversations.
+3. End the game with QUIT in the main menu. Only then the log gets its summary; the file is complete up to the last second in any case. The measurement is `ux0:data/kit-mystery/saves/profile.csv`.
+
+What the numbers mean is in [docs/profiling.md](../docs/profiling.md). For the graphics chip, a scene gets a number that the chip writes into memory when it is done, and a thread of its own looks for it.
 
 ### In the emulator Vita3K
 

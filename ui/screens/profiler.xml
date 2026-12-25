@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The profiler, over everything else. It is there with "profiler 1" or "profiler 3" in settings.txt, or with the option "profiler screen" of the program.
+     profile: the numbers of the last second, see docs/profiling.md. This file is worked out about three times a second only, and the result is shown in between. -->
+<screen min-height="720">
+  <script><![CDATA[
+    NAMES = { other = "Other", input = "Input", logic = "Logic", scripts = "Scripts", animation = "Animation", scene = "Scene", interface = "Interface", sound = "Sound", loading = "Loading", disk = "Disk", profiler = "Profiler", wait = "Waiting",
+              window = "Window", blur = "Blur", smoothing = "Smoothing", program = "Program", video = "Video memory", models = "Models", textures = "Textures", vertices = "Vertices", sounds = "Sounds" }
+    function digits(v, n) return string.format("%." .. (n or 1) .. "f", v) end
+    function percent(v) return v < 0 and "-" or math.floor(v * 100 + 0.5) .. " %" end
+    function size(bytes) return bytes < 1048576 and digits(bytes / 1024) .. " KB" or digits(bytes / 1048576) .. " MB" end
+    -- 60 pictures a second leave 16.7 ms for each
+    function warn(ms) return ms > 16.7 and "#ff9a7a" or "cream" end
+  ]]></script>
+  <box right="16" y="16" width="470" height="fit">
+    <fill color="#0b0807d8"/>
+    <column padding="12 16 14 16" gap="8">
+      <box height="30">
+        <text font="semi" size="26" color="gold" text="{digits(profile.fps, 0)} fps"/>
+        <text right="0" y="4" size="20" color="dim" text="{profile.place .. (profile.file and '   writes a file' or '')}"/>
+      </box>
+      <box height="80">
+        <graph levels="{profile.frames}" color="cream/0.35" to="#ff9a7a"/>
+        <graph levels="{profile.busy}" color="gold" to="#ff5a3a"/>
+        <fill bottom="{80 * 16.7 / profile.high}" height="1" color="cream/0.6"/>
+      </box>
+      <text size="20" color="cream" text="{'Frame ' .. digits(profile.frame) .. ' ms    99 % ' .. digits(profile.p99) .. '    longest ' .. digits(profile.longest) .. '    late ' .. profile.slow}"/>
+      <row gap="0 26">
+        <column grow="1" gap="0">
+          <box height="27"><text font="semi" size="21" color="gold">Processor</text><text font="semi" right="0" size="21" color="{warn(profile.work)}" text="{digits(profile.work)} ms"/></box>
+          <box each="p in profile.cpu" if="p.value >= 0.005 or p.name == 'wait'" height="24"><text size="20" color="dim" text="{NAMES[p.name]}"/><text right="0" size="20" color="cream" text="{digits(p.value, 2)}"/></box>
+          <box height="24"><text size="20" color="dim">Load, one core</text><text right="0" size="20" color="cream" text="{percent(profile.load)}"/></box>
+          <box height="24"><text size="20" color="dim">of it sound</text><text right="0" size="20" color="cream" text="{percent(profile.sound)}"/></box>
+        </column>
+        <column grow="1" gap="0">
+          <box height="27"><text font="semi" size="21" color="gold">Graphics chip</text><text font="semi" right="0" size="21" color="{warn(profile.gpu_work)}" text="{profile.gpu_work &lt; 0 and '-' or digits(profile.gpu_work) .. ' ms'}"/></box>
+          <box each="p in profile.gpu" height="24"><text size="20" color="dim" text="{NAMES[p.name]}"/><text right="0" size="20" color="cream" text="{digits(p.value, 2)}"/></box>
+          <box height="24"><text size="20" color="dim">Draws</text><text right="0" size="20" color="cream" text="{digits(profile.draws, 0)}"/></box>
+          <box height="24"><text size="20" color="dim">Triangles</text><text right="0" size="20" color="cream" text="{digits(profile.triangles, 0)}"/></box>
+          <box y="8" height="27"><text font="semi" size="21" color="gold">Memory</text><text font="semi" right="0" size="21" color="cream">MB</text></box>
+          <box each="p in profile.memory" height="24"><text size="20" color="dim" text="{NAMES[p.name]}"/><text right="0" size="20" color="cream" text="{digits(p.value)}"/></box>
+        </column>
+      </row>
+      <text size="20" color="cream" text="{'Disk: ' .. digits(profile.reads, 0) .. ' reads, ' .. size(profile.read) .. ' in ' .. digits(profile.read_ms) .. ' ms; written ' .. size(profile.written)}"/>
+      <text if="profile.story ~= ''" wrap="true" size="20" color="#ff9a7a" text="{'Last late frame: ' .. profile.story}"/>
+    </column>
+  </box>
+</screen>

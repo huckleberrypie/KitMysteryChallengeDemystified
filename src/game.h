@@ -104,6 +104,7 @@ void script_init(void);
 bool script_core(void);                                 /* loads the scripts that every place needs */
 bool script_boot(void);                                 /* runs the engine's start-up chunk and OnStartup; false: a package was in the way, begin again */
 void script_quit(void);                                 /* everything of Lua goes, for a new start with other packages */
+extern u32 script_allocs;                               /* how often Lua has asked for memory so far */
 void script_budget(void);                               /* once for each tick and each picture: what scripts may do until the next one */
 void script_area(const char *area); void script_area_texts(const char *area); /* what belongs to a place, with the part of the mystery that is being played */
 bool script_dofile(lua_State *L, const char *path, bool must_exist);

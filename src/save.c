@@ -23,13 +23,13 @@ static int keep(const char *file, bool make) { for (int i = 0; i < COUNT(kept); 
 bool save_write(const char *file, const char *text, size_t n) {
     if (opt.in_memory) { int i = keep(file, true); if (i < 0) return false; SDL_free(kept[i].text); kept[i].text = SDL_malloc(n + 1); memcpy(kept[i].text, text, n); kept[i].text[n] = 0; kept[i].n = n; return true; }
     char p[1024], tmp[1040]; if (!save_path(p, sizeof p, file)) return false;
-    snprintf(tmp, sizeof tmp, "%s.new", p); bool ok = SDL_SaveFile(tmp, text, n) && SDL_RenamePath(tmp, p);
+    snprintf(tmp, sizeof tmp, "%s.new", p); const int was = prof(P_DISK); bool ok = SDL_SaveFile(tmp, text, n) && SDL_RenamePath(tmp, p); prof(was); prof_disk(n, true);
     if (!ok) wf_log("warning: %s could not be written: %s", file, SDL_GetError());
     return ok;
 }
 char *save_read(const char *file, size_t *n) {
     if (opt.in_memory) { int i = keep(file, false); if (i < 0) return NULL; *n = kept[i].n; return SDL_strdup(kept[i].text); }
-    char p[1024]; return save_path(p, sizeof p, file) ? SDL_LoadFile(p, n) : NULL;
+    char p[1024]; return save_path(p, sizeof p, file) ? (char *)file_load(p, n) : NULL;
 }
 static const char *slot_file(int slot) { static char f[48]; if (slot > 3) snprintf(f, sizeof f, "mystery_%s.txt", mods_of(slot - 3)); else snprintf(f, sizeof f, "slot%d.txt", slot); return f; }
 static bool slot_ok(int slot) { return slot >= 0 && slot <= 3 + MODS && (slot <= 3 || *mods_of(slot - 3)); }

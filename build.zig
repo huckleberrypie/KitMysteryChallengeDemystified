@@ -3,7 +3,7 @@ const version = @import("build.zig.zon").version;
 const vita = @import("vita/build.zig");
 
 /// The game, except for svg.c, which has other flags, and pak.c, which the extractor shares.
-const game_files = [_][]const u8{ "main.c", "vfs.c", "dstex.c", "dss.c", "gfx.c", "script.c", "area.c", "phys.c", "ui.c", "xml.c", "gui.c", "screens.c", "dialog.c", "backdrop.c", "save.c", "play.c", "console.c", "sound.c", "mods.c", "mods_check.c", "zip.c" };
+const game_files = [_][]const u8{ "main.c", "vfs.c", "dstex.c", "dss.c", "gfx.c", "script.c", "area.c", "phys.c", "ui.c", "xml.c", "gui.c", "screens.c", "dialog.c", "backdrop.c", "save.c", "play.c", "console.c", "sound.c", "mods.c", "mods_check.c", "zip.c", "prof.c" };
 /// Stock Lua 5.1.5, except that lundump_wf.c takes the place of lundump.c: it reads the game's bytecode.
 const lua_files = [_][]const u8{
     "lapi.c",    "lcode.c",   "ldebug.c", "ldo.c", "lfunc.c", "lgc.c",  "llex.c",    "lmem.c",     "lobject.c", "lopcodes.c", "lparser.c",

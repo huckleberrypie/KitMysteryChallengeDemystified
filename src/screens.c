@@ -136,10 +136,11 @@ static int u_saving(lua_State *L) { opt.visiting = !lua_toboolean(L, 1); return 
 
 /* The table opt: opt.vsync = true and so on. */
 static const struct { const char *name; void *p; bool flag; } OPTS[] = { { "music", &opt.music, 0 }, { "sound", &opt.sound, 0 }, { "text_speed", &opt.text_speed, 0 }, { "smooth_sound", &opt.smooth_sound, 1 }, { "smooth_tex", &opt.smooth_tex, 1 }, { "highlight", &opt.highlight, 1 },
-    { "fullscreen", &opt.fullscreen, 0 }, { "window_w", &opt.window_w, 0 }, { "window_h", &opt.window_h, 0 }, { "screen_w", &opt.screen_w, 0 }, { "screen_h", &opt.screen_h, 0 }, { "antialias", &opt.antialias, 0 }, { "ui_scale", &opt.ui_scale, 0 }, { "vsync", &opt.vsync, 1 }, { "fps", &opt.fps, 1 }, { "hints", &opt.hints, 1 }, { "controls", &opt.controls, 0 }, { "mouse_speed", &opt.mouse_speed, 0 } };
+    { "fullscreen", &opt.fullscreen, 0 }, { "window_w", &opt.window_w, 0 }, { "window_h", &opt.window_h, 0 }, { "screen_w", &opt.screen_w, 0 }, { "screen_h", &opt.screen_h, 0 }, { "antialias", &opt.antialias, 0 }, { "ui_scale", &opt.ui_scale, 0 }, { "vsync", &opt.vsync, 1 }, { "fps", &opt.fps, 1 }, { "hints", &opt.hints, 1 }, { "controls", &opt.controls, 0 }, { "mouse_speed", &opt.mouse_speed, 0 }, { "profiler", &opt.profiler, 0 } };
 static int opt_find(lua_State *L) { const char *k = luaL_checkstring(L, 2); for (int i = 0; i < COUNT(OPTS); i++) if (!strcmp(OPTS[i].name, k)) return i; return luaL_error(L, "there is no option %s", k); }
 static int opt_get(lua_State *L) { int i = opt_find(L); if (OPTS[i].flag) lua_pushboolean(L, *(bool *)OPTS[i].p); else lua_pushnumber(L, *(int *)OPTS[i].p); return 1; }
 static int opt_set(lua_State *L) { int i = opt_find(L); if (OPTS[i].flag) *(bool *)OPTS[i].p = lua_toboolean(L, 3); else *(int *)OPTS[i].p = (int)luaL_checknumber(L, 3);
+    if (OPTS[i].p == &opt.profiler) opt.given_profiler = 0;
     if (OPTS[i].p == &opt.music) lv_set_num("MusicVolume", opt.music); else if (OPTS[i].p == &opt.sound) lv_set_num("SampleVolume", opt.sound); /* the scripts save these two */
     settings_save(); return 0; }
 
@@ -162,7 +163,7 @@ void settings_load(void) {
         if (!strcmp(name, "classic")) opt.controls = v ? CLASSIC : MODERN_CLICKS; /* a file from before there were three kinds */
         for (int i = 0; i < COUNT(OPTS); i++) if (!strcmp(OPTS[i].name, name)) { if (OPTS[i].flag) *(bool *)OPTS[i].p = v != 0; else *(int *)OPTS[i].p = v; }
     }
-    opt.text_speed = clampi(opt.text_speed, 0, 3); opt.controls = clampi(opt.controls, 0, 2); opt.mouse_speed = clampi(opt.mouse_speed, 1, 10); opt.antialias = clampi(opt.antialias, AA_OFF, AA_MSAA); opt.ui_scale = clampi(opt.ui_scale, 100, 200); opt.fullscreen = clampi(opt.fullscreen, WINDOW, EXCLUSIVE);
+    opt.text_speed = clampi(opt.text_speed, 0, 3); opt.controls = clampi(opt.controls, 0, 2); opt.mouse_speed = clampi(opt.mouse_speed, 1, 10); opt.antialias = clampi(opt.antialias, AA_OFF, AA_MSAA); opt.ui_scale = clampi(opt.ui_scale, 100, 200); opt.profiler = clampi(opt.profiler, PROF_OFF, PROF_BOTH); opt.fullscreen = clampi(opt.fullscreen, WINDOW, EXCLUSIVE);
     opt.window_w = clampi(opt.window_w, 320, 16384); opt.window_h = clampi(opt.window_h, 240, 16384); opt.screen_w = clampi(opt.screen_w, 0, 16384); opt.screen_h = clampi(opt.screen_h, 0, 16384); SDL_free(d); settings_text(kept, sizeof kept);
 }
 void settings_save(void) {
@@ -212,7 +213,7 @@ bool screens_reload(void) {
 void screens_quit(void) {
     if (G.phase != PH_OFF) { area_abort(); area_leave(); G.phase = PH_OFF; }
     while (nlayer) gui_close(layer[--nlayer]);
-    movie[0] = 0; in_game = false; ntodo = 0; G.paused = G.have_saved = false; dialog_clear(); console_forget(); gui_quit(); figures_sweep(0); figures_sweep(0); backdrop_drop(); gfx_sweep();
+    movie[0] = 0; in_game = false; ntodo = 0; G.paused = G.have_saved = false; dialog_clear(); console_forget(); prof_forget(); gui_quit(); figures_sweep(0); figures_sweep(0); backdrop_drop(); gfx_sweep();
 }
 /* A place could not be loaded. The next main menu says so. */
 void screen_lost(const char *area) { snprintf(lost_area, sizeof lost_area, "%s", area); snprintf(lost_mods, sizeof lost_mods, "%s", opt.visiting ? "" : save_mods_lost()); lost_save = !opt.visiting; snprintf(later, sizeof later, "place-lost"); }
@@ -309,8 +310,9 @@ void screen_tick(void) {
     publish_input(true); work(); if (!nlayer) return; /* first what on-open wanted */
     if (boot.on && !SDL_strncasecmp(movie, "MainMenu", 8)) { boot.on = false; opt.visiting = opt.anywhere = true; go_area(boot.area, boot.entry, boot.mystery, boot.player); return; }
     if (in_game && nlayer == 1) { game_tick(); return; }
-    if (In.click || In.ok) sound_tap();
+    const int was = prof(P_INTERFACE); if (In.click || In.ok) sound_tap();
     gui_tick(layer[nlayer - 1]); if (gui_input(layer[nlayer - 1])) handle(&(Request){ .what = R_BACK });
+    prof(was);
     work(); if (in_game && nlayer == 1) input_used(); /* the key that closed a layer is used up */
 }
 

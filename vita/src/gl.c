@@ -167,7 +167,7 @@ static void attributes(const Buf *b, int first) {
 /* These shaders want the matrix by rows, and gfx.c has it by columns. */
 static void draw(const Program *p, const float matrix[16], GLenum mode, int n) {
     float rows[16]; for (int i = 0; i < 16; i++) rows[i] = matrix[i % 4 * 4 + i / 4];
-    glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows); glDrawArrays(mode, 0, n);
+    glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows); glDrawArrays(mode, 0, n); measure_drawn();
 }
 
 static u8 byte(float v) { return (u8)(clampf(v, 0, 1) * 255 + 0.5f); }
@@ -236,6 +236,9 @@ static void draw_arrays(GLenum mode, GLint first, GLsizei n) {
 
 /* ---- the rest ---- */
 
+void gen_timers(GLsizei n, GLuint *id); void begin_timer(GLenum what, GLuint id); void end_timer(GLenum what); void timer_done(GLuint id, GLenum what, GLint *yes); void timer_result(GLuint id, GLenum what, GLuint64 *ns);
+
+static void clear(GLbitfield what) { glClear(what); measure_drawn(); }
 static void enable(GLenum what) { if (what != 0x809d) glEnable(what); } /* GL_MULTISAMPLE: there is none */
 static void disable(GLenum what) { if (what != 0x809d) glDisable(what); }
 static void gen_arrays(GLsizei n, GLuint *id) { while (n--) *id++ = 1; }
@@ -252,10 +255,11 @@ static const struct { const char *name; void *f; } FUNCTIONS[] = {
     { "glGenBuffers", gen_buffers }, { "glDeleteBuffers", delete_buffers }, { "glBindBuffer", bind_buffer }, { "glBufferData", buffer_data }, { "glBufferSubData", glBufferSubData }, { "glGenVertexArrays", gen_arrays }, { "glBindVertexArray", bind_array },
     { "glEnableVertexAttribArray", attribute_switch }, { "glDisableVertexAttribArray", attribute_switch }, { "glVertexAttribPointer", attribute_place }, { "glDrawArrays", draw_arrays },
     { "glBindTexture", bind_texture }, { "glTexImage2D", tex_image }, { "glTexSubImage2D", tex_part }, { "glGenerateMipmap", generate_mipmap }, { "glDepthMask", depth_mask }, { "glEnable", enable }, { "glDisable", disable }, { "glReadPixels", read_pixels },
-    { "glBindFramebuffer", bind_framebuffer }, { "glViewport", viewport }, { "glRenderbufferStorage", renderbuffer_storage },
+    { "glGenQueries", gen_timers }, { "glBeginQuery", begin_timer }, { "glEndQuery", end_timer }, { "glGetQueryObjectiv", timer_done }, { "glGetQueryObjectui64v", timer_result }, /* measure.c */
+    { "glClear", clear }, { "glBindFramebuffer", bind_framebuffer }, { "glViewport", viewport }, { "glRenderbufferStorage", renderbuffer_storage },
 #define SAME(f) { #f, f }
     SAME(glGenFramebuffers), SAME(glFramebufferTexture2D), SAME(glCheckFramebufferStatus), SAME(glDeleteFramebuffers), SAME(glGenRenderbuffers), SAME(glBindRenderbuffer),
-    SAME(glFramebufferRenderbuffer), SAME(glDeleteRenderbuffers), SAME(glClear), SAME(glClearColor), SAME(glScissor), SAME(glBlendFunc), SAME(glPolygonOffset), SAME(glDepthFunc),
+    SAME(glFramebufferRenderbuffer), SAME(glDeleteRenderbuffers), SAME(glClearColor), SAME(glScissor), SAME(glBlendFunc), SAME(glPolygonOffset), SAME(glDepthFunc),
     SAME(glCullFace), SAME(glGenTextures), SAME(glDeleteTextures), SAME(glTexParameteri), SAME(glPixelStorei), SAME(glGetString), SAME(glGetError), SAME(glGetIntegerv),
 #undef SAME
 };

@@ -28,4 +28,4 @@ SDL_GLContext __wrap_SDL_GL_CreateContext(SDL_Window *win) {
 }
 SDL_FunctionPointer __wrap_SDL_GL_GetProcAddress(const char *name) { return (SDL_FunctionPointer)gl_function(name); }
 bool __wrap_SDL_GL_SetSwapInterval(int n) { vglWaitVblankStart(n != 0); return true; }
-bool __wrap_SDL_GL_SwapWindow(SDL_Window *win) { vglSwapBuffers(SDL_ScreenKeyboardShown(win)); return true; } /* the system draws its keyboard into the picture */
+bool __wrap_SDL_GL_SwapWindow(SDL_Window *win) { vglSwapBuffers(SDL_ScreenKeyboardShown(win)); measure_shown(); return true; } /* the system draws its keyboard into the picture */

@@ -1,4 +1,5 @@
 #include "dss.h"
+#include "prof.h"
 #include <SDL3/SDL.h>
 
 typedef struct { const u8 *p, *end; Model *m; bool bad; u8 *mem; size_t used; } Rd;
@@ -175,8 +176,7 @@ static void model_free(Model *m) {
     free(m->nodes); free(m->render); free(m);
 }
 
-Model *dss_load(const char *dir, const char *file) {
-    for (int i = 0; i < ncache; i++) if (!SDL_strcasecmp(cache[i]->dir, dir) && !SDL_strcasecmp(cache[i]->file, file)) return cache[i];
+static Model *load(const char *dir, const char *file) {
     char path[256]; snprintf(path, sizeof path, "%s/%s", dir, file);
     size_t sz; u8 *d = vfs_read(path, &sz);
     if (!d) { wf_log("warning: model %s not found", path); return NULL; }
@@ -194,6 +194,10 @@ Model *dss_load(const char *dir, const char *file) {
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].nvert) m->has_mesh = true;
     cache = realloc(cache, sizeof *cache * (size_t)(ncache + 1)); cache[ncache++] = m; dss_count = ncache; dss_bytes += m->bytes;
     return m;
+}
+Model *dss_load(const char *dir, const char *file) {
+    for (int i = 0; i < ncache; i++) if (!SDL_strcasecmp(cache[i]->dir, dir) && !SDL_strcasecmp(cache[i]->file, file)) return cache[i];
+    const int was = prof(P_LOADING); Model *m = load(dir, file); prof(was); return m;
 }
 void dss_sweep(void (*gone)(Model *)) {
     for (int i = ncache; i--;) if (!cache[i]->users) { Model *m = cache[i]; cache[i] = cache[--ncache]; dss_bytes -= m->bytes; if (gone) gone(m); model_free(m); }
@@ -295,9 +299,9 @@ static void eval(Scene *s, int id, const m34 *parent, u8 vis, int depth) {
     for (int i = 0; i < n->nchild; i++) eval(s, n->child[i], &s->world[id], vis, depth + 1);
 }
 void scene_eval(Scene *s, double time) {
-    m34 id = m_id(); s->time = time;
+    m34 id = m_id(); s->time = time; const int was = prof(P_ANIMATION);
     memset(s->vis, 0, (size_t)s->model->n + 1);
-    eval(s, 1, &id, NF_DRAW | NF_PICK, 0);
+    eval(s, 1, &id, NF_DRAW | NF_PICK, 0); prof(was);
 }
 
 /* World matrix without a full evaluation; used for cameras, waypoints and splines. */

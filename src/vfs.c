@@ -1,5 +1,6 @@
 #include "pak.h"
 #include "zip.h"
+#include "prof.h"
 #include <SDL3/SDL.h>
 #include <stdarg.h>
 
@@ -24,6 +25,12 @@ void wf_fatal(const char *fmt, ...) {
     wf_quiet(false); fprintf(stderr, "fatal: %s\n", b); fflush(stderr);
     if (!SDL_getenv("WF_HEADLESS")) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Kit", b, NULL);
     exit(1);
+}
+
+u8 *file_load(const char *path, size_t *size) {
+    size_t n = 0; const int was = prof(P_DISK); u8 *d = SDL_LoadFile(path, &n); prof(was); if (d) { const char *a = path; for (const char *c = path; *c; c++) if (*c == '/' || *c == '\\') a = c + 1; prof_disk(n, false); prof_loaded(a); }
+    if (size) *size = n;
+    return d;
 }
 
 /* The game's files, loose in a folder or inside FileSystem.pak. If there are both, a loose file comes before the one in the archive.
@@ -63,9 +70,9 @@ static const Entry *find(const char *path) {
 
 static Pak pak; static SDL_IOStream *pak_file;
 static bool pak_io(void *f, u64 at, void *to, size_t n) {
-    if (SDL_SeekIO(f, (Sint64)at, SDL_IO_SEEK_SET) < 0) return false;
-    for (size_t k; n; n -= k, to = (u8 *)to + k) if (!(k = SDL_ReadIO(f, to, n))) return false;
-    return true;
+    const int was = prof(P_DISK); prof_disk(n, false); bool ok = SDL_SeekIO(f, (Sint64)at, SDL_IO_SEEK_SET) >= 0;
+    for (size_t k; ok && n; n -= k, to = (u8 *)to + k) ok = (k = SDL_ReadIO(f, to, n)) > 0;
+    prof(was); return ok;
 }
 static bool pak_mount(const char *file) {
     pak_file = SDL_IOFromFile(file, "rb"); if (!pak_file) return false;
@@ -120,7 +127,7 @@ void vfs_bare(void) {
 /* The game alone, for comparing: file i of it, with its name; NULL after the last one */
 u8 *vfs_game(int i, const char **name, size_t *n) {
     const Entry *e = base ? base : ents; if (i >= (base ? nbase : nents)) return NULL;
-    e += i; *name = e->key; if (e->real) return SDL_LoadFile(e->real, n);
+    e += i; *name = e->key; if (e->real) return file_load(e->real, n);
     *n = pak.e[e->no].size; u8 *d = SDL_calloc(*n + 1, 1); if (d) pak_load(&pak, e->no, d);
     return d;
 }
@@ -131,13 +138,13 @@ int vfs_count(void) { return nents; }
 const char *vfs_name(int i) { return ents[i].key; }
 
 u8 *vfs_read(const char *path, size_t *size) {
-    const Entry *e = find(path); size_t n = 0; u8 *d = NULL;
-    if (e && e->real) d = SDL_LoadFile(e->real, &n);
+    const Entry *e = find(path); size_t n = 0; u8 *d = NULL; const int was = prof(P_LOADING); if (e) prof_loaded(e->key);
+    if (e && e->real) d = file_load(e->real, &n);
     else if (e && e->zip) { d = zip_read(e->zip, e->no, &n); if (!d) wf_log("warning: %s in a zip file is damaged", e->key); }
     else if (e) {
         n = pak.e[e->no].size; d = SDL_malloc(n + 1);
         if (d && pak_load(&pak, e->no, d)) d[n] = 0; else { wf_log("warning: %s in FileSystem.pak is damaged", e->key); SDL_free(d); d = NULL; }
     }
     if (size) *size = d ? n : 0;
-    return d;
+    prof(was); return d;
 }

@@ -25,10 +25,10 @@ void gfx_line(v3 a, v3 b, Col c);
 void gfx_filter(bool smooth);
 Tex gfx_texture(const u8 *rgba, int w, int h, bool smooth);
 void gfx_texture_free(Tex t); /* not between a draw with it and gfx_2d_end */
-/* What is drawn in between goes into a small picture, which is then laid over the window, blurred. soft: in pixels of the window; alpha: 1 hides what was there. False if this system cannot do it. */
+/* What is drawn between begin and end goes into a small picture, and is blurred. All this has to happen before gfx_begin(). soft: how far, as a part of the height. False if this system cannot do it. */
 bool gfx_blur_begin(int w, int h, Col clear);
-void gfx_blur_leave(int w, int h);               /* back to the window, for things below the blurred picture */
-void gfx_blur_end(int w, int h, float soft, float alpha);
+void gfx_blur_end(float soft);
+void gfx_blur_lay(int w, int h, float alpha);    /* over the window; 1 hides what was there */
 void gfx_blur_free(void);
 u8 *dstex_decode(const char *path, int *w, int *h, bool *translucent); /* a file of the game */
 u8 *dstex_pixels(u8 *file, size_t n, int *w, int *h, bool *translucent); /* frees the file, which may be NULL */
@@ -49,6 +49,13 @@ void gfx_atlas_clear(void);
 void gfx_scissor(float x0, float y0, float x1, float y1); /* x1 <= x0 turns it off */
 void gfx_2d_end(void);
 bool gfx_screenshot(const char *path, int w, int h);
+/* For numbers that change a few times a second only: what is drawn in 2D between keep(true) and keep(false) is remembered, and gfx_2d_again() draws it once more. False if it has to be made anew. */
+void gfx_2d_keep(bool on); bool gfx_2d_again(void);
+/* How long the graphics chip works, for prof.c. From gfx_clock(part) on, all work counts for that part. The answers come some frames later. */
+enum { GPU_NOTHING = -1, GPU_SCENE, GPU_BLUR, GPU_SMOOTHING, GPU_INTERFACE, GPU_PROFILER, GPU_PARTS };
+void gfx_clocks(bool on, bool whole_window);     /* whole_window: see System in ui.h; all but the blur counts for GPU_SCENE then */
+void gfx_clock(int part);                        /* GPU_NOTHING at the end of a frame */
+int gfx_clock_answer(float *ms, u32 *ago);       /* the part, or -1 if there is no answer yet; ago: 1 for the frame that has just ended */
 void gfx_sweep(void); /* frees the models that no scene shows, with their textures and vertices; not between gfx_scene and gfx_flush3d */
 extern int gfx_draws, gfx_tris, gfx_ntex; extern size_t gfx_tex_bytes, gfx_buf_bytes; /* of the last frame; all that exist now */
 #endif

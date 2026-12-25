@@ -24,12 +24,13 @@ static int nap(lua_State *L, double ms, const char *what) { /* ms is nominal: th
 /* Scripts of packages come from strangers. A tick or a picture may take STEPS times STEP instructions, and the scripts together SOFT kilobytes. Beyond that they
    stop with an error like any other. HARD bytes is the end for a single step that wants everything at once. Without a package nothing is counted. */
 enum { STEP = 20000, STEPS = 2500, SOFT = 64 << 10 }; static const size_t HARD = 256u << 20;
-static size_t lua_bytes; static int steps_left = STEPS; static bool tripped; static int tracer = LUA_NOREF, lent = LUA_NOREF; /* lent: setfenv, for patches.lua only */
+u32 script_allocs; static size_t lua_bytes; static int steps_left = STEPS; static bool tripped; static int tracer = LUA_NOREF, lent = LUA_NOREF; /* lent: setfenv, for patches.lua only */
 static void *lua_memory(void *u, void *p, size_t was, size_t n) {
     (void)u; if (!n) { free(p); lua_bytes -= p ? was : 0; return NULL; }
     if (!p) was = 0;
     if (n > was && lua_bytes + (n - was) > HARD) return NULL;
     void *q = realloc(p, n); if (q) lua_bytes += n - was;
+    script_allocs++;
     return q;
 }
 static void count(lua_State *L, lua_Debug *ar) {
@@ -63,7 +64,7 @@ static int traceback(lua_State *L, lua_State *co) {
     lua_pop(L, 1); return 0;
 }
 static void run(Thread *t, int nargs) {
-    t->wait = W_NONE; int r = lua_resume(t->L, nargs);
+    t->wait = W_NONE; const int part = prof(P_SCRIPTS), r = lua_resume(t->L, nargs); prof(part);
     if (r == LUA_YIELD) return;
     if (r) traceback(L0, t->L);
     t->result = !r && lua_gettop(t->L) > 0 && lua_toboolean(t->L, -1); t->active = false; t->L = NULL; luaL_unref(L0, LUA_REGISTRYINDEX, t->ref);
@@ -102,7 +103,7 @@ static int c_after(lua_State *L) {
     lua_pushvalue(L, 2); lua_rawseti(L, -2, (int)lua_objlen(L, -2) + 1); npatches++; return 0;
 }
 void script_patches(const char *dir) {
-    char p[1024]; snprintf(p, sizeof p, "%s/patches.lua", dir); size_t n; char *d = SDL_LoadFile(p, &n);
+    char p[1024]; snprintf(p, sizeof p, "%s/patches.lua", dir); size_t n; char *d = (char *)file_load(p, &n);
     if (!d) { wf_log("no patches.lua in %s: the original scripts run as they are", dir); return; }
     lua_newtable(L0); patches = luaL_ref(L0, LUA_REGISTRYINDEX); lua_register(L0, "after", c_after); lua_rawgeti(L0, LUA_REGISTRYINDEX, lent); lua_setglobal(L0, "setfenv");
     if (luaL_loadbuffer(L0, d, n, "@patches.lua") || lua_pcall(L0, 0, 0, 0)) { wf_log("warning: %s", lua_tostring(L0, -1)); lua_pop(L0, 1); G.errors++; }
@@ -201,7 +202,8 @@ static bool script_file(lua_State *L, const char *path, bool must) {
 }
 void script_eval(const char *code) {
     /* Small assignments like the engine's own "LuaVar.X = 1" strings; stock Lua compiles them. */
-    if (luaL_loadstring(L0, code) || lua_pcall(L0, 0, 0, 0)) { const char *m = lua_tostring(L0, -1); char what[200]; snprintf(what, sizeof what, "%.190s: ", code); complain(mods_blame(m) ? "" : what, m); lua_pop(L0, 1); }
+    const int part = prof(P_SCRIPTS); if (luaL_loadstring(L0, code) || lua_pcall(L0, 0, 0, 0)) { const char *m = lua_tostring(L0, -1); char what[200]; snprintf(what, sizeof what, "%.190s: ", code); complain(mods_blame(m) ? "" : what, m); lua_pop(L0, 1); }
+    prof(part);
 }
 
 /* ---- LuaVar ---- */

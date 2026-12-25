@@ -132,6 +132,8 @@
     -- squeeze(100, 40) is 100 as long as there is room, 40 in the lowest window, and in between for all others. low(): a screen has to leave something out
     function squeeze(roomy, tight) return roomy + (tight - roomy) * clamp((1080 - H) / 360, 0, 1) end
     function low() return 900 > H end
+    -- How many pixels high to draw an SVG file that is shown this many units high: "logo.svg#" .. sharp(500). In steps, or it would be drawn anew for every size of the window. PIXELS: how many a unit has
+    function sharp(units) for _, n in ipairs({ 128, 256, 384, 512, 720, 1024, 1440 }) do if n >= units * PIXELS then return n end end return 2048 end
     function left_margin() return math.max(110, W * 0.07) end
     -- Ends a screen that was opened from an area; Kit is then where she was
     function back_to_area() LuaVar.AreaNext = "Return" LuaVar.EntryNext = "Return" ui.finish("MainGame") end

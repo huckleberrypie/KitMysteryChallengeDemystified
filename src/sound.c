@@ -3,6 +3,7 @@
    changed between lock() and unlock(). */
 #include "sound.h"
 #include "xml.h"
+#include "prof.h"
 #include <SDL3/SDL.h>
 
 enum { RATE = 48000, CHANNELS = 10, SOUNDS = 6, IDS = 256, ORDER = 256, OFF = 255 };
@@ -32,7 +33,7 @@ static void unlock(void) { if (out) SDL_UnlockAudioStream(out); }
 
 static bool whole(const XmlNode *n, const char *name, int lo, int hi, int *v) { const char *s = xml_get(n, name, ""); char *e; long x = strtol(s, &e, 10); *v = (int)x; return *s && !*e && x >= lo && x <= hi; }
 static Table *table_read(void) {
-    char err[300]; char *src = SDL_LoadFile(table_file, NULL); if (!src) { wf_log("warning: %s cannot be read, so there is no sound", table_file); return NULL; }
+    char err[300]; char *src = (char *)file_load(table_file, NULL); if (!src) { wf_log("warning: %s cannot be read, so there is no sound", table_file); return NULL; }
     XmlDoc *d = xml_parse("sounds.xml", src, err, sizeof err); SDL_free(src); if (!d) { wf_log("warning: %s", err); return NULL; }
     Table *t = calloc(1, sizeof *t); int bad = 0; t->gain = 1; t->tap = -1;
 #define WRONG(...) (snprintf(err, sizeof err, __VA_ARGS__), wf_log("warning: sounds.xml:%d: %s", n->line, err), bad++)
@@ -238,8 +239,9 @@ static void mix_all(float *o, int n) {
 /* ---- the loudspeaker, or a file ---- */
 
 static void SDLCALL feed(void *u, SDL_AudioStream *s, int more, int all) {
-    (void)u; (void)all; static float b[1024]; const int size = 2 * sizeof *b;
+    (void)u; (void)all; static float b[1024]; const int size = 2 * sizeof *b; const u64 began = SDL_GetTicksNS();
     for (int n = (more + size - 1) / size; n > 0;) { int k = n < COUNT(b) / 2 ? n : COUNT(b) / 2; mix_all(b, k); SDL_PutAudioStreamData(s, b, k * size); n -= k; }
+    prof_sound(SDL_GetTicksNS() - began);
 }
 void sound_device(void) {
     if (out || !want_out || !tab) return;

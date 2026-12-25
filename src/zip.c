@@ -1,5 +1,6 @@
 /* See zip.h. The format: PKWARE's APPNOTE, as far as common programs use it (stored and deflated files), and RFC 1951. */
 #include "zip.h"
+#include "prof.h"
 #include <SDL3/SDL.h>
 
 enum { FILE_MAX = 64 << 20, FILES = 10000 };
@@ -81,8 +82,9 @@ static u32 le16(const u8 *p) { return p[0] | (u32)p[1] << 8; }
 static u32 le32(const u8 *p) { return le16(p) | le16(p + 2) << 16; }
 static bool read_at(const Zip *z, u64 at, void *to, size_t n) {
     if (at > z->size || n > z->size - at || SDL_SeekIO(z->io, (Sint64)at, SDL_IO_SEEK_SET) < 0) return false;
-    for (size_t k; n; n -= k, to = (u8 *)to + k) if (!(k = SDL_ReadIO(z->io, to, n))) return false;
-    return true;
+    const int was = prof(P_DISK); prof_disk(n, false); bool ok = true;
+    for (size_t k; ok && n; n -= k, to = (u8 *)to + k) ok = (k = SDL_ReadIO(z->io, to, n)) > 0;
+    prof(was); return ok;
 }
 bool path_ok(const char *s) {
     if (!*s || *s == '/' || strlen(s) > 200) return false;

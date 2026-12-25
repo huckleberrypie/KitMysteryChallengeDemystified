@@ -2,6 +2,7 @@
 * text=auto eol=lf
 
 *.dstex binary
+*.gxp binary
 *.png binary
 *.ttf binary
 

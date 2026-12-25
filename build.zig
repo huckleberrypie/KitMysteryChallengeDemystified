@@ -1,5 +1,17 @@
 const std = @import("std");
 const version = @import("build.zig.zon").version;
+const vita = @import("vita/build.zig");
+
+/// The game, except for svg.c, which has other flags, and pak.c, which the extractor shares.
+const game_files = [_][]const u8{ "main.c", "vfs.c", "dstex.c", "dss.c", "gfx.c", "script.c", "area.c", "phys.c", "ui.c", "xml.c", "gui.c", "screens.c", "dialog.c", "backdrop.c", "save.c", "play.c", "console.c", "sound.c", "mods.c", "mods_check.c", "zip.c" };
+/// Stock Lua 5.1.5, except that lundump_wf.c takes the place of lundump.c: it reads the game's bytecode.
+const lua_files = [_][]const u8{
+    "lapi.c",    "lcode.c",   "ldebug.c", "ldo.c", "lfunc.c", "lgc.c",  "llex.c",    "lmem.c",     "lobject.c", "lopcodes.c", "lparser.c",
+    "lstate.c",  "lstring.c", "ltable.c", "ltm.c", "lvm.c",   "lzio.c", "lauxlib.c", "lbaselib.c", "ldblib.c",  "lmathlib.c", "lstrlib.c",
+    "ltablib.c", "ldump.c",
+};
+/// Left out of packages: notes for developers, and logos that a player has put into ui.
+const not_for_players = [_][]const u8{ ".md", "THQ.png", "WF.png", "AG.png" };
 
 /// What the Explorer and the Task Manager show for a program: name, version, and an icon, which "icons" makes from ui/NAME.png.
 fn describe(b: *std.Build, program: *std.Build.Step.Compile, about: []const u8, icons: *std.Build.Step.Run) void {
@@ -49,17 +61,12 @@ pub fn build(b: *std.Build) void {
     mod.addCSourceFile(pak_c);
     mod.addCSourceFiles(.{
         .root = b.path("src"),
-        .files = &.{ "main.c", "vfs.c", "dstex.c", "dss.c", "gfx.c", "script.c", "area.c", "phys.c", "ui.c", "xml.c", "gui.c", "screens.c", "dialog.c", "backdrop.c", "save.c", "play.c", "console.c", "sound.c", "mods.c", "mods_check.c", "zip.c" },
+        .files = &game_files,
         .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Wno-missing-field-initializers", "-Wno-unused-parameter" },
     });
-    // Stock Lua 5.1.5, except that lundump_wf.c takes the place of lundump.c: it reads the game's bytecode.
     mod.addCSourceFiles(.{
         .root = lua.path("src"),
-        .files = &.{
-            "lapi.c",    "lcode.c",   "ldebug.c", "ldo.c", "lfunc.c", "lgc.c",  "llex.c",    "lmem.c",     "lobject.c", "lopcodes.c", "lparser.c",
-            "lstate.c",  "lstring.c", "ltable.c", "ltm.c", "lvm.c",   "lzio.c", "lauxlib.c", "lbaselib.c", "ldblib.c",  "lmathlib.c", "lstrlib.c",
-            "ltablib.c", "ldump.c",
-        },
+        .files = &lua_files,
         .flags = &.{ "-std=gnu99", "-w" },
     });
     mod.addCSourceFile(.{ .file = b.path("src/lundump_wf.c"), .flags = &.{ "-std=gnu99", "-w" } });
@@ -149,7 +156,7 @@ pub fn build(b: *std.Build) void {
         const name = b.fmt("kit-mystery-{s}-{s}-x86_64", .{ version, system });
         const files = b.addWriteFiles();
         for ([_]*std.Build.Step.Compile{ exe, extract, convert }) |program| _ = files.addCopyFile(program.getEmittedBin(), program.out_filename);
-        _ = files.addCopyDirectory(b.path("ui"), "ui", .{ .exclude_extensions = &.{ ".md", "THQ.png", "WF.png", "AG.png" } });
+        _ = files.addCopyDirectory(b.path("ui"), "ui", .{ .exclude_extensions = &not_for_players });
         for ([_][]const u8{ "LICENSE", "THIRD-PARTY-LICENSES.txt" }) |f| _ = files.addCopyFile(b.path(f), f);
         _ = files.addCopyDirectory(b.path(b.fmt("package/{s}", .{system})), "", .{});
 
@@ -161,6 +168,8 @@ pub fn build(b: *std.Build) void {
         pack.addArg(name);
         package.dependOn(&b.addInstallFile(archive, file_name).step);
     } else package.dependOn(&b.addFail("Packages are for 64-bit Windows and Linux. Use: zig build package -Dtarget=x86_64-windows-gnu (or -Dtarget=x86_64-linux-gnu)").step);
+
+    vita.addStep(b, .{ .version = version, .game = &game_files, .lua = lua.path("src"), .lua_files = &lua_files, .not_for_players = &not_for_players });
 
     // The player controller against a trace of the original ARM code.
     const tm = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });

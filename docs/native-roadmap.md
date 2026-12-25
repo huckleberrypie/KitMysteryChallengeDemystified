@@ -1,6 +1,6 @@
 # Roadmap for the native client
 
-State of 2026-12-24. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
+State of 2026-12-25. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
 
 ## Approach
 
@@ -145,13 +145,14 @@ Packages can replace files, change rules, and add places, people, outfits and my
 
 ### 8. PS Vita
 
-Feasible according to the tests so far. The plan is in [vita-port-plan.md](vita-port-plan.md). Only a part of the shared improvements is built.
+Built, and played to the end in the emulator Vita3K. It has never run on a real console. What was tested is in [vita-port-plan.md](vita-port-plan.md#state-of-2026-12-25), how to build it in [vita/README.md](../vita/README.md).
 
 | Task | Size | Note |
 |---|---|---|
-| Shared improvements | S | Memory, texture lookup and text input for the on-screen keyboard of the system are done. Left: interrupted saves. |
-| First picture and measurement on a real console | M | Decides whether the port goes on |
-| Playable version | M | Buttons, touch, larger text |
+| Test and measurement on a real console | S | Speed, sound, typing, the corners of the rear touch pad |
+| Making it faster | M | Only if the measurement shows that it is needed |
+| Larger text | M | It is small on the 5-inch screen |
+| Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 
 Left out on purpose: the wireless multiplayer screens and the DS firmware features.
 

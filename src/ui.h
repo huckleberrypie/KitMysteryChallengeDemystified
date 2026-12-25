@@ -31,6 +31,13 @@ typedef struct {
     bool unsaved;                            /* saving fails, and the player has chosen to play on */
 } Options;
 extern Options opt;
+/* What the system has. The start code of a port says what is missing or different, and the files in ui/ ask for it: system.window and so on. */
+typedef struct {
+    bool window;                             /* a choice of windows, resolutions and anti-aliasing */
+    bool mouse;                              /* a mouse and a keyboard. Without them the prompts always show the buttons of the controller. */
+    bool corners;                            /* L2, R2, L3 and R3 are the corners of a rear touch pad */
+} System;
+extern System sys;
 extern int ui_w, ui_h;                       /* drawable size in pixels */
 
 /* main.c: what there is to choose from, sorted, and which of them is set; at most max. The main loop does what opt says. */

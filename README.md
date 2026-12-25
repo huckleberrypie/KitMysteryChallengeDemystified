@@ -20,7 +20,7 @@ Once you have the cart, use a [modded 3DS](https://3ds.hacks.guide) with [GodMod
 - Menus made for one screen, in [XML files](ui/README.md) that can be changed while the game runs
 - [Mods](docs/modding-guide.md): new clothes, characters, places and whole mysteries
 
-It is tested on Windows only, see [Systems](#systems).
+It is tested on Windows, and the PS Vita version in an emulator, see [Systems](#systems).
 
 ## Build and run
 
@@ -144,7 +144,7 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 | Windows x86_64 | Built and tested |
 | Linux x86_64 | Built from Windows as a [package](#packages), never run |
 | macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. Never tried. |
-| PlayStation Vita | Planned; port is possible given the resources available |
+| PlayStation Vita | Built from Windows as a [package](vita/README.md) and played in the emulator Vita3K, never run on a real console |
 | Android | Planned |
 | iOS | Same as macOS |
 | Commodore 64 | Forget about it |
@@ -164,6 +164,8 @@ They are then in `zig-out`: `kit-mystery-VERSION-windows-x86_64.zip` and `kit-my
 - **What is in them:** the three programs, `ui`, the licences, and a guide for players, [README-WINDOWS.txt](package/windows/README-WINDOWS.txt) or [README-LINUX.txt](package/linux/README-LINUX.txt).
 - **What is not:** files of the game, and mods. The [samples](#mods) are offered in their own repository. The packages are made from the sources and never from `zig-out`, so your `gamedata` and your [logos](#logos-at-the-start) stay out, too.
 - **Where they run:** Windows 10 or newer, and Linux with glibc 2.31 or newer, which means from 2020 on.
+
+The PS Vita has a command of its own, `zig build vita`. It needs VitaSDK, see [vita/README.md](vita/README.md).
 
 Always give the target, and do not pass on the programs in `zig-out/bin`. A plain `zig build` uses everything that your processor can do, so they may crash on another PC.
 

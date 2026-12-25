@@ -1,0 +1,270 @@
+/* The part of OpenGL that src/gfx.c uses, for the PS Vita.
+
+   The Vita has no shader compiler of its own. Sony's is a separate file, libshacccg.suprx, which every player would have to get out of a console first.
+   This file does without it: it draws with three shaders that are compiled already (../shaders), and those can only move a corner by a matrix and
+   multiply a texture by a colour. What the shaders of gfx.c do beyond that happens here: the light is worked out for each corner by the processor, and a
+   tint or a blur is drawn in several passes. Everything else goes on to vitaGL as it is.
+
+   FXAA is not here. start.c switches anti-aliasing off, and the options do not offer it. */
+#include "gfx.h"
+#include "vita.h"
+#include <vitaGL.h>
+
+#define SHADER(name, file) static const u8 name[] __attribute__((aligned(16))) = {
+SHADER(MOVE, "textured_v")
+#embed "../shaders/textured_v.gxp"
+};
+SHADER(PAINT, "textured_none_f") /* texture x colour */
+#embed "../shaders/textured_none_f.gxp"
+};
+SHADER(CUT_OUT, "textured_alpha_none_f") /* the same, but it leaves out what is less than half opaque */
+#embed "../shaders/textured_alpha_none_f.gxp"
+};
+
+typedef struct { GLuint id; GLint matrix; } Program;
+static Program paint, cut_out;
+enum { POS, COL, TEX }; /* what a corner consists of, in the order of the shader */
+
+static Program link_program(const u8 *fragment, GLsizei n) {
+    const GLuint v = glCreateShader(GL_VERTEX_SHADER), f = glCreateShader(GL_FRAGMENT_SHADER); Program p = { glCreateProgram() };
+    vglShaderGxpBinary(1, &v, MOVE, sizeof MOVE); vglShaderGxpBinary(1, &f, fragment, n); glAttachShader(p.id, v); glAttachShader(p.id, f);
+    glBindAttribLocation(p.id, POS, "in_pos"); glBindAttribLocation(p.id, COL, "in_col"); glBindAttribLocation(p.id, TEX, "in_tex");
+    glLinkProgram(p.id); p.matrix = glGetUniformLocation(p.id, "mvp_matrix"); return p;
+}
+
+/* ---- the programs of gfx.c and their values ---- */
+
+/* gfx.c hands over GLSL. Here it only shows which program is meant: each of these names is in one of the sources. */
+typedef enum { UNKNOWN, SCENE, FLAT, BLUR } Kind;
+static const struct { const char *name; Kind kind; } MARKS[] = { { "uOver", SCENE }, { "uAtlas", FLAT }, { "uSigma", BLUR } };
+static Kind shader_kind[32], program_kind[16], in_use; static GLuint nshader, nprogram;
+
+static GLuint create_shader(GLenum type) { (void)type; return nshader + 1 < COUNT(shader_kind) ? ++nshader : 0; }
+static void shader_source(GLuint s, GLsizei n, const GLchar *const *src, const GLint *len) {
+    (void)n; (void)len; for (int i = 0; i < COUNT(MARKS); i++) if (strstr(*src, MARKS[i].name)) shader_kind[s] = MARKS[i].kind;
+}
+static void compile_shader(GLuint s) { (void)s; }
+static GLuint create_program(void) { return nprogram + 1 < COUNT(program_kind) ? ++nprogram : 0; }
+static void attach_shader(GLuint p, GLuint s) { if (shader_kind[s]) program_kind[p] = shader_kind[s]; }
+static void link_nothing(GLuint p) { (void)p; }
+static void it_worked(GLuint o, GLenum what, GLint *v) { (void)o; (void)what; *v = 1; }
+static void no_log(GLuint o, GLsizei cap, GLsizei *n, GLchar *log) { (void)o; if (n) *n = 0; if (cap) *log = 0; }
+static void bind_attribute(GLuint p, GLuint i, const GLchar *name) { (void)p; (void)i; (void)name; }
+static void use_program(GLuint p) { in_use = program_kind[p]; }
+
+#define VALUES(X) X(uVP) X(uW) X(uL) X(uDif) X(uAmb) X(uMode) X(uOver) X(uCut) X(uAlpha) X(uScreen) X(uStep) X(uSigma)
+#define X(name) name,
+enum { VALUES(X) NVALUES };
+#undef X
+static float value[NVALUES][16]; /* one set for all programs, because gfx.c sets the size of the screen again for each */
+static GLint value_place(GLuint p, const GLchar *name) {
+    (void)p;
+#define X(n) if (!strcmp(name, #n)) return n;
+    VALUES(X)
+#undef X
+    return -1;
+}
+static void set(GLint i, int n, const float *v) { if (i >= 0) memcpy(value[i], v, sizeof *v * (size_t)n); }
+static void set_1i(GLint i, GLint a) { set(i, 1, (float[]){ (float)a }); }
+static void set_1f(GLint i, GLfloat a) { set(i, 1, (float[]){ a }); }
+static void set_2f(GLint i, GLfloat a, GLfloat b) { set(i, 2, (float[]){ a, b }); }
+static void set_3f(GLint i, GLfloat a, GLfloat b, GLfloat c) { set(i, 3, (float[]){ a, b, c }); }
+static void set_4f(GLint i, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { set(i, 4, (float[]){ a, b, c, d }); }
+static void set_matrix(GLint i, GLsizei n, GLboolean turned, const GLfloat *m) { (void)n; (void)turned; set(i, 16, m); }
+
+/* ---- corners ---- */
+
+/* A buffer that stays (a model) is split: places and texture go to the graphics chip once, and what the light needs stays here.
+   A buffer for one frame is only remembered. gfx.c leaves the data alone until it has drawn it. */
+typedef struct { float x, y, z, u, v; } Place;
+typedef struct { s16 n[3]; u8 c[4]; } Shade;
+typedef struct { GLuint gl; Shade *shade; const void *data; bool used; } Buf;
+static Buf *bufs; static int nbuf; static Buf *bound;
+
+static void gen_buffers(GLsizei n, GLuint *id) {
+    while (n--) {
+        int i = 0; while (i < nbuf && bufs[i].used) i++;
+        if (i == nbuf) { const ptrdiff_t at = bound ? bound - bufs : -1; bufs = realloc(bufs, sizeof *bufs * (size_t)++nbuf); if (at >= 0) bound = bufs + at; }
+        bufs[i] = (Buf){ .used = true }; *id++ = (GLuint)i + 1;
+    }
+}
+static void delete_buffers(GLsizei n, const GLuint *id) { for (; n--; id++) if (*id) { Buf *b = &bufs[*id - 1]; if (b->gl) glDeleteBuffers(1, &b->gl); free(b->shade); *b = (Buf){ 0 }; if (bound == b) bound = NULL; } }
+static void bind_buffer(GLenum target, GLuint id) { (void)target; bound = id ? &bufs[id - 1] : NULL; }
+static void buffer_data(GLenum target, GLsizeiptr size, const void *data, GLenum usage) {
+    (void)target; if (usage != GL_STATIC_DRAW) { bound->data = data; return; }
+    const Vert *v = data; const int n = (int)((size_t)size / sizeof *v); Place *p = malloc(sizeof *p * (size_t)(n + 1)); free(bound->shade); bound->shade = malloc(sizeof(Shade) * (size_t)(n + 1));
+    for (int i = 0; i < n; i++) {
+        p[i] = (Place){ v[i].p.x, v[i].p.y, v[i].p.z, v[i].u, v[i].v }; Shade *s = &bound->shade[i]; memcpy(s->c, v[i].c, 4);
+        s->n[0] = (s16)(clampf(v[i].n.x, -1, 1) * 32767); s->n[1] = (s16)(clampf(v[i].n.y, -1, 1) * 32767); s->n[2] = (s16)(clampf(v[i].n.z, -1, 1) * 32767);
+    }
+    if (!bound->gl) glGenBuffers(1, &bound->gl);
+    glBindBuffer(GL_ARRAY_BUFFER, bound->gl); glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sizeof *p * (size_t)n), p, GL_STATIC_DRAW); glBindBuffer(GL_ARRAY_BUFFER, 0); free(p);
+}
+/* How gfx.c arranges its corners is known: Vert for a scene, FlatCorner for everything flat. */
+static void attribute_place(GLuint i, GLint n, GLenum type, GLboolean whole, GLsizei stride, const void *at) { (void)i; (void)n; (void)type; (void)whole; (void)stride; (void)at; }
+static void attribute_switch(GLuint i) { (void)i; }
+typedef struct { float x, y, u, v; u8 c[4]; } FlatCorner; /* V2 of gfx.c */
+
+/* ---- textures ---- */
+
+enum { HOLES = 1, CLEAR = 2 }; /* texels that are less than half opaque; texels that are not there at all */
+static u8 looks[16384]; static GLuint texture, white;
+#define LOOK(t) looks[(t) & (COUNT(looks) - 1)]
+/* The chip draws only into pictures whose width is a multiple of 8. gfx.c may ask for another one for the blur, so that is rounded up, and what is drawn is
+   stretched along with it. */
+#define EIGHTS(w) (((w) + 7) & ~7)
+static bool into_picture;
+static void bind_framebuffer(GLenum target, GLuint id) { into_picture = id != 0; glBindFramebuffer(target, id); }
+static void viewport(GLint x, GLint y, GLsizei w, GLsizei h) { glViewport(x, y, into_picture ? EIGHTS(w) : w, h); }
+static void renderbuffer_storage(GLenum target, GLenum format, GLsizei w, GLsizei h) { glRenderbufferStorage(target, format, EIGHTS(w), h); }
+
+static void bind_texture(GLenum target, GLuint t) { texture = t; glBindTexture(target, t); }
+/* The shader for holes leaves out what is less than 50 % opaque, and gfx.c wants 40 %. For a texture that is either there or not, this matters only in its
+   smaller versions, where a thin wire becomes a mean of both. Those are made 1.25 times as opaque here, which comes to the same. */
+static u8 *wire; static int wire_w, wire_h;
+static void generate_mipmap(GLenum target) {
+    glGenerateMipmap(target); u8 *p = wire; wire = NULL; if (!p) return;
+    sceGxmTransferFinish(); /* vitaGL only gives the order for its smaller versions. Without waiting they would come later and replace these. */
+    u8 *out = malloc((size_t)wire_w * (size_t)wire_h);
+    for (int level = 1, w = wire_w, h = wire_h; w > 1 && h > 1; level++) {
+        const int row = w * 4; w /= 2; h /= 2;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) for (int c = 0; c < 4; c++) {
+            const u8 *from = p + y * 2 * row + x * 8 + c; const int at = (y * w + x) * 4 + c, mean = (from[0] + from[4] + from[row] + from[row + 4] + 2) / 4;
+            p[at] = (u8)mean; out[at] = (u8)(c == 3 ? clampi(mean * 5 / 4, 0, 255) : mean);
+        }
+        glTexSubImage2D(target, level, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out);
+    }
+    free(out); free(p);
+}
+static void tex_image(GLenum target, GLint level, GLint kept_as, GLsizei w, GLsizei h, GLint border, GLenum format, GLenum type, const void *data) {
+    (void)kept_as; if (format == GL_RED) { glTexImage2D(target, level, GL_ALPHA, w, h, border, GL_ALPHA, type, data); return; } /* the letters: white, and as opaque as the byte says */
+    if (!data) w = EIGHTS(w);
+    const size_t size = (size_t)w * (size_t)h * 4; u8 look = 0; bool halves = false; /* halves: something is partly transparent */
+    if (data) for (const u8 *a = (const u8 *)data + 3, *end = a + size; a < end; a += 4) { if (*a < 128) look |= *a < 3 ? HOLES | CLEAR : HOLES; if (*a > 2 && *a < 253) halves = true; }
+    free(wire); wire = NULL; if (look & HOLES && !halves) { wire = memcpy(malloc(size), data, size); wire_w = w; wire_h = h; }
+    LOOK(texture) = look; glTexImage2D(target, level, GL_RGBA, w, h, border, GL_RGBA, type, data);
+}
+static void tex_part(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, const void *data) { glTexSubImage2D(target, level, x, y, w, h, format == GL_RED ? GL_ALPHA : format, type, data); }
+
+/* ---- drawing ---- */
+
+static bool depth_kept = true;
+static void depth_mask(GLboolean on) { depth_kept = on; glDepthMask(on); }
+
+typedef struct { Place p; u8 c[4]; } Corner;
+static u8 (*colours)[4]; static Corner *corners; static int ncolour, ncorner;
+static Corner *room(int n) { if (n > ncorner) { ncorner = n + n / 2; corners = realloc(corners, sizeof *corners * (size_t)ncorner); } return corners; }
+static void attributes(const Buf *b, int first) {
+    if (b) { /* two streams: the places are with the graphics chip, the colours are new */
+        const char *at = (const char *)(sizeof(Place) * (size_t)first); glBindBuffer(GL_ARRAY_BUFFER, b->gl);
+        glVertexAttribPointer(POS, 3, GL_FLOAT, GL_FALSE, sizeof(Place), at); glVertexAttribPointer(TEX, 2, GL_FLOAT, GL_FALSE, sizeof(Place), at + offsetof(Place, u));
+        glBindBuffer(GL_ARRAY_BUFFER, 0); glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 4, colours);
+    } else {
+        glVertexAttribPointer(POS, 3, GL_FLOAT, GL_FALSE, sizeof(Corner), &corners->p.x); glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Corner), corners->c);
+        glVertexAttribPointer(TEX, 2, GL_FLOAT, GL_FALSE, sizeof(Corner), &corners->p.u);
+    }
+}
+/* These shaders want the matrix by rows, and gfx.c has it by columns. */
+static void draw(const Program *p, const float matrix[16], GLenum mode, int n) {
+    float rows[16]; for (int i = 0; i < 16; i++) rows[i] = matrix[i % 4 * 4 + i / 4];
+    glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows); glDrawArrays(mode, 0, n);
+}
+
+static u8 byte(float v) { return (u8)(clampf(v, 0, 1) * 255 + 0.5f); }
+static u8 *colour_at(const Buf *b, int i) { return b ? colours[i] : corners[i].c; }
+static void one_colour(const Buf *b, int n, const float rgb[3], float a) {
+    const u8 c[4] = { byte(rgb[0]), byte(rgb[1]), byte(rgb[2]), byte(a) }; for (int i = 0; i < n; i++) memcpy(colour_at(b, i), c, 4);
+}
+
+/* The program for scenes. Light on a corner: dif * max(0, normal . L) + amb. uMode 1: the corners bring their colours. uOver tints everything. */
+static void draw_scene(GLenum mode, int first, int n) {
+    const Buf *b = bound->shade ? bound : NULL; const Shade *shade = b ? b->shade + first : NULL; const Vert *vert = b ? NULL : (const Vert *)bound->data + first;
+    const float *l = value[uL], *dif = value[uDif], *amb = value[uAmb], *over = value[uOver], alpha = value[uAlpha][0], cut = value[uCut][0], own = 1 - over[3]; const bool lit = value[uMode][0] == 0;
+    if (b) { if (n > ncolour) { ncolour = n + n / 2; colours = realloc(colours, sizeof *colours * (size_t)ncolour); } } else room(n);
+    const float k = own * 255, unit = b ? 1.f / 32767 : 1; const v3 to = V3(l[0] * unit, l[1] * unit, l[2] * unit), d = V3(dif[0] * k, dif[1] * k, dif[2] * k), a = V3(amb[0] * k + 0.5f, amb[1] * k + 0.5f, amb[2] * k + 0.5f); const float top = k + 0.5f; const u8 opaque = byte(alpha);
+    for (int i = 0; i < n; i++) {
+        u8 *c = colour_at(b, i); if (!b) corners[i].p = (Place){ vert[i].p.x, vert[i].p.y, vert[i].p.z, vert[i].u, vert[i].v };
+        if (lit) {
+            const float x = fmaxf(0, b ? (float)shade[i].n[0] * to.x + (float)shade[i].n[1] * to.y + (float)shade[i].n[2] * to.z : dot(vert[i].n, to));
+            c[0] = (u8)fminf(top, d.x * x + a.x); c[1] = (u8)fminf(top, d.y * x + a.y); c[2] = (u8)fminf(top, d.z * x + a.z); c[3] = opaque;
+        } else { const u8 *s = b ? shade[i].c : vert[i].c; for (int j = 0; j < 3; j++) c[j] = (u8)((float)s[j] * own + 0.5f); c[3] = (u8)((float)s[3] * alpha + 0.5f); }
+    }
+    static m44 matrix; static float was[32]; float is[32]; memcpy(is, value[uVP], sizeof(m44)); memcpy(is + 16, value[uW], sizeof(m44));
+    if (memcmp(was, is, sizeof is)) { memcpy(was, is, sizeof is); matrix = m44_mul((const m44 *)is, (const m44 *)(is + 16)); }
+
+    attributes(b, first); const u8 look = LOOK(texture);
+    if (cut >= 0.1f) draw(look & HOLES ? &cut_out : &paint, matrix.m, mode, n); /* solid things. Without holes the chip can sort them before it paints. */
+    else if (cut > 0 && look & CLEAR) { /* translucent, with parts that are not there: those must not hide anything. First the picture, then the depth of what is opaque enough. */
+        glDepthMask(GL_FALSE); draw(&paint, matrix.m, mode, n);
+        if (depth_kept) { glDepthMask(GL_TRUE); one_colour(b, n, (float[]){ 1, 1, 1 }, 1); attributes(b, first); glBlendFunc(GL_ZERO, GL_ONE); draw(&cut_out, matrix.m, mode, n); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
+    } else draw(&paint, matrix.m, mode, n);
+    if (over[3] > 0) { /* the tint is added where the pixels of this very thing are in front */
+        const bool blended = cut < 0.1f; one_colour(b, n, over, over[3] * alpha); attributes(b, first);
+        glBindTexture(GL_TEXTURE_2D, white); glDepthFunc(GL_EQUAL); if (!blended) glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+        draw(&paint, matrix.m, mode, n);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); if (!blended) glDisable(GL_BLEND); glDepthFunc(GL_LEQUAL); glBindTexture(GL_TEXTURE_2D, texture);
+    }
+}
+
+static const float *flat_matrix(void) { static float m[16]; m[0] = 2 / value[uScreen][0]; m[5] = -2 / value[uScreen][1]; m[12] = -1; m[13] = 1; m[15] = 1; return m; }
+static void draw_flat(GLenum mode, int first, int n) {
+    const FlatCorner *f = (const FlatCorner *)bound->data + first; Corner *c = room(n);
+    for (int i = 0; i < n; i++) { c[i].p = (Place){ f[i].x, f[i].y, 0, f[i].u, f[i].v }; memcpy(c[i].c, f[i].c, 4); }
+    attributes(NULL, 0); draw(&paint, flat_matrix(), mode, n);
+}
+
+/* One direction of a Gaussian blur: the picture is added up from copies of itself, each moved a little. What was there before is darkened first, by as much
+   as the alpha of the corners says. The weights are whole numbers with a fixed sum, so that no light gets lost. */
+static void draw_blur(GLenum mode, int first, int n) {
+    enum { LAYERS = 13 }; const FlatCorner *f = (const FlatCorner *)bound->data + first; const float alpha = (float)f->c[3] / 255; Corner *c = room(n);
+    for (int i = 0; i < n; i++) c[i].p = (Place){ f[i].x, f[i].y, 0, f[i].u, f[i].v };
+    glBindTexture(GL_TEXTURE_2D, white); one_colour(NULL, n, (float[]){ 0, 0, 0 }, alpha); attributes(NULL, 0); draw(&paint, flat_matrix(), mode, n);
+    glBindTexture(GL_TEXTURE_2D, texture); glBlendFunc(GL_ONE, GL_ONE);
+    float sum = 0, part = 0; for (int k = 0; k < LAYERS; k++) sum += expf(-0.125f * (float)((k - LAYERS / 2) * (k - LAYERS / 2)));
+    for (int k = 0, done = 0; k < LAYERS; k++) {
+        const float at = (float)(k - LAYERS / 2) * 0.5f; part += expf(-0.5f * at * at); const int w = (int)(part / sum * alpha * 255 + 0.5f) - done; if (w <= 0) continue;
+        done += w; const float x = value[uStep][0] * value[uSigma][0] * at, y = value[uStep][1] * value[uSigma][0] * at;
+        Corner *l = corners; for (int i = 0; i < n; i++) { l[i].p.u += x; l[i].p.v += y; memset(l[i].c, w, 4); }
+        attributes(NULL, 0); draw(&paint, flat_matrix(), mode, n); for (int i = 0; i < n; i++) { l[i].p.u -= x; l[i].p.v -= y; }
+    }
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+}
+static void draw_arrays(GLenum mode, GLint first, GLsizei n) {
+    if (n < 1) return;
+    switch (in_use) { case SCENE: draw_scene(mode, first, n); break; case FLAT: draw_flat(mode, first, n); break; case BLUR: draw_blur(mode, first, n); break; default: break; }
+}
+
+/* ---- the rest ---- */
+
+static void enable(GLenum what) { if (what != 0x809d) glEnable(what); } /* GL_MULTISAMPLE: there is none */
+static void disable(GLenum what) { if (what != 0x809d) glDisable(what); }
+static void gen_arrays(GLsizei n, GLuint *id) { while (n--) *id++ = 1; }
+static void bind_array(GLuint id) { (void)id; }
+static void read_pixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, void *to) { /* GL_RGB, for pictures of the screen */
+    (void)format; u8 *p = malloc((size_t)w * (size_t)h * 4), *o = to; glFinish(); glReadPixels(x, y, w, h, GL_RGBA, type, p); for (int i = 0; i < w * h; i++, o += 3) memcpy(o, p + i * 4, 3);
+    free(p);
+}
+
+static const struct { const char *name; void *f; } FUNCTIONS[] = {
+    { "glCreateShader", create_shader }, { "glShaderSource", shader_source }, { "glCompileShader", compile_shader }, { "glGetShaderiv", it_worked }, { "glGetShaderInfoLog", no_log }, { "glCreateProgram", create_program },
+    { "glAttachShader", attach_shader }, { "glLinkProgram", link_nothing }, { "glGetProgramiv", it_worked }, { "glGetProgramInfoLog", no_log }, { "glUseProgram", use_program }, { "glBindAttribLocation", bind_attribute },
+    { "glGetUniformLocation", value_place }, { "glUniform1i", set_1i }, { "glUniform1f", set_1f }, { "glUniform2f", set_2f }, { "glUniform3f", set_3f }, { "glUniform4f", set_4f }, { "glUniformMatrix4fv", set_matrix },
+    { "glGenBuffers", gen_buffers }, { "glDeleteBuffers", delete_buffers }, { "glBindBuffer", bind_buffer }, { "glBufferData", buffer_data }, { "glBufferSubData", glBufferSubData }, { "glGenVertexArrays", gen_arrays }, { "glBindVertexArray", bind_array },
+    { "glEnableVertexAttribArray", attribute_switch }, { "glDisableVertexAttribArray", attribute_switch }, { "glVertexAttribPointer", attribute_place }, { "glDrawArrays", draw_arrays },
+    { "glBindTexture", bind_texture }, { "glTexImage2D", tex_image }, { "glTexSubImage2D", tex_part }, { "glGenerateMipmap", generate_mipmap }, { "glDepthMask", depth_mask }, { "glEnable", enable }, { "glDisable", disable }, { "glReadPixels", read_pixels },
+    { "glBindFramebuffer", bind_framebuffer }, { "glViewport", viewport }, { "glRenderbufferStorage", renderbuffer_storage },
+#define SAME(f) { #f, f }
+    SAME(glGenFramebuffers), SAME(glFramebufferTexture2D), SAME(glCheckFramebufferStatus), SAME(glDeleteFramebuffers), SAME(glGenRenderbuffers), SAME(glBindRenderbuffer),
+    SAME(glFramebufferRenderbuffer), SAME(glDeleteRenderbuffers), SAME(glClear), SAME(glClearColor), SAME(glScissor), SAME(glBlendFunc), SAME(glPolygonOffset), SAME(glDepthFunc),
+    SAME(glCullFace), SAME(glGenTextures), SAME(glDeleteTextures), SAME(glTexParameteri), SAME(glPixelStorei), SAME(glGetString), SAME(glGetError), SAME(glGetIntegerv),
+#undef SAME
+};
+void *gl_function(const char *name) {
+    for (int i = 0; i < COUNT(FUNCTIONS); i++) if (!strcmp(FUNCTIONS[i].name, name)) return FUNCTIONS[i].f;
+    wf_log("vita: there is no %s", name); return NULL;
+}
+void gl_start(void) {
+    paint = link_program(PAINT, sizeof PAINT); cut_out = link_program(CUT_OUT, sizeof CUT_OUT);
+    glEnableVertexAttribArray(POS); glEnableVertexAttribArray(COL); glEnableVertexAttribArray(TEX);
+    glGenTextures(1, &white); glBindTexture(GL_TEXTURE_2D, white); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, (u8[]){ 255, 255, 255, 255 });
+}

@@ -28,6 +28,17 @@ MinGW-w64 runtime library
 © 2009-2013 The mingw-w64 project, Zope Public License 2.1
 The full licence texts are in THIRD-PARTY-LICENSES.txt.
 
+- PS Vita Version -
+vitaGL and vitaShaRK
+Rinnegatamante, GNU LGPL v3
+SceShaccCgExt
+bythos14, GNU LGPL v2.1
+Compiled shaders
+ClassiCube contributors, BSD licence
+VitaSDK, with newlib, pthread-embedded, math-neon and taiHEN
+Its contributors, several free licences
+The full licence texts are in THIRD-PARTY-LICENSES-vita.txt.
+
 - Controller Graphics -
 ControllerImage
 Ryan C. Gordon and contributors, public domain

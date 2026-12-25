@@ -1,7 +1,43 @@
 # PS Vita port: feasibility and plan
 
-State of 2026-12-23. This is a plan. Of its steps, only step 1 is built, except for the `.new` files. Nothing has run on a Vita yet.
+The first section says what is built. Everything after it is the plan of 2026-12-23, kept because of its measurements and reasons. Where the two differ, the first section is right.
 It belongs to the [native client](../README.md) and extends the [roadmap](native-roadmap.md).
+
+## State of 2026-12-25
+
+**The Vita version is built and can be finished in the emulator Vita3K.** It has never run on a real console. How to build, install and use it is in [vita/README.md](../vita/README.md).
+
+| Step of the plan | State |
+|---|---|
+| 1. Shared improvements | Done, except for the `.new` files |
+| 2. First picture | Done, in the emulator |
+| 3. Measurement | **Open.** It needs a real console. The test steps from a file and the log are there. |
+| 4. Playable | Done, except for larger text |
+| 5. Speed | Depends on step 3 |
+| 6. Release | The package is there. Still missing is a test on a console. |
+
+### What became different
+
+| The plan said | Now |
+|---|---|
+| VitaSDK's GCC compiles the game | Zig compiles and links it. VitaSDK gives the C library, SDL, vitaGL and the packing tools. |
+| Players need `libshacccg.suprx` | They do not. The package has three compiled shaders, and the processor works out the light. |
+| Solve Mode and the closer look need other places, because L2 and L3 are missing. The rear touch pad stays unused. | The corners of the rear touch pad are L2, R2, L3 and R3. R3 has no function yet, as on a PC. |
+| Button pictures from a folder `ui/buttons/vita` | The PlayStation pictures that were there already |
+| Hide options without a meaning | The shared code asks what a system has, see `system` in [ui/README.md](../ui/README.md). Resolution, anti-aliasing and mouse are left out. |
+
+### What was tested in Vita3K
+
+| Test | Result |
+|---|---|
+| Tour of all 24 areas in all 6 mysteries | 144 of 144 good, no script errors |
+| The automated player | Mysteries 2 to 6 and the sample mystery of a package, each to its ending. Mystery 1 has no list of steps for it. |
+| Pictures of rooms and menus, beside those of the PC at 960 x 544 | Equal, except for smoothed edges |
+| Sticks, Cross, Circle, Square, L, Start, tapping, the four corners | They do what they should |
+| Saving | Notebooks are there again after a restart |
+| Memory | 4 to 5 MB of textures, as on the PC |
+
+**Not tested:** speed, how the sound comes out, how the corners feel under the fingers, and typing on the Vita's keyboard. The keyboard opens for Aunt Millie's questions and closes afterwards, but Vita3K passed no letters to it.
 
 ## Summary
 

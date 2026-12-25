@@ -8,6 +8,7 @@
 #include <SDL3/SDL.h>
 
 Options opt = { .music = 4, .sound = 7, .smooth_sound = true, .text_speed = 1, .controls = MODERN_CLICKS, .mouse_speed = 5, .highlight = true, .vsync = true, .hints = true, .window_w = 1280, .window_h = 720, .antialias = AA_MSAA };
+System sys = { .window = true, .mouse = true };
 bool ui_quit, ui_keyboard, ui_restart;
 
 static const char *const AREA_NAMES[] = { "Attic", "BackYard", "Bedroom_Charlies", "Bedroom_Nurses", "Bedroom_Parents", "Bedroom_Stirling", "ButcherShop", "Diningroom",
@@ -22,6 +23,9 @@ int area_by_name(const char *n) { for (int i = 0; i < area_count(); i++) if (!SD
 static View *layer[6]; static char layer_id[6][32]; static int nlayer; static char movie[64]; static bool in_game;
 static struct { char area[64], entry[64], player[32], mystery[32]; bool on; } boot;
 static char later[32], lost_area[64], lost_mods[300]; static bool lost_save; /* a screen to open over the next main menu; a place that is not there, and the packages it may belong to */
+
+#define NUM(k, v) (lua_pushnumber(L0, v), lua_setfield(L0, -2, k))
+#define FLAG(k, v) (lua_pushboolean(L0, v), lua_setfield(L0, -2, k))
 
 /* ---- requests of the screen files ---- */
 
@@ -192,6 +196,7 @@ void screens_init(const char *dir) {
     lua_newtable(L0); for (int i = 0; i < COUNT(fn); i++) { lua_pushcfunction(L0, fn[i].func); lua_setfield(L0, -2, fn[i].name); }
     lua_setfield(L0, -2, "ui"); publish_lists(); lua_newtable(L0); lua_setfield(L0, -2, "pointer"); lua_newtable(L0); lua_setfield(L0, -2, "stick");
     lua_newtable(L0); lua_newtable(L0); lua_pushcfunction(L0, opt_get); lua_setfield(L0, -2, "__index"); lua_pushcfunction(L0, opt_set); lua_setfield(L0, -2, "__newindex"); lua_setmetatable(L0, -2); lua_setfield(L0, -2, "opt");
+    lua_newtable(L0); FLAG("window", sys.window); FLAG("mouse", sys.mouse); FLAG("corners", sys.corners); lua_setfield(L0, -2, "system");
     lua_pop(L0, 1);
 }
 /* F5. With packages the place where Kit is begins again too, with the models, textures and scripts as they are on the disk now. */
@@ -213,10 +218,8 @@ void screen_lost(const char *area) { snprintf(lost_area, sizeof lost_area, "%s",
 
 /* ---- the HUD's data ---- */
 
-#define NUM(k, v) (lua_pushnumber(L0, v), lua_setfield(L0, -2, k))
-#define FLAG(k, v) (lua_pushboolean(L0, v), lua_setfield(L0, -2, k))
 static void publish_input(bool tick) { /* pad: false, or the kind of controller that was used last. The mouse is followed in every frame, buttons and sticks belong to a tick. */
-    gui_push_host(L0); if (In.pad) lua_pushstring(L0, pad_kind); else lua_pushboolean(L0, false);
+    gui_push_host(L0); if (In.pad || !sys.mouse) lua_pushstring(L0, pad_kind); else lua_pushboolean(L0, false);
     lua_setfield(L0, -2, "pad"); lua_pushstring(L0, pad_kind); lua_setfield(L0, -2, "controller"); float u = 1080.f / (float)(ui_h > 0 ? ui_h : 720);
     lua_getfield(L0, -1, "pointer"); NUM("x", In.mx * u); NUM("y", In.my * u); if (tick) { FLAG("down", In.held || In.click); FLAG("pressed", In.click); } lua_pop(L0, 1);
     if (tick) {

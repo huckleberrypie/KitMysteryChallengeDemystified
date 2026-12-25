@@ -50,11 +50,11 @@
         <choice label="Button hints" key="hints" names="Off|On"/>
       </group>
       <group if="tab == 2">
-        <choice label="Display" of="{pick}" key="display" names="Window|Borderless full screen|Exclusive full screen"/>
-        <choice label="{pick.display == WINDOW and 'Window size' or 'Resolution'}" of="{pick}" key="size" names="{resolutions()}"/>
-        <item if="picked()" height="50" skin="{focused and 'selected'}" on-click="apply()"><text right="18" y="6" font="semi" size="32" shadow="true" color="gold" text="Apply"/></item>
-        <choice label="Anti-aliasing" key="antialias" names="Off|FXAA|MSAA 4x"/>
-        <choice label="Vertical sync" key="vsync" names="Off|On"/>
+        <choice if="system.window" label="Display" of="{pick}" key="display" names="Window|Borderless full screen|Exclusive full screen"/>
+        <choice if="system.window" label="{pick.display == WINDOW and 'Window size' or 'Resolution'}" of="{pick}" key="size" names="{resolutions()}"/>
+        <item if="system.window and picked()" height="50" skin="{focused and 'selected'}" on-click="apply()"><text right="18" y="6" font="semi" size="32" shadow="true" color="gold" text="Apply"/></item>
+        <choice if="system.window" label="Anti-aliasing" key="antialias" names="Off|FXAA|MSAA 4x"/>
+        <choice if="system.window" label="Vertical sync" key="vsync" names="Off|On"/>
         <choice label="Textures" key="smooth_tex" names="Crisp pixels|Smooth"/>
         <choice label="Frame rate display" key="fps" names="Off|On"/>
       </group>
@@ -65,17 +65,18 @@
       </group>
       <group if="tab == 4">
         <choice label="Controls" key="controls" from="45%" names="Modern + Button Interactions Only|Modern + Click Interactions|Classic Controls"/>
-        <slider label="Mouse speed" key="mouse_speed" min="1" max="10"/>
+        <slider if="system.mouse" label="Mouse speed" key="mouse_speed" min="1" max="10"/>
       </group>
       <column if="tab == 4" y="6" height="476">
         <box height="40">
-          <text size="26" color="gold" shadow="true">Keyboard and mouse</text>
-          <text x="30%" size="26" color="gold" shadow="true">Controller</text>
+          <text if="system.mouse" size="26" color="gold" shadow="true">Keyboard and mouse</text>
+          <text if="system.mouse" x="30%" size="26" color="gold" shadow="true">Controller</text>
+          <text if="system.corners" size="26" color="gold" shadow="true" text="L2, R2, L3 and R3: touch the corners of the rear touch pad"/>
         </box>
         <box each="line in controls()" height="36">
-          <text font="semi" size="29" color="{pad and 'dim' or 'cream'}" shadow="true" text="{line[1]}"/>
-          <text x="30%" y="1" size="27" opacity="{pad and 1 or 0.6}" shadow="true" text="{line[2]}"/>
-          <text x="55%" size="29" color="dim" shadow="true" text="{line[3]}"/>
+          <text if="system.mouse" font="semi" size="29" color="{pad and 'dim' or 'cream'}" shadow="true" text="{line[1]}"/>
+          <text x="{system.mouse and '30%' or 0}" y="1" size="27" opacity="{pad and 1 or 0.6}" shadow="true" text="{line[2]}"/>
+          <text x="{system.mouse and '55%' or '10%'}" size="29" color="dim" shadow="true" text="{line[3]}"/>
         </box>
       </column>
       <right-link text="BACK"/>

@@ -2,7 +2,7 @@
 <!-- ChickenCoop: collecting eggs. Kit drags them from the nests into the basket; an egg that is moved too fast breaks.
      Eggs that are left stay in their nests until the next visit: LuaVar.Number_EggSlotsFull has one bit for each nest.
      How many new eggs there are and what they can take is set in the game's balance.lua. -->
-<screen min-height="720" movie="ChickenCoop" on-back="leave()" on-tick="tick()">
+<screen min-height="720" movie="ChickenCoop" ready-in="BackYard" on-open="lay_eggs()" on-back="leave()" on-tick="tick()">
   <script><![CDATA[
     -- Places are in pixels of the original picture of the nests, those of an egg mean the upper left corner of its picture
     WIDTH, HEIGHT = 256, 192
@@ -28,22 +28,25 @@
     function fill(i, on)
       if full(i) ~= on then LuaVar.Number_EggSlotsFull = (LuaVar.Number_EggSlotsFull or 0) + (on and 1 or -1) * 2 ^ (i - 1) end
     end
-    -- The hens lay some eggs for every new thing that has happened to Kit since the last visit
-    local before = LuaVar.Number_EggFlagCount or 0
-    local news = math.max(0, math.floor((TrueFlagCount() - before) / LuaVar.NewEggInterval))
-    LuaVar.Number_EggFlagCount = before + news * LuaVar.NewEggInterval
-    for _ = 1, news * LuaVar.NewEggSetSize do
-      local empty = {}
-      for i = 1, #NESTS do if not full(i) then table.insert(empty, i) end end
-      if #empty == 0 then break end
-      fill(empty[Random(#empty)], true)
-    end
-
-    -- eggs are in the order in which they are drawn. nest: where it was laid, done: when it was put into the basket, broken: when it broke
-    eggs = {}
-    for i, nest in ipairs(NESTS) do if full(i) then table.insert(eggs, { nest = i, x = nest[1], y = nest[2] }) end end
+    -- eggs are in the order in which they are drawn. nest: where it was laid, done: when it was put into the basket, broken: when it broke.
+    -- These two are never shown. While the backyard loads, the game gets this screen ready with them (ready-in), so that both pictures are there.
+    eggs = { { x = 0, y = 0 }, { x = 0, y = 0, broken = 0 } }
     collected = 0
-    row = math.min(23, 124 / math.max(1, math.ceil(#eggs / 2) - 1))
+    function lay_eggs()
+      -- The hens lay some eggs for every new thing that has happened to Kit since the last visit
+      local before = LuaVar.Number_EggFlagCount or 0
+      local news = math.max(0, math.floor((TrueFlagCount() - before) / LuaVar.NewEggInterval))
+      LuaVar.Number_EggFlagCount = before + news * LuaVar.NewEggInterval
+      for _ = 1, news * LuaVar.NewEggSetSize do
+        local empty = {}
+        for i = 1, #NESTS do if not full(i) then table.insert(empty, i) end end
+        if #empty == 0 then break end
+        fill(empty[Random(#empty)], true)
+      end
+      eggs = {}
+      for i, nest in ipairs(NESTS) do if full(i) then table.insert(eggs, { nest = i, x = nest[1], y = nest[2] }) end end
+      row = math.min(23, 124 / math.max(1, math.ceil(#eggs / 2) - 1)) -- from one egg in the basket to the next
+    end
     function left_over() local n = 0 for _, e in ipairs(eggs) do if not e.done and not e.broken then n = n + 1 end end return n end
 
     -- The picture in the window, with the sheet beside it, or below it in a narrow window: wide, scale, left, top.

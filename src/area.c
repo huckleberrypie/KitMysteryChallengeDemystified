@@ -659,7 +659,7 @@ static bool load_area(void) {
     const char *pl = lv_str("PlayerActor"); if (!actor_add(pl[0] ? pl : "Kit", "Player", &at)) return false;
     cam_follow("Player"); traps_make(); ambient_start();
     for (int i = 1; i <= G.model->n; i++) if (G.model->nodes[i].type == 0x12 && G.model->nodes[i].name[0] == '-') scene_mark(&G.scene, i, 0, NF_PICK);
-    scene_eval(&G.scene, G.time); area_targets(); ceilings_make();
+    scene_eval(&G.scene, G.time); area_targets(); ceilings_make(); gui_ready(G.area);
     wf_log("area %s, entry %s: %d nodes, %d traps, %d tap targets", G.area, G.entry, G.model->n, G.ntrap, G.ntarget);
     return true;
 }

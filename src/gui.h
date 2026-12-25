@@ -21,6 +21,7 @@ const char *gui_for_movie(const char *movie);              /* id of the screen w
 
 View *gui_open(const char *id);                            /* runs the screen's script and on-open; NULL if there is no such screen */
 void gui_close(View *v);
+void gui_ready(const char *place);                         /* gets the screens ready that can open in this place, while it loads: <screen ready-in="..."> */
 const char *gui_id(const View *v);
 const char *gui_backdrop(const View *v, const char *attr); /* attribute of the screen's <backdrop>, NULL if there is no <backdrop> */
 void gui_draw(View *v, float dt);

@@ -116,7 +116,7 @@ The time of the interface for one frame. Only the ratio counts here, a console t
 | Pause | 0.17 ms | 0.10 ms | | |
 | Backyard, only the lines at the edge | 0.06 ms | 0.05 ms | 0.30 ms | 0.22 ms |
 
-Opening the coop still makes one frame longer, 35 ms in Vita3K, because its pictures are read just then.
+Opening the coop also made one frame longer, 35 ms in Vita3K: its picture, the eggs, three pictures of buttons and 59 letters were needed all at once. Now the coop is got ready while the backyard loads, behind the black picture. The longest frame when it opens is an ordinary one, and nothing is read. Loading the backyard takes 35 ms longer for that in Vita3K the first time, and 2 ms after that. Other screens can do the same with `ready-in`, see the [interface files](../ui/README.md#behaviour).
 
 The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.
 

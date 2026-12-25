@@ -227,11 +227,13 @@ static void ceilings_make(void) {
     const Scene *s = &G.scene; const Model *m = s->model; Corner *c = NULL; int *node = NULL, n = 0, cap = 0; ceilings_free();
     for (int r = 0; r < m->nrender; r++) {
         int id = m->render[r]; const Node *nd = &m->nodes[id], *sh = &m->nodes[nd->shape]; if (!(s->vis[id] & NF_DRAW) || !sh->nvert || sh->type == 0x74) continue;
-        const m34 *w = &s->world[id]; const float side = dot(cross(w->x, w->y), w->z) < 0 ? -1.f : 1.f; /* a mirrored matrix flips the front */
+        const m34 *w = &s->world[id]; const v3 xy = cross(w->x, w->y); const float side = dot(xy, w->z) < 0 ? -1.f : 1.f; /* a mirrored matrix flips the front */
+        const v3 up = mul(V3(cross(w->y, w->z).z, cross(w->z, w->x).z, xy.z), side); /* with this, a triangle's normal in the model says already whether it faces up in the place */
         for (int g = 0; g < sh->ngroup; g++) {
             const Group *gr = &sh->groups[g]; bool asked = false;
             for (int i = gr->first; i + 2 < gr->first + gr->count; i += 3) {
-                v3 a = m_pt(w, sh->verts[i].p), b = m_pt(w, sh->verts[i + 1].p), d = m_pt(w, sh->verts[i + 2].p), k = cross(sub(b, a), sub(d, a)); if (k.z * side > -0.35f * len(k) || fabsf(k.z) < 1e-6f) continue;
+                v3 a = sh->verts[i].p, b = sh->verts[i + 1].p, d = sh->verts[i + 2].p; if (dot(up, cross(sub(b, a), sub(d, a))) >= 0) continue;
+                a = m_pt(w, a); b = m_pt(w, b); d = m_pt(w, d); const v3 k = cross(sub(b, a), sub(d, a)); if (k.z * side > -0.35f * len(k) || fabsf(k.z) < 1e-6f) continue;
                 if (!asked && !gfx_solid(m, dss_material(m, nd->mat, gr->mat, s->time))) break; /* leaves and rays of light */
                 asked = true; if (n == cap) { cap = cap ? cap * 2 : 256; c = realloc(c, sizeof *c * 3 * (size_t)cap); node = realloc(node, sizeof *node * (size_t)cap); }
                 c[n * 3] = (Corner){ a, n }; c[n * 3 + 1] = (Corner){ b, n }; c[n * 3 + 2] = (Corner){ d, n }; node[n++] = id;
@@ -631,7 +633,7 @@ static const char *first_entry(const Model *m) {
 static bool not_saved(void) { return lv_num("ExitFlash") != 0 && !strcmp(lv_str("StateNext"), "FailedWrite"); }
 static bool load_area(void) {
     char b[256]; bool back = !strcmp(G.next_entry, "Return");
-    area_leave(); if (G.fresh) { G.fresh = false; backdrop_drop(); gfx_sweep(); } /* now nobody uses the files any more, so all are read again */
+    area_leave(); if (G.fresh) { G.fresh = false; backdrop_drop(); gfx_forget(); } /* now nobody uses the files any more, so all are read again */
     if (strcmp(G.next_area, "Last") && strcmp(G.next_area, "Return")) snprintf(G.area, sizeof G.area, "%s", G.next_area);
     if (strcmp(G.next_entry, "Last") && !back) snprintf(G.entry, sizeof G.entry, "%s", G.next_entry);
     lua_newtable(L0); lua_setglobal(L0, "Area"); lua_newtable(L0); lua_setglobal(L0, "Traps"); lua_newtable(L0); lua_setglobal(L0, "Dialogs"); lua_newtable(L0); lua_setglobal(L0, "AmbientSounds");
@@ -699,7 +701,9 @@ static void player_tick(void) {
     p->tank.anim = an < 0 ? 0 : an; actor_play(p, p->tank.anim, false);
 }
 
+static bool tidy; /* the scripts of the last place are still in the memory of Lua. They go little by little, or it would take another moment of black. */
 void area_tick(void) {
+    if (tidy && lua_gc(L0, LUA_GCSTEP, 64)) tidy = false;
     if (G.phase == PH_OFF) return;
     if (G.phase == PH_LOAD) {
         G.go = false; lv_set_num("ExitFlash", 0);
@@ -735,7 +739,7 @@ void area_tick(void) {
             char b[96]; snprintf(b, sizeof b, "AreaInit(\"%s\")", G.area); script_eval(b); area_targets();
             G.phase = PH_FADEIN; G.fade_target = 0; G.fade_step = 1 / (5 / TICK_R); G.cam.cut = true;
             /* Now everybody is here. What only the last place needed can go; Kit and people who are in both places have stayed loaded. */
-            backdrop_drop(); gfx_sweep(); lua_gc(L0, LUA_GCCOLLECT, 0);
+            backdrop_drop(); gfx_sweep(); tidy = true;
         }
         break;
     case PH_FADEIN: if (G.fade == 0) { script_start("Area", "PostLoad", NULL); G.phase = PH_POSTLOAD; } break; /* no begin_callback(): nobody steers Kit yet, and a clip from OnLoad or PostLoad has to stay */

@@ -48,6 +48,7 @@ typedef struct Model {
     u32 vbo, ibo, sbo; int nstatic, nindex, nchip; /* static vertices, the index lists of skins and their SkinVerts, uploaded by gfx.c */
     u8 *arena; size_t bytes;
     int users;                               /* scenes that show this model */
+    u32 left;                                /* a higher number than for all that were left by their last scene before */
     bool has_mesh;
 } Model;
 
@@ -66,7 +67,7 @@ typedef struct {
 typedef struct { float t; v3 n, p; int node; } Hit;
 
 Model *dss_load(const char *dir, const char *file); /* cached until the next sweep; NULL if missing or broken */
-void dss_sweep(void (*gone)(Model *)); /* frees the models that no scene shows; gone is told about each one first */
+void dss_sweep(void (*gone)(Model *), bool (*enough)(void)); /* frees the models that no scene shows, beginning with the one that was shown longest ago, until enough() says so (NULL: all); gone is told about each one first */
 extern int dss_count; extern size_t dss_bytes;
 int dss_find(const Model *m, const char *name);     /* named node or camera, 0 = none */
 float dss_length(const Model *m);                   /* seconds in one animation loop */

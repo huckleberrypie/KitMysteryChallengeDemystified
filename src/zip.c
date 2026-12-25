@@ -23,8 +23,9 @@ static bool codes(Codes *c, const u8 *len, int n) { /* false: more codes than th
     return true;
 }
 static int symbol(Flate *s, const Codes *c) {
-    int code = 0, first = 0, at = 0;
-    for (int l = 1; l < 16 && !s->bad; l++) { code |= (int)take(s, 1); int k = c->count[l]; if (code - k < first) return c->sym[at + code - first]; at += k; first = (first + k) << 1; code <<= 1; }
+    while (s->have < 15 && s->at < s->n) { s->bits |= (u32)s->in[s->at++] << s->have; s->have += 8; } /* no code is longer */
+    int code = 0, first = 0, at = 0; u32 b = s->bits;
+    for (int l = 1; l < 16 && l <= s->have; l++, b >>= 1) { code |= (int)(b & 1); int k = c->count[l]; if (code - k < first) { s->bits >>= l; s->have -= l; return c->sym[at + code - first]; } at += k; first = (first + k) << 1; code <<= 1; }
     s->bad = true; return 0;
 }
 static void block(Flate *s, const Codes *lit, const Codes *dist) {
@@ -58,7 +59,7 @@ bool zip_inflate(const u8 *in, size_t n, u8 *out, size_t size) {
     for (bool last = false; !last && !s.bad;) {
         last = take(&s, 1); u32 kind = take(&s, 2); Codes lit, dist;
         if (kind == 0) {
-            s.bits = 0; s.have = 0; if (s.n - s.at < 4) return false;
+            s.at -= (size_t)s.have / 8; s.bits = 0; s.have = 0; if (s.n - s.at < 4) return false;
             size_t l = in[s.at] | (size_t)in[s.at + 1] << 8, not = in[s.at + 2] | (size_t)in[s.at + 3] << 8; s.at += 4; if (l != (~not & 0xffff) || l > s.n - s.at || l > s.size - s.done) return false;
             memcpy(out + s.done, in + s.at, l); s.at += l; s.done += l;
         } else if (kind == 1) {
@@ -81,7 +82,9 @@ u32 crc32_of(const u8 *d, size_t n) {
 static u32 le16(const u8 *p) { return p[0] | (u32)p[1] << 8; }
 static u32 le32(const u8 *p) { return le16(p) | le16(p + 2) << 16; }
 static bool read_at(const Zip *z, u64 at, void *to, size_t n) {
-    if (at > z->size || n > z->size - at || SDL_SeekIO(z->io, (Sint64)at, SDL_IO_SEEK_SET) < 0) return false;
+    if (at > z->size || n > z->size - at) return false;
+    if (z->all) { memcpy(to, z->all + at, n); return true; }
+    if (SDL_SeekIO(z->io, (Sint64)at, SDL_IO_SEEK_SET) < 0) return false;
     const int was = prof(P_DISK); prof_disk(n, false); bool ok = true;
     for (size_t k; ok && n; n -= k, to = (u8 *)to + k) ok = (k = SDL_ReadIO(z->io, to, n)) > 0;
     prof(was); return ok;
@@ -97,7 +100,7 @@ bool path_ok(const char *s) {
 }
 Zip *zip_open(const char *path, char *err, size_t errlen) {
 #define FAIL(...) do { snprintf(err, errlen, __VA_ARGS__); SDL_free(cd); SDL_free(end); zip_close(z); return NULL; } while (0)
-    Zip *z = calloc(1, sizeof *z); u8 *cd = NULL, *end = NULL; z->io = SDL_IOFromFile(path, "rb"); if (!z->io) FAIL("The file cannot be read.");
+    Zip *z = calloc(1, sizeof *z); u8 *cd = NULL, *end = NULL; z->path = SDL_strdup(path); z->io = SDL_IOFromFile(path, "rb"); if (!z->io) FAIL("The file cannot be read.");
     Sint64 size = SDL_GetIOSize(z->io); z->size = size > 0 ? (u64)size : 0; size_t tail = z->size < 65557 ? (size_t)z->size : 65557; end = SDL_malloc(tail + 1);
     if (tail < 22 || !read_at(z, z->size - tail, end, tail)) FAIL("This is not a zip file.");
     long e = (long)tail - 22; while (e >= 0 && !(le32(end + e) == 0x06054b50 && (size_t)e + 22 + le16(end + e + 20) == tail)) e--;
@@ -133,4 +136,4 @@ u8 *zip_read(const Zip *z, int i, size_t *size) {
     out[f->size] = 0; if (size) *size = f->size;
     return out;
 }
-void zip_close(Zip *z) { if (!z) return; for (int i = 0; i < z->n; i++) SDL_free(z->f[i].name); free(z->f); if (z->io) SDL_CloseIO(z->io); free(z); }
+void zip_close(Zip *z) { if (!z) return; for (int i = 0; i < z->n; i++) SDL_free(z->f[i].name); free(z->f); if (z->io) SDL_CloseIO(z->io); SDL_free(z->path); free(z); }

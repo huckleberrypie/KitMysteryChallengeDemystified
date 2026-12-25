@@ -78,7 +78,7 @@ static void people(void) {
         const char *k = vfs_name(i); if (vfs_owner(k) != me->no || strncmp(k, "actors/", 7) || strchr(k + 7, '/') || !is_file(k, ".lua")) continue;
         char type[96]; snprintf(type, sizeof type, "%.*s", (int)strlen(k) - 11, k + 7); actor(type); if (!own_name(type)) { bool game = false; const char *name; size_t n; u8 *d; for (int g = 0; (d = vfs_game(g, &name, &n)); g++) { SDL_free(d); game |= !strcmp(name, k); } if (!game) NOTE("the name of the person %s does not contain %s. Another package could use it too.", type, me->id); }
     }
-    dss_sweep(NULL);
+    dss_sweep(NULL, NULL);
 }
 
 /* ---- places ---- */
@@ -144,7 +144,7 @@ static void area(const char *place, const ModArea *a) {
     if (traps > MAX_TRAP) PROBLEM("%s has %d traps. Only %d work.", place, traps, MAX_TRAP);
     if (taps > MAX_TARGET) PROBLEM("%s has %d things to tap. Only %d work.", place, taps, MAX_TARGET);
     if (a) wf_log("  area %s: %d nodes, %d traps, %d things and people to tap", place, m->n, traps, taps); else wf_log("  %s: %d things and people belong to the mystery", place, taps);
-    scene_free(&G.scene); G.scene = keep; G.model = was; SDL_free(text); dss_sweep(NULL);
+    scene_free(&G.scene); G.scene = keep; G.model = was; SDL_free(text); dss_sweep(NULL, NULL);
 }
 
 /* ---- a mystery ---- */
@@ -177,7 +177,7 @@ static void mystery(const ModCase *c) {
     SDL_free(s); s = case_text("questions.lua"); if (s) { empty("Dialogs"); script_dofile(L0, "Dialogs/English/Dialogs_Questions.lua", true); script_dofile(L0, "Scripts/Scripts_Questions.lua", true); lines_used(s, "questions.lua"); }
     SDL_free(s); empty("Dialogs"); script_dofile(L0, "Dialogs/English/Dialogs_2DCutscenes.lua", true);
     for (const XmlNode *p = c->node->child; p; p = p->next) { const char *t = xml_get(p, "text", ""); pages++; if (!strchr(t, ' ') && !field("Dialogs", t, "", &type)) PROBLEM("mod.xml:%d: there is no line %s in case/dialogs.lua.", p->line, t); }
-    problems += G.errors - errors; dss_sweep(NULL); wf_log("  mystery \"%s\": %d places, %d pieces of evidence, %d of them for the proof, %d pages at the end", c->title, places, evidence, proofs, pages);
+    problems += G.errors - errors; dss_sweep(NULL, NULL); wf_log("  mystery \"%s\": %d places, %d pieces of evidence, %d of them for the proof, %d pages at the end", c->title, places, evidence, proofs, pages);
 }
 
 static void saved_name(char type, const char *name, void *u) { (void)type; (void)u; if (!own_name(name)) NOTE("the variable %s does not contain %s. Another package could use it too.", name, me->id); }

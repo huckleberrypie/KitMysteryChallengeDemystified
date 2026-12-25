@@ -196,6 +196,7 @@ The icons are `ui/kit-mystery.png`, `ui/kit-extract.png` and `ui/kit-dstex.png`,
 | `--ui-scale N` | Size of the interface in percent for this run, from 100. The size in the options stays as it is. |
 | `--profiler WHERE` | Show where the time of a frame goes: `screen`, `file` or `both`, see [Profiler](#profiler). |
 | `--cpu-skins` | The processor moves people and animals, not the graphics chip. Slower, for comparisons. |
+| `--keep MB` | Places that Kit has left stay in memory as long as all models and textures together need no more than this, and a thread reads the archive and the packages ahead. For systems with slow files: the Vita uses 48. The default on a PC is 0, which means neither. |
 | `--dev` | Open a console window beside the game, see [Console](#console). |
 | `--devtilde` | Let the tilde key open a console in the game, see [Console](#console). |
 | `--check` | Load every model, texture, script and interface file, then quit. With `--mod`, look for mistakes in the package as well. |
@@ -321,7 +322,7 @@ The options are kept in `settings.txt`, next to the save slots. The file appears
 
 | Command | What it checks |
 |---|---|
-| `zig build test` | Compares the player controller with a trace of the original ARM code, tick by tick. Writes textures in every format and reads them back. |
+| `zig build test` | Compares the player controller with a trace of the original ARM code, tick by tick. Writes textures in every format and reads them back. Unpacks invented files of both kinds, the game's own and zip, whole and damaged. |
 | `zig build check` | Starts the installed program with the files beside it and loads all 174 models, their textures, all 274 scripts, all songs and sounds and the interface files. Plays each song to its end without a loudspeaker. Fails if a script still mentions DS controls, if a text in `ui/texts.xml` fits nowhere, or if `ui/patches.lua` has a mistake. Then checks the [sample packages](#mods), if they are there. |
 | `zig build play` | An automated player goes through mysteries 2 to 6 from the beginning to the ending, with nothing but controller input, and uses the twelve things that need the closer look. Fails if a step cannot be done or an ending does not come. See [tests/play/README.md](tests/play/README.md). With the [sample packages](#mods), it also plays the sample mystery and uses everything in Meme Plaza once. |
 | `python tests/mods/packages.py` | Makes 83 packages in a temporary folder, good, wrong and hostile ones, and looks at what the game does with each of them. With `--fuzz 60`, a minute of random damage in models, textures, pictures and zip files of the [sample packages](#mods). Needs Python 3.10. |

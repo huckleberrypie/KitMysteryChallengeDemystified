@@ -204,6 +204,7 @@ void screens_init(const char *dir) {
 /* F5. With packages the place where Kit is begins again too, with the models, textures and scripts as they are on the disk now. */
 bool screens_reload(void) {
     char e[420]; if (mods_used() && !mods_refresh(e, sizeof e)) { wf_log("warning: %s", e); gui_problem(e); return false; }
+    gfx_forget(); if (sys.keep) vfs_ahead(); /* loose files may be others now */
     if (mods_used()) { gui_push_host(L0); publish_lists(); lua_pop(L0, 1); }
     bool ok = gui_reload(); ok &= sound_reload(); wf_log(ok ? "ui: read again" : "ui: kept as it was"); if (!ok) return false;
     area_targets(); toast(mods_used() ? "Packages read again" : "Interface read again"); if (mods_used() && in_game) { close_layers(); area_again(); }
@@ -213,7 +214,7 @@ bool screens_reload(void) {
 void screens_quit(void) {
     if (G.phase != PH_OFF) { area_abort(); area_leave(); G.phase = PH_OFF; }
     while (nlayer) gui_close(layer[--nlayer]);
-    movie[0] = 0; in_game = false; ntodo = 0; G.paused = G.have_saved = false; dialog_clear(); console_forget(); prof_forget(); gui_quit(); figures_sweep(0); figures_sweep(0); backdrop_drop(); gfx_sweep();
+    movie[0] = 0; in_game = false; ntodo = 0; G.paused = G.have_saved = false; dialog_clear(); console_forget(); prof_forget(); gui_quit(); figures_sweep(0); figures_sweep(0); backdrop_drop(); gfx_forget();
 }
 /* A place could not be loaded. The next main menu says so. */
 void screen_lost(const char *area) { snprintf(lost_area, sizeof lost_area, "%s", area); snprintf(lost_mods, sizeof lost_mods, "%s", opt.visiting ? "" : save_mods_lost()); lost_save = !opt.visiting; snprintf(later, sizeof later, "place-lost"); }

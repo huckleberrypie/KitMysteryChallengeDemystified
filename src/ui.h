@@ -41,6 +41,7 @@ typedef struct {
     bool mouse;                              /* a mouse and a keyboard. Without them the prompts always show the buttons of the controller. */
     bool corners;                            /* L2, R2, L3 and R3 are the corners of a rear touch pad */
     bool whole_window;                       /* the graphics chip draws the window in one go, so nobody can tell how long it works on the scene and on the interface */
+    int keep;                                /* MB. Files are slow, and there is memory: the archive is read ahead, and places that were left stay in memory up to this (gfx_keep). 0: neither */
     bool (*usage)(Usage *u);                 /* for the profiler, if prof.c does not know how to ask this system */
 } System;
 extern System sys;

@@ -181,9 +181,16 @@ pub fn build(b: *std.Build) void {
     const dm = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
     dm.addCSourceFiles(.{ .files = &.{ "tests/dstex_test.c", "src/dstex.c" }, .flags = &.{"-std=gnu23"} });
     const dstex = b.addRunArtifact(b.addExecutable(.{ .name = "dstex_test", .root_module = dm }));
-    const test_step = b.step("test", "Compare the player controller with the original, and write and read textures");
+    // Both kinds of packed files, whole and damaged.
+    const um = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
+    um.addCSourceFiles(.{ .files = &.{ "tests/unpack_test.c", "src/zip.c" }, .flags = &.{"-std=gnu23"} });
+    um.addCSourceFile(pak_c);
+    um.linkLibrary(sdl.artifact("SDL3"));
+    const unpack = b.addRunArtifact(b.addExecutable(.{ .name = "unpack_test", .root_module = um }));
+    const test_step = b.step("test", "Compare the player controller with the original, write and read textures, unpack whole and damaged files");
     test_step.dependOn(&tank.step);
     test_step.dependOn(&dstex.step);
+    test_step.dependOn(&unpack.step);
 
     const check = b.addRunFile(installed);
     check.step.dependOn(b.getInstallStep());

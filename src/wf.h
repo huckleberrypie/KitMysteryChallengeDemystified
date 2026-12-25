@@ -33,6 +33,9 @@ static inline v3 norm(v3 a) { float l = len(a); return l > 1e-12f ? mul(a, 1 / l
 static inline v3 mix(v3 a, v3 b, float t) { return mad(a, sub(b, a), t); }
 static inline float mixf(float a, float b, float t) { return a + (b - a) * t; }
 static inline float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+/* On some systems fminf and fmaxf are calls of the C library, because they have to look for NaN */
+static inline float minf(float a, float b) { return a < b ? a : b; }
+static inline float maxf(float a, float b) { return a > b ? a : b; }
 static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static inline m34 m_id(void) { return (m34){ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, { 0, 0, 0 } }; }
@@ -92,6 +95,8 @@ const char *vfs_init(const char *root);       /* a folder or the archive; return
 u8 *vfs_read(const char *path, size_t *size); /* zero-terminated, or NULL; SDL_free() */
 bool vfs_mount(const char *dir, const char *prefix);    /* adds the files of one folder under a virtual path */
 bool vfs_exists(const char *path);
+void vfs_ahead(void);                         /* reads the archive and the packages in use into memory, in a thread; call it again after mods_start() */
+void vfs_quit(void);
 int vfs_count(void);
 const char *vfs_name(int i); /* lower case, forward slashes */
 void vfs_norm(char *out, size_t n, const char *path); /* the spelling that vfs_name uses, whether there is such a file or not */

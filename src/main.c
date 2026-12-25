@@ -10,7 +10,7 @@
 #include <SDL3/SDL_main.h>
 
 static SDL_Window *win; static SDL_Gamepad *pads[8], *pad; const char *pad_kind = "xbox"; /* every connected controller works; pad is the one used last */
-static const char *a_data, *a_ui, *a_mods, *a_mod[16]; static int a_nmod; static bool a_nomods; static const char *a_area, *a_entry, *a_player, *a_auto; static const char *a_mystery = "1"; static int a_seed = 1, a_controls = -1, a_w, a_h, a_scale; static bool a_hidden, a_fast, a_check, a_menu, a_intro, a_dev;
+static const char *a_data, *a_ui, *a_mods, *a_mod[16]; static int a_nmod; static bool a_nomods; static const char *a_area, *a_entry, *a_player, *a_auto; static const char *a_mystery = "1"; static int a_seed = 1, a_controls = -1, a_w, a_h, a_scale, a_keep = -1; static bool a_hidden, a_fast, a_check, a_menu, a_intro, a_dev;
 
 /* ---- command line ---- */
 
@@ -35,6 +35,7 @@ static const char USAGE[] =
     "  --hidden         no visible window          --fast   do not wait for real time\n"
     "  --quiet          no log; if something goes wrong, the last lines of it\n"
     "  --cpu-skins      the processor moves people and animals, not the graphics chip: slower, for comparisons\n"
+    "  --keep MB        keep places that were left, as long as models and textures need no more than this, and read the archive ahead; 0: neither\n"
     "  --ui DIR         the interface files (default: ui beside the program)\n"
     "  --mod PATH       use this package too, a folder or a zip file; can be given several times\n"
     "  --no-mods        use no package\n"
@@ -46,7 +47,7 @@ static void args(int c, char **v) {
         const char *a = v[i], *n = i + 1 < c ? v[i + 1] : NULL;
 #define ARG(s) (!strcmp(a, s) && n && ++i)
         if (ARG("--data")) a_data = n; else if (ARG("--ui")) a_ui = n; else if (ARG("--area")) a_area = n; else if (ARG("--entry")) a_entry = n; else if (ARG("--player")) a_player = n;
-        else if (ARG("--mystery")) a_mystery = n; else if (ARG("--size")) SDL_sscanf(n, "%dx%d", &a_w, &a_h); else if (ARG("--ui-scale")) a_scale = SDL_atoi(n); else if (ARG("--profiler")) opt.given_profiler = 1 + (!strcmp(n, "screen") ? PROF_SCREEN : !strcmp(n, "file") ? PROF_FILE : !strcmp(n, "both") ? PROF_BOTH : PROF_OFF); else if (ARG("--auto")) a_auto = n; else if (ARG("--play")) play_load(n); else if (ARG("--saves")) opt.save_dir = n; else if (ARG("--mods")) a_mods = n; else if (ARG("--mod")) { if (a_nmod < COUNT(a_mod)) a_mod[a_nmod++] = n; }
+        else if (ARG("--mystery")) a_mystery = n; else if (ARG("--size")) SDL_sscanf(n, "%dx%d", &a_w, &a_h); else if (ARG("--ui-scale")) a_scale = SDL_atoi(n); else if (ARG("--keep")) a_keep = clampi(SDL_atoi(n), 0, 4096); else if (ARG("--profiler")) opt.given_profiler = 1 + (!strcmp(n, "screen") ? PROF_SCREEN : !strcmp(n, "file") ? PROF_FILE : !strcmp(n, "both") ? PROF_BOTH : PROF_OFF); else if (ARG("--auto")) a_auto = n; else if (ARG("--play")) play_load(n); else if (ARG("--saves")) opt.save_dir = n; else if (ARG("--mods")) a_mods = n; else if (ARG("--mod")) { if (a_nmod < COUNT(a_mod)) a_mod[a_nmod++] = n; }
         else if (ARG("--seed")) a_seed = SDL_atoi(n); else if (ARG("--controls")) a_controls = !strcmp(n, "buttons") ? MODERN_BUTTONS : !strcmp(n, "clicks") ? MODERN_CLICKS : !strcmp(n, "classic") ? CLASSIC : -1;
         else if (!strcmp(a, "--hidden")) a_hidden = true; else if (!strcmp(a, "--fast")) a_fast = true; else if (!strcmp(a, "--check")) a_check = true; else if (!strcmp(a, "--menu")) a_menu = true; else if (!strcmp(a, "--intro")) a_intro = true; else if (!strcmp(a, "--no-mods")) a_nomods = true; else if (!strcmp(a, "--dev")) a_dev = true; else if (!strcmp(a, "--devtilde")) console_allow(); else if (!strcmp(a, "--quiet")) wf_quiet(true); else if (!strcmp(a, "--cpu-skins")) gfx_cpu_skins = true;
         else { console_terminal(); fputs(USAGE, stdout); exit(strcmp(a, "--help") ? 2 : 0); }
@@ -354,7 +355,7 @@ static int check(void) {
             char d[128]; const char *s = strrchr(f, '/'); if (!s) continue;
             snprintf(d, sizeof d, "%.*s", (int)(s - f), f); const Model *m = dss_load(d, s + 1); n++; if (!m) { bad++; continue; }
             for (int k = 1; k <= m->n; k++) if (m->nodes[k].type == 0x92) { char p[256]; const char *t = m->nodes[k].tex; snprintf(p, sizeof p, "%s/%s%s", d, t, strchr(t, '.') ? "" : ".dstex"); int w, h; bool tr; u8 *px = dstex_decode(p, &w, &h, &tr); if (!px) { wf_log("bad texture %s in %s", p, f); bad++; } free(px); }
-            dss_sweep(NULL);
+            dss_sweep(NULL, NULL);
         }
         if (l > 4 && !strcmp(f + l - 4, ".lua")) { size_t z; u8 *d = vfs_read(f, &z); lua++; if (!vfs_owner(f) && luaL_loadbuffer(L0, (const char *)d, z, f)) { wf_log("bad script %s: %s", f, lua_tostring(L0, -1)); bad++; } lua_settop(L0, 0); SDL_free(d); }
     }
@@ -380,7 +381,7 @@ static int check_speed(void) { /* the 30 Hz controller has to reach the original
 /* The packages, then the scripts, then the interface. A package that keeps the game from starting is switched off, and it is tried again without it. */
 static void game_load(const char *ui) { script_init(); script_patches(ui); screens_init(ui); }
 static void game_boot(const char *ui) { while (!script_boot()) { screens_quit(); script_quit(); game_load(ui); } }
-static void game_again(const char *ui) { ui_restart = false; screens_quit(); script_quit(); mods_start(); game_load(ui); sound_reload(); opt.no_intro = true; game_boot(ui); SDL_SetWindowTitle(win, gui_title()); }
+static void game_again(const char *ui) { ui_restart = false; screens_quit(); script_quit(); mods_start(); if (sys.keep) vfs_ahead(); game_load(ui); sound_reload(); opt.no_intro = true; game_boot(ui); SDL_SetWindowTitle(win, gui_title()); }
 
 /* On Windows the icon is in the program, see kit.rc. The programs of other systems have no place for one, so the window gets it here. */
 static void window_icon(void) {
@@ -393,7 +394,8 @@ int main(int argc, char **argv) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) wf_fatal("SDL: %s", SDL_GetError());
     const bool driven = a_auto || play_on(); if (play_on()) opt.in_memory = !opt.save_dir; else if ((driven && !opt.save_dir) || a_check) opt.nosave = true;
     find_data(); const char *ui = find_ui(); mods_find(a_mods ? a_mods : beside("mods")); settings_load(); if (a_scale) { opt.own_scale = opt.ui_scale; opt.ui_scale = opt.given_scale = clampi(a_scale, 100, 200); } if (a_nomods) mods_none(); for (int i = 0; i < a_nmod; i++) mods_add(a_mod[i]);
-    mods_start(); game_load(ui); sound_init(gui_path("sounds.xml"), !a_check && ((!a_hidden && !a_fast) || SDL_getenv("SDL_AUDIO_DRIVER"))); /* tests are silent, unless they ask for one of the drivers of SDL, for example dummy */ if (a_check) return check() | check_speed();
+    mods_start(); if (a_keep >= 0) sys.keep = a_keep; gfx_keep = (size_t)sys.keep << 20;
+    game_load(ui); sound_init(gui_path("sounds.xml"), !a_check && ((!a_hidden && !a_fast) || SDL_getenv("SDL_AUDIO_DRIVER"))); /* tests are silent, unless they ask for one of the drivers of SDL, for example dummy */ if (a_check) return check() | check_speed();
     SDL_Rect room; if (a_w > 0 && a_h > 0) { opt.own_w = opt.window_w; opt.own_h = opt.window_h; opt.window_w = opt.given_w = a_w; opt.window_h = opt.given_h = a_h; } else if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &room) && (opt.window_w > room.w || opt.window_h > room.h)) { opt.window_w = 1280; opt.window_h = 720; } /* of a larger screen */
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG); SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24); SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1); SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
@@ -408,7 +410,7 @@ int main(int argc, char **argv) {
     if (own && !a_area) { a_area = own->area; a_entry = a_entry ? a_entry : own->entry; a_player = a_player ? a_player : own->player; }
     if (a_area) ui_boot_area(area_name(a_area), a_entry, a_mystery, a_player); else if (a_auto && !a_menu && !a_intro) ui_boot_area("Attic", NULL, a_mystery, a_player);
     opt.no_intro = a_area || a_menu || (a_auto && !a_intro);
-    au = a_auto; game_boot(ui);
+    au = a_auto; game_boot(ui); if (sys.keep) vfs_ahead(); /* not earlier, or it would keep the card from what the start needs */
 
     double acc = 0; Uint64 last = SDL_GetPerformanceCounter(); const double freq = (double)SDL_GetPerformanceFrequency(); bool run = true, vs = !opt.vsync, sm = false; int aa = -1; double fps_t = 0; int fps_n = 0; float fps = 0;
     while (run && !ui_quit) {
@@ -462,5 +464,5 @@ int main(int argc, char **argv) {
     }
     if (play_on()) wf_log("play: %s, %d script errors, %d warnings", play_failed() ? "FAILED" : play_over() ? "all steps done" : "stopped", G.errors, wf_warnings); else if (a_auto && au_texts) wf_log("auto: %d texts looked at", au_ntext); if (a_auto && !play_on()) wf_log("auto: finished, %d failures, %d script errors, %d warnings", au_fail, G.errors, wf_warnings);
     const bool bad = au_fail || (driven && G.errors) || (play_on() && (!play_over() || play_failed() || wf_warnings)); if (bad) wf_quiet(false);
-    prof_quit(); settings_save(); sound_quit(); SDL_Quit(); return bad;
+    prof_quit(); settings_save(); sound_quit(); vfs_quit(); SDL_Quit(); return bad;
 }

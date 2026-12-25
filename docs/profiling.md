@@ -38,7 +38,7 @@ The numbers are means of the last second. They change about three times a second
 | Interface | Menus, prompts and texts |
 | Sound | Starting and stopping sounds. The mixing runs in a thread of its own: "of it sound" under "Load, one core". |
 | Loading | Unpacking and preparing models, textures and pictures |
-| Disk | Waiting for files |
+| Disk | Waiting for files. What a thread reads ahead (`--keep`, and always on the Vita) is not in it, and does not count as a read either. |
 | Profiler | What the profiler itself needs |
 | Other | Everything else |
 | Waiting | The processor is done with this frame and does nothing until the screen shows the next one. **More is better**: it is the reserve that is left. At 60 frames per second, the work and the waiting together are about 16.7 ms. Only when frames are late can a long wait mean something bad: then the graphics chip is not ready in time. |

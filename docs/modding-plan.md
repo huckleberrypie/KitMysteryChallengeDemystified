@@ -167,7 +167,7 @@ These can be raised without trouble, except for the 255 frames, the colours, the
 
 ### High resolution and many triangles
 
-There is no limit for the total size of models and textures. The client releases them when Kit leaves a place, so large packages do not add up. The dining room was measured on the PC (Ryzen 5 5600). The time is for two frames and one logic tick, of 33.3 ms available. The column for the Vita is an estimate, see the [Vita plan](vita-port-plan.md).
+There is no limit for the total size of models and textures. The client releases them when Kit leaves a place, so large packages do not add up. On the Vita, places stay loaded until all models and textures together need 48 MB, and then the one she left first goes first. The dining room was measured on the PC (Ryzen 5 5600). The time is for two frames and one logic tick, of 33.3 ms available. The column for the Vita is an estimate, see the [Vita plan](vita-port-plan.md).
 
 | Test | On the PC | On the Vita |
 |---|---|---|

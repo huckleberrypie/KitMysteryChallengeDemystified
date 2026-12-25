@@ -4,7 +4,7 @@
 #include "wf.h"
 
 typedef struct { char *name; u32 crc, packed, size, at; bool deflated; } ZipFile; /* name: with forward slashes */
-typedef struct Zip { void *io; u64 size; ZipFile *f; int n; } Zip;
+typedef struct Zip { void *io; char *path; u64 size; ZipFile *f; int n; const u8 *all; } Zip; /* all: the whole file, if vfs.c has it in memory */
 
 Zip *zip_open(const char *path, char *err, size_t errlen); /* NULL if the file is damaged, or if one of its names or entries is not allowed */
 u8 *zip_read(const Zip *z, int i, size_t *size);           /* zero-terminated, or NULL; SDL_free() */

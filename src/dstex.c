@@ -19,17 +19,17 @@ u8 *dstex_read(const u8 *d, size_t n, Dstex *t) {
         int c = p[0] | p[1] << 8; colour_of(c, pal[i]); pal[i][3] = i == 0 && !dstex_soft(f) && !(c & 0x8000) ? 0 : 255;
     }
     u8 *o = malloc((size_t)w * (size_t)h * 4); if (!o) return NULL;
-    for (int i = 0; i < w * h; i++) {
-        u8 *q = o + i * 4;
-        switch (f) {
-        case DSTEX_A3I5: memcpy(q, pal[p[i] & 31], 4); q[3] = wide(p[i] >> 5, 7); break;
-        case DSTEX_A5I3: memcpy(q, pal[p[i] & 7], 4); q[3] = wide(p[i] >> 3, 31); break;
-        case DSTEX_4: memcpy(q, pal[p[i >> 2] >> ((i & 3) * 2) & 3], 4); break;
-        case DSTEX_16: memcpy(q, pal[p[i >> 1] >> ((i & 1) * 4) & 15], 4); break;
-        case DSTEX_256: memcpy(q, pal[p[i]], 4); break;
-        case DSTEX_DIRECT: { int c = p[i * 2] | p[i * 2 + 1] << 8; colour_of(c, q); q[3] = c & 0x8000 ? 255 : 0; }
-        }
+    u8 *q = o; const int all = w * h;
+#define TEXELS for (int i = 0; i < all; i++, q += 4)
+    switch (f) {
+    case DSTEX_A3I5: TEXELS { memcpy(q, pal[p[i] & 31], 4); q[3] = wide(p[i] >> 5, 7); } break;
+    case DSTEX_A5I3: TEXELS { memcpy(q, pal[p[i] & 7], 4); q[3] = wide(p[i] >> 3, 31); } break;
+    case DSTEX_4: TEXELS memcpy(q, pal[p[i >> 2] >> ((i & 3) * 2) & 3], 4); break;
+    case DSTEX_16: TEXELS memcpy(q, pal[p[i >> 1] >> ((i & 1) * 4) & 15], 4); break;
+    case DSTEX_256: TEXELS memcpy(q, pal[p[i]], 4); break;
+    case DSTEX_DIRECT: TEXELS { int c = p[i * 2] | p[i * 2 + 1] << 8; colour_of(c, q); q[3] = c & 0x8000 ? 255 : 0; }
     }
+#undef TEXELS
     *t = (Dstex){ w, h, f, np, np }; return o;
 }
 

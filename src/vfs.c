@@ -68,7 +68,39 @@ static const Entry *find(const char *path) {
     snprintf(key, sizeof key, "%08x.bin", pak_crc(key)); return look(key); /* a file whose name is not in the list, for example of a changed archive */
 }
 
-static Pak pak; static SDL_IOStream *pak_file;
+/* ---- reading ahead ---- */
+
+/* On a system with slow files and enough memory, a thread reads the archive and the packages that are in use, while the game goes on. The main thread takes
+   from there what has arrived, and reads the rest itself as usual. "have" is what connects the two: the bytes up to there are complete and never change. */
+typedef struct { char *path; const Zip *zip; u8 *d; size_t size; SDL_AtomicInt have; } Ahead; /* number 0 is the archive; a loose file of a package has no zip */
+static Ahead *ahead; static int nahead; static SDL_Thread *reader; static SDL_AtomicInt reader_ends; static Uint64 ahead_ns; static bool ahead_told;
+static size_t ahead_have(const Ahead *a) { return (size_t)SDL_GetAtomicInt((SDL_AtomicInt *)&a->have); }
+static int SDLCALL read_ahead(void *u) {
+    enum { PIECE = 64 << 10 }; /* the game may have to wait for one */
+    const size_t most = 64 << 20, more = 16 << 20; size_t packages = 0; const Uint64 from = SDL_GetTicksNS(); (void)u; SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    for (int i = 0; i < nahead && !SDL_GetAtomicInt(&reader_ends); i++) {
+        Ahead *a = &ahead[i]; size_t n = ahead_have(a); if (n && n == a->size) { packages += i ? n : 0; continue; }
+        SDL_IOStream *f = a->path ? SDL_IOFromFile(a->path, "rb") : NULL; const Sint64 size = f ? SDL_GetIOSize(f) : 0; if (a->d && (Sint64)a->size != size) { if (f) SDL_CloseIO(f); continue; } /* not the file that it was */
+        if (size > 0 && (u64)size <= (i ? more - packages : most) && (a->d || (a->d = SDL_malloc((size_t)size))) && SDL_SeekIO(f, (Sint64)n, SDL_IO_SEEK_SET) >= 0) {
+            a->size = (size_t)size; packages += i ? a->size : 0;
+            for (size_t k; n < a->size && !SDL_GetAtomicInt(&reader_ends); SDL_SetAtomicInt(&a->have, (int)(n += k))) if (!(k = SDL_ReadIO(f, a->d + n, a->size - n < PIECE ? a->size - n : PIECE))) break;
+        }
+        if (f) SDL_CloseIO(f);
+    }
+    ahead_ns += SDL_GetTicksNS() - from; return 0;
+}
+static void ahead_wait(void) { if (!reader) return; SDL_SetAtomicInt(&reader_ends, 1); SDL_WaitThread(reader, NULL); SDL_SetAtomicInt(&reader_ends, 0); reader = NULL; }
+static void ahead_drop(Ahead *a) { if (a->zip) ((Zip *)a->zip)->all = NULL; SDL_free(a->path); SDL_free(a->d); *a = (Ahead){ 0 }; }
+static const u8 *ahead_all(const Ahead *a) { const size_t n = ahead_have(a); return n && n == a->size ? a->d : NULL; }
+static const Ahead *ahead_find(const char *path) { for (int i = 1; i < nahead; i++) if (ahead[i].path && !strcmp(ahead[i].path, path)) return &ahead[i]; return NULL; }
+static bool ahead_part(u64 at, void *to, size_t n) { if (!nahead || at + n > ahead_have(&ahead[0])) return false; memcpy(to, ahead[0].d + at, n); return true; }
+static void ahead_tell(void) { /* once, for the log */
+    if (ahead_told || !reader || SDL_GetThreadState(reader) != SDL_THREAD_COMPLETE) return;
+    size_t n = 0; int files = 0; for (int i = 0; i < nahead; i++) if (ahead_all(&ahead[i])) { n += ahead[i].size; files++; }
+    ahead_told = true; wf_log("read ahead: %d files, %.1f MB in %.1f s", files, (double)n / (1 << 20), (double)ahead_ns / 1e9);
+}
+
+static Pak pak; static SDL_IOStream *pak_file; static char pak_path[1024];
 static bool read_at(SDL_IOStream *f, u64 at, void *to, size_t n) {
     const int was = prof(P_DISK); prof_disk(n, false); bool ok = SDL_SeekIO(f, (Sint64)at, SDL_IO_SEEK_SET) >= 0;
     for (size_t k; ok && n; n -= k, to = (u8 *)to + k) ok = (k = SDL_ReadIO(f, to, n)) > 0;
@@ -80,6 +112,7 @@ enum { BLOCK = 32 << 10, BLOCKS = 4 };
 static struct { u8 *data; u64 at, used; size_t n; } block[BLOCKS]; static u64 block_now, pak_size;
 static void blocks_forget(void) { for (int i = 0; i < BLOCKS; i++) block[i].n = 0; }
 static bool pak_io(void *f, u64 at, void *to, size_t n) {
+    if (ahead_part(at, to, n)) return true;
     for (size_t k; n; n -= k, at += k, to = (u8 *)to + k) {
         const u64 start = at / BLOCK * BLOCK; const size_t skip = (size_t)(at - start); if (at >= pak_size) return false;
         if (!skip && n >= BLOCK) { k = n / BLOCK * BLOCK; if (!read_at(f, at, to, k)) return false; continue; } /* large things need no help */
@@ -97,6 +130,7 @@ static bool pak_io(void *f, u64 at, void *to, size_t n) {
 }
 static bool pak_mount(const char *file) {
     pak_file = SDL_IOFromFile(file, "rb"); if (!pak_file) return false;
+    snprintf(pak_path, sizeof pak_path, "%s", file);
     const Sint64 size = SDL_GetIOSize(pak_file); blocks_forget(); pak_size = size > 0 ? (u64)size : 0; if (size < 0 || !pak_open(&pak, pak_io, pak_file, (u64)size)) { SDL_CloseIO(pak_file); pak_file = NULL; return false; }
     int loose = nents; Entry *all = malloc((size_t)(loose + pak.n) * sizeof *all); if (loose) memcpy(all, ents, (size_t)loose * sizeof *all); int n = loose;
     for (int i = 0; i < pak.n; i++) {
@@ -158,10 +192,30 @@ const char *vfs_key(const char *path) { const Entry *e = find(path); return e ? 
 int vfs_count(void) { return nents; }
 const char *vfs_name(int i) { return ents[i].key; }
 
+/* Begins to read ahead, and again after other packages were chosen: what is there already and still wanted stays, except for loose files, which may have changed. */
+void vfs_ahead(void) {
+    ahead_wait(); Ahead *was = ahead; const int nwas = nahead; ahead = calloc((size_t)nents + 1, sizeof *ahead); nahead = 1; ahead_told = false;
+    if (nwas) { ahead[0] = was[0]; was[0] = (Ahead){ 0 }; } else if (pak_file) ahead[0].path = SDL_strdup(pak_path);
+    for (int i = 0; i < nents; i++) {
+        const Entry *e = &ents[i]; if (!e->owner) continue;
+        if (!e->zip) { ahead[nahead++].path = SDL_strdup(e->real); continue; }
+        int k = 1; while (k < nahead && ahead[k].zip != e->zip) k++;
+        if (k < nahead) continue;
+        for (int j = 1; j < nwas; j++) if (was[j].zip == e->zip) { ahead[k] = was[j]; was[j] = (Ahead){ 0 }; }
+        nahead++; if (!ahead[k].zip) { ahead[k].zip = e->zip; ahead[k].path = SDL_strdup(e->zip->path); }
+    }
+    for (int j = 0; j < nwas; j++) ahead_drop(&was[j]);
+    free(was); reader = SDL_CreateThread(read_ahead, "read ahead", NULL); if (!reader) read_ahead(NULL);
+}
+void vfs_quit(void) { ahead_wait(); for (int i = 0; i < nahead; i++) ahead_drop(&ahead[i]); free(ahead); ahead = NULL; nahead = 0; }
+
 u8 *vfs_read(const char *path, size_t *size) {
-    const Entry *e = find(path); size_t n = 0; u8 *d = NULL; const int was = prof(P_LOADING); if (e) prof_loaded(e->key);
-    if (e && e->real) d = file_load(e->real, &n);
-    else if (e && e->zip) { d = zip_read(e->zip, e->no, &n); if (!d) wf_log("warning: %s in a zip file is damaged", e->key); }
+    ahead_tell(); const Entry *e = find(path); size_t n = 0; u8 *d = NULL; const int was = prof(P_LOADING); if (e) prof_loaded(e->key);
+    const Ahead *a = e && e->owner && nahead ? ahead_find(e->zip ? e->zip->path : e->real) : NULL; const u8 *all = a ? ahead_all(a) : NULL;
+    if (all && e->zip && a->size != e->zip->size) all = NULL; /* somebody has replaced the file */
+    if (all && !e->zip) { n = a->size; d = SDL_malloc(n + 1); if (d) { memcpy(d, all, n); d[n] = 0; } }
+    else if (e && e->real) d = file_load(e->real, &n);
+    else if (e && e->zip) { ((Zip *)e->zip)->all = all; d = zip_read(e->zip, e->no, &n); if (!d) wf_log("warning: %s in a zip file is damaged", e->key); }
     else if (e) {
         n = pak.e[e->no].size; d = SDL_malloc(n + 1);
         if (d && pak_load(&pak, e->no, d)) d[n] = 0; else { wf_log("warning: %s in FileSystem.pak is damaged", e->key); SDL_free(d); d = NULL; }

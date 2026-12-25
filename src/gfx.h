@@ -61,6 +61,8 @@ enum { GPU_NOTHING = -1, GPU_SCENE, GPU_BLUR, GPU_SMOOTHING, GPU_INTERFACE, GPU_
 void gfx_clocks(bool on, bool whole_window);     /* whole_window: see System in ui.h; all but the blur counts for GPU_SCENE then */
 void gfx_clock(int part);                        /* GPU_NOTHING at the end of a frame */
 int gfx_clock_answer(float *ms, u32 *ago);       /* the part, or -1 if there is no answer yet; ago: 1 for the frame that has just ended */
-void gfx_sweep(void); /* frees the models that no scene shows, with their textures and vertices; not between gfx_scene and gfx_flush3d */
+void gfx_sweep(void); /* frees the models that no scene shows, with their textures and vertices */
+void gfx_forget(void); /* the same, but gfx_keep does not count */
+extern size_t gfx_keep; /* they stay as long as all models, textures and vertices together need no more than this many bytes; the ones that were left first go first */
 extern int gfx_draws, gfx_tris, gfx_ntex; extern size_t gfx_tex_bytes, gfx_buf_bytes; /* of the last frame; all that exist now */
 #endif

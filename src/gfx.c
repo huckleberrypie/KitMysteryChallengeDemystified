@@ -200,19 +200,21 @@ u8 *dstex_pixels(u8 *d, size_t n, int *w, int *h, bool *trans) {
     Dstex t; u8 *o = dstex_read(d, n, &t); SDL_free(d); *trans = o && dstex_soft(t.format); if (!o) return NULL;
     *w = t.w; *h = t.h;
     /* Give transparent texels the colour of a neighbour, so filtering does not pull in palette entry 0. */
-    for (int y = 0; y < t.h; y++) for (int x = 0; x < t.w; x++) {
-        u8 *q = o + (y * t.w + x) * 4; if (q[3]) continue;
+    u8 *q = o; for (int y = 0; y < t.h; y++) for (int x = 0; x < t.w; x++, q += 4) {
+        if (q[3]) continue;
         static const struct { int x, y; } nb[4] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
         for (int k = 0; k < 4; k++) { int X = x + nb[k].x, Y = y + nb[k].y; if (X < 0 || Y < 0 || X >= t.w || Y >= t.h) continue; const u8 *s = o + (Y * t.w + X) * 4; if (s[3]) { memcpy(q, s, 3); break; } }
     }
     return o;
 }
+size_t gfx_keep; static bool room_left(void) { return dss_bytes + gfx_tex_bytes + gfx_buf_bytes <= gfx_keep; }
 /* The textures of the models. A material finds its texture by name when it is drawn for the first time and keeps the number (texid, from 1);
    the texture goes when the last material that uses it goes. */
 typedef struct { char key[160]; Tex t; bool trans, holes; int users; } TexEnt; /* holes: leaves, fences and the like */
 static TexEnt *tex; static int ntex;
 static const TexEnt *tex_of(const Model *m, Node *mat) {
     if (mat->texid) return &tex[mat->texid - 1];
+    if (gfx_keep && !room_left()) gfx_sweep(); /* a large place needs the room of those that were left */
     char key[160]; const char *dot = strrchr(mat->tex, '.'); snprintf(key, sizeof key, "%s/%s%s", m->dir, mat->tex, dot ? "" : ".dstex"); int at = ntex;
     for (int i = 0; i < ntex; i++) { if (!tex[i].users) at = i; else if (!SDL_strcasecmp(tex[i].key, key)) { tex[i].users++; mat->texid = i + 1; return &tex[i]; } }
     if (at == ntex) tex = realloc(tex, sizeof *tex * (size_t)++ntex);
@@ -229,7 +231,8 @@ static void model_gone(Model *m) {
     if (m->sbo) { DeleteBuffers(1, &m->sbo); gfx_buf_bytes -= sizeof(SkinVert) * (size_t)m->nchip; }
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].texid) { TexEnt *e = &tex[m->nodes[i].texid - 1]; if (!--e->users) gfx_texture_free(e->t); }
 }
-void gfx_sweep(void) { dss_sweep(model_gone); }
+void gfx_sweep(void) { dss_sweep(model_gone, gfx_keep ? room_left : NULL); }
+void gfx_forget(void) { dss_sweep(model_gone, NULL); }
 void gfx_filter(bool s) {
     smooth_filter = s;
     for (int i = 0; i < ntex; i++) if (tex[i].users) {

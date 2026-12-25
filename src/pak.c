@@ -1,13 +1,10 @@
 #include "pak.h"
 
 /* The game's own compression: bits from the top of 32-bit words that say "a byte", "copy so many from so far back" ... */
-typedef struct { const u8 *p, *end; u32 word; int left; bool bad; } Bits;
-static u32 bits(Bits *b, u32 n) {
-    u32 v = 0; for (; n; n--) {
-        if (!b->left) { if (b->end - b->p < 4) { b->bad = true; return 0; } b->word = b->p[0] | (u32)b->p[1] << 8 | (u32)b->p[2] << 16 | (u32)b->p[3] << 24; b->p += 4; b->left = 32; }
-        v = v << 1 | (b->word >> --b->left & 1);
-    }
-    return v;
+typedef struct { const u8 *p, *end; u64 word; u32 left; bool bad; } Bits; /* left: how many bits of "word" are still to come */
+static inline u32 bits(Bits *b, u32 n) { /* up to 32 */
+    if (b->left < n) { if (b->end - b->p < 4) { b->bad = true; b->left = 0; return 0; } b->word = b->word << 32 | (b->p[0] | (u32)b->p[1] << 8 | (u32)b->p[2] << 16 | (u32)b->p[3] << 24); b->p += 4; b->left += 32; }
+    b->left -= n; return (u32)(b->word >> b->left & ((1ull << n) - 1));
 }
 static u32 number(Bits *b) { u32 v = 1; do v = v << 1 | bits(b, 1); while (bits(b, 1)); return v; }
 size_t wf_unpack(const u8 *d, const u8 *end, u8 *o, size_t cap) {
@@ -29,7 +26,8 @@ size_t wf_unpack(const u8 *d, const u8 *end, u8 *o, size_t cap) {
             back = k; len = bits(&b, 2) + 2;
         }
         if (!back || back > n) break;
-        for (; len && n < cap; len--, n++) o[n] = o[n - back];
+        if (len > cap - n) len = (u32)(cap - n);
+        u8 *to = o + n; const u8 *from = to - back; n += len; while (len--) *to++ = *from++; /* may overlap */
     }
     return n;
 }

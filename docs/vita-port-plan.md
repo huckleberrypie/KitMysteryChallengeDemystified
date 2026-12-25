@@ -46,7 +46,7 @@ The [profiler](profiling.md) ran four times on 2026-12-25, for 26 minutes in all
 
 The time of the graphics chip contains waiting for the screen, see [profiling.md](profiling.md#what-to-keep-in-mind). It gets longer when the processor is ready earlier.
 
-What is left are the stops when Kit enters another place, 0.2 to 0.5 seconds. Nearly half of that is reading, the rest is unpacking textures and models.
+The longest stops left were those when Kit enters another place. The [seventh round](#entering-a-place) is about them.
 
 **First round.** The steady work was fine then, except for the credits. What disturbed were single long frames:
 
@@ -166,6 +166,43 @@ The points take 0.5 MB more memory there. A clip is prepared when it is first sh
 
 **The first version tore the figures apart on the console**, but not in Vita3K. The shader makes a whole number out of the number of a bone, and had added a half to it first. A PC and Vita3K cut off what follows the point. The chip of the Vita rounds to the nearest number, and took the next bone for every odd one. Now a quarter is added, which is right both ways. With rounding built into the emulator's translation of the shader, Vita3K showed the same torn figures as the console, and whole ones after the change. The console compiled the corrected version as well, and what it made is now in the package.
 
+### Entering a place
+
+**Seventh round.** On the console, the game stood still for 0.2 to 0.75 seconds whenever Kit entered a place. This is the longest frame each time, from the sixth and seventh recording:
+
+| Place | First visit | of that, reading | Later visits |
+|---|---|---|---|
+| Meme Plaza, a sample package | 759 ms | 431 ms | 509 ms |
+| Front Yard | 640 ms | 354 ms | 318 to 466 ms |
+| Backyard | 458 ms | 168 ms | 329 ms |
+| Attic | 223 to 254 ms | 70 to 92 ms | the same |
+| Hallway | 206 to 238 ms | 64 to 87 ms | the same |
+
+| Reason | Change |
+|---|---|
+| A place was released when Kit left it, and loaded again when she came back | Places stay in memory as long as all models, textures and vertices together need at most 48 MB. After that, the one she left first goes first. All 24 places of a mystery need up to 44 MB. |
+| The memory card is slow, and a place has a hundred small files | A thread reads `FileSystem.pak` (9.7 MB) and up to 16 MB of packages into memory while the logos and the title are showing. What has not arrived yet is read as before. |
+| Unpacking took one bit at a time | It takes as many as it needs at once, in the archive and in zip files |
+| The format of a texture was looked up again for every pixel | Once for each texture. Decoding takes about a quarter of the time. |
+| The search for ceilings put every triangle into its place before it looked which way it faces | It looks first |
+| The memory of the scripts was cleared up all at once | A little in every tick |
+
+The emulator reads from the disk of a PC, so it shows only what the processor does. The longest frame in Vita3K:
+
+| Place | First visit, before | First visit, now | Later visits, before | Later visits, now |
+|---|---|---|---|---|
+| Hallway | 36 ms | 27 ms | 25 ms | no longer than any other frame |
+| Front Yard | 46 ms | 35 ms | 38 to 39 ms | the same |
+| Backyard | 81 ms | 73 ms | 46 ms | the same |
+| Attic | 27 ms | 19 ms | 26 to 32 ms | the same |
+| Living Room | 25 ms | 24 ms | 25 ms | the same |
+
+The first visit to the Backyard also prepares the chicken coop, see the fifth round. **None of this has been measured on a console yet.** When all is read, the next file that the game asks for adds a line to the log: `read ahead: 1 files, 9.7 MB in … s`. How long that takes on a memory card is not known yet.
+
+`start.c` switches both on with `sys.keep`. On a PC they are off, because files are fast there; `--keep 48` switches them on for tests.
+
+Tried and left out: making the smaller versions of textures four bytes at a time in `gl.c`. That work takes only 0.1 ms for a place. The waiting for the graphics chip around it takes longer in Vita3K, but that says nothing about the console.
+
 ### The blur behind the title
 
 Without a shader of its own for it, the Vita has to blur by drawing a picture many times over itself. It did so with 14 layers, and once more over the whole window. Now the place is made four times smaller first, blurred there, and stretched over the window once. Beside the old picture, no difference can be seen.
@@ -247,6 +284,8 @@ Time on the PC (Ryzen 5 5600, one core) for two frames and one logic tick. The V
 | Pictures of the interface | up to 4 MB | the same |
 
 While a place is loading, the last one is still in memory, so both count for a moment. Then everything that only the last place needed is released. Kit and people who are in both places stay loaded.
+
+Since the [seventh round](#entering-a-place), places stay loaded on the Vita, up to 48 MB for models, textures and vertices together. Textures and vertices are in the memory of the graphics chip. The archive takes 9.7 MB of the 128 MB for the program, and packages up to 16 MB more.
 
 Before, nothing was ever released, and each model file took at least 1 MB. All 174 models took 189 MB, more than the 128 MB that a program gets on the Vita by default.
 

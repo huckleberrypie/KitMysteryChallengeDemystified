@@ -64,10 +64,10 @@ static void static_mesh(Rd *r, Node *n) {
             for (int k = 0; k < 3; k++) v->c[k] = (u8)(((col >> (5 * k)) & 31) * 255 / 31);
             v->c[3] = 255;
             Bounds *b = &n->boxes[gr->at + i / BOX_CORNERS]; if (i % BOX_CORNERS == 0) { nbox++; b->lo = b->hi = v->p; }
-            b->lo = V3(fminf(b->lo.x, v->p.x), fminf(b->lo.y, v->p.y), fminf(b->lo.z, v->p.z)); b->hi = V3(fmaxf(b->hi.x, v->p.x), fmaxf(b->hi.y, v->p.y), fmaxf(b->hi.z, v->p.z));
+            b->lo = V3(minf(b->lo.x, v->p.x), minf(b->lo.y, v->p.y), minf(b->lo.z, v->p.z)); b->hi = V3(maxf(b->hi.x, v->p.x), maxf(b->hi.y, v->p.y), maxf(b->hi.z, v->p.z));
         }
         for (int i = gr->at; i < nbox; i++) {
-            const Bounds *b = &n->boxes[i]; n->lo = V3(fminf(n->lo.x, b->lo.x), fminf(n->lo.y, b->lo.y), fminf(n->lo.z, b->lo.z)); n->hi = V3(fmaxf(n->hi.x, b->hi.x), fmaxf(n->hi.y, b->hi.y), fmaxf(n->hi.z, b->hi.z));
+            const Bounds *b = &n->boxes[i]; n->lo = V3(minf(n->lo.x, b->lo.x), minf(n->lo.y, b->lo.y), minf(n->lo.z, b->lo.z)); n->hi = V3(maxf(n->hi.x, b->hi.x), maxf(n->hi.y, b->hi.y), maxf(n->hi.z, b->hi.z));
         }
     }
 }
@@ -85,7 +85,7 @@ static void skin_mesh(Rd *r, Node *n) {
             SkinRec *k = &recs[used++]; s32 ix = (s32)r32(r); k->vert = ix < 0 ? ~ix : ix;
             v3 p = rv3(r); float w = rfx(r);
             k->p = V3(p.x * sc.x, p.y * sc.y, p.z * sc.z); k->w = w * sc.x;
-            if (k->w > 1e-4f) { const v3 q = mul(k->p, 1 / k->w); lo = V3(fminf(lo.x, q.x), fminf(lo.y, q.y), fminf(lo.z, q.z)); hi = V3(fmaxf(hi.x, q.x), fmaxf(hi.y, q.y), fmaxf(hi.z, q.z)); }
+            if (k->w > 1e-4f) { const v3 q = mul(k->p, 1 / k->w); lo = V3(minf(lo.x, q.x), minf(lo.y, q.y), minf(lo.z, q.z)); hi = V3(maxf(hi.x, q.x), maxf(hi.y, q.y), maxf(hi.z, q.z)); }
         }
         if (lo.x <= hi.x) { sb->mid = mul(add(lo, hi), 0.5f); sb->half = mul(sub(hi, lo), 0.5f); } else sb->half.x = -1; /* holds nothing */
     }
@@ -212,8 +212,13 @@ Model *dss_load(const char *dir, const char *file) {
     for (int i = 0; i < ncache; i++) if (!SDL_strcasecmp(cache[i]->dir, dir) && !SDL_strcasecmp(cache[i]->file, file)) return cache[i];
     const int was = prof(P_LOADING); Model *m = load(dir, file); prof(was); return m;
 }
-void dss_sweep(void (*gone)(Model *)) {
-    for (int i = ncache; i--;) if (!cache[i]->users) { Model *m = cache[i]; cache[i] = cache[--ncache]; dss_bytes -= m->bytes; if (gone) gone(m); model_free(m); }
+static u32 leavings;
+void dss_sweep(void (*gone)(Model *), bool (*enough)(void)) {
+    while (!enough || !enough()) {
+        int k = -1; for (int i = 0; i < ncache; i++) if (!cache[i]->users && (k < 0 || cache[i]->left < cache[k]->left)) k = i;
+        if (k < 0) break;
+        Model *m = cache[k]; cache[k] = cache[--ncache]; dss_bytes -= m->bytes; if (gone) gone(m); model_free(m);
+    }
     dss_count = ncache;
 }
 
@@ -341,7 +346,7 @@ void scene_init(Scene *s, const Model *m) {
         }
     }
 }
-void scene_free(Scene *s) { if (s->model) ((Model *)s->model)->users--; free(s->flags); free(s->vis); free(s->world); memset(s, 0, sizeof *s); }
+void scene_free(Scene *s) { Model *m = (Model *)s->model; if (m && !--m->users) m->left = ++leavings; free(s->flags); free(s->vis); free(s->world); memset(s, 0, sizeof *s); }
 void scene_mark(Scene *s, int id, u8 set, u8 clear) { if (id) s->flags[id] = (u8)((s->flags[id] | set) & ~clear); }
 
 /* ---- rays ---- */

@@ -25,8 +25,8 @@ static float breadth(Scene *s) {
     v3 lo, hi; scene_eval(s, 0); scene_bounds(s, &lo, &hi);
     for (int r = 0; r < s->model->nrender; r++) {
         int id = s->model->render[r]; const Node *sh = &s->model->nodes[s->model->nodes[id].shape]; if (sh->type != 0x74 || !(s->vis[id] & NF_DRAW)) continue;
-        v3 *p = malloc(sizeof *p * 2 * (size_t)(sh->ncorner + 1)); scene_skin(s, sh, p, p + sh->ncorner);
-        for (int i = 0; i < sh->ncorner; i++) { lo.x = fminf(lo.x, p[i].x); lo.y = fminf(lo.y, p[i].y); hi.x = fmaxf(hi.x, p[i].x); hi.y = fmaxf(hi.y, p[i].y); }
+        v3 *p = malloc(sizeof *p * 2 * (size_t)(sh->nskin + 1)); scene_skin(s, sh, p, p + sh->nskin);
+        for (int i = 0; i < sh->nvert; i++) { const v3 v = p[sh->point[i]]; lo.x = fminf(lo.x, v.x); lo.y = fminf(lo.y, v.y); hi.x = fmaxf(hi.x, v.x); hi.y = fmaxf(hi.y, v.y); }
         free(p);
     }
     return hi.x < lo.x ? 0 : (hi.x - lo.x + hi.y - lo.y) / 2;
@@ -785,7 +785,7 @@ static int skins(Actor *a, int clip, SkinPose *out, PoseBuf (*buf)[2], int side)
     const int was = prof(P_ANIMATION); const Scene *s = &a->anims[clip].scene; const Model *m = s->model; int n = 0;
     for (int i = 0; i < m->nrender && n < 2; i++) {
         const Node *sh = &m->nodes[m->nodes[m->render[i]].shape]; if (sh->type != 0x74 || !(s->vis[m->render[i]] & NF_DRAW)) continue;
-        PoseBuf *b = &buf[n][side]; if (sh->ncorner > b->cap) { b->cap = sh->ncorner; b->pos = realloc(b->pos, sizeof(v3) * (size_t)b->cap); b->nrm = realloc(b->nrm, sizeof(v3) * (size_t)b->cap); }
+        PoseBuf *b = &buf[n][side]; if (sh->nskin > b->cap) { b->cap = sh->nskin; b->pos = realloc(b->pos, sizeof(v3) * (size_t)b->cap); b->nrm = realloc(b->nrm, sizeof(v3) * (size_t)b->cap); }
         scene_skin(s, sh, b->pos, b->nrm); out[n++] = (SkinPose){ m->render[i], b->pos, b->nrm };
     }
     prof(was); return n;
@@ -802,6 +802,7 @@ static int cut_off(const Vert *in, int n, Vert *out, bool along, bool upper) {
     }
     return k;
 }
+static bool apart(v3 lo, v3 hi, v3 lo2, v3 hi2) { return lo2.x > hi.x || lo2.y > hi.y || lo2.z > hi.z || hi2.x < lo.x || hi2.y < lo.y || hi2.z < lo.z; } /* two boxes */
 /* Whether three points lie on the outer side of one face of a box */
 static bool outside(v3 lo, v3 hi, v3 a, v3 b, v3 c) {
     return (a.x < lo.x && b.x < lo.x && c.x < lo.x) || (a.y < lo.y && b.y < lo.y && c.y < lo.y) || (a.z < lo.z && b.z < lo.z && c.z < lo.z)
@@ -819,11 +820,12 @@ static void draw_shadow(const Actor *a, v3 at, float alpha) {
         /* The space around the feet as a box in the space of the mesh: cheaper than moving every triangle into the world */
         const m34 *o = &s->world[id], b = m_inv(o); const float z = (above + below) / 2; v3 c = m_pt(&b, V3(at.x, at.y, at.z + above - z));
         v3 h = V3(r * (fabsf(b.x.x) + fabsf(b.y.x)) + z * fabsf(b.z.x), r * (fabsf(b.x.y) + fabsf(b.y.y)) + z * fabsf(b.z.y), r * (fabsf(b.x.z) + fabsf(b.y.z)) + z * fabsf(b.z.z)), lo = sub(c, h), hi = add(c, h);
-        if (sh->lo.x > hi.x || sh->lo.y > hi.y || sh->lo.z > hi.z || sh->hi.x < lo.x || sh->hi.y < lo.y || sh->hi.z < lo.z) continue;
+        if (apart(lo, hi, sh->lo, sh->hi)) continue;
         float side = dot(cross(o->x, o->y), o->z) < 0 ? -1.f : 1.f; /* a mirrored matrix flips the front */
         for (int g = 0; g < sh->ngroup; g++) {
             const Group *gr = &sh->groups[g]; if (!gr->count || gfx_see_through(m, dss_material(m, nd->mat, gr->mat, s->time))) continue;
             for (int i = gr->first; i + 2 < gr->first + gr->count; i += 3) {
+                const Bounds *bx = &sh->boxes[gr->at + (i - gr->first) / BOX_CORNERS]; if ((i - gr->first) % BOX_CORNERS == 0 && apart(lo, hi, bx->lo, bx->hi)) { i += BOX_CORNERS - 3; continue; }
                 const Vert *t = &sh->verts[i]; if (outside(lo, hi, t[0].p, t[1].p, t[2].p)) continue;
                 Vert p[2][10]; int q = 3; v3 x[3]; for (int j = 0; j < 3; j++) x[j] = m_pt(o, t[j].p);
                 v3 up = cross(sub(x[1], x[0]), sub(x[2], x[0])); if (up.z * side < 0.35f * len(up)) continue; /* walls and ceilings */
@@ -851,10 +853,10 @@ static void draw_actor(int i, float alpha) {
         const int k = skins(a, a->old, q, &pose_buf[i * 2], 1); const float s = (float)(f * f * (3 - 2 * f));
         for (int j = 0; j < n && j < k; j++) {
             const Node *x = &mn->nodes[mn->nodes[p[j].node].shape], *y = &mo->nodes[mo->nodes[q[j].node].shape]; if (!dss_same_skin(x, y)) continue;
-            for (int v = 0; v < x->ncorner; v++) { p[j].pos[v] = mix(q[j].pos[v], p[j].pos[v], s); p[j].nrm[v] = norm(mix(q[j].nrm[v], p[j].nrm[v], s)); }
+            for (int v = 0; v < x->nskin; v++) { p[j].pos[v] = mix(q[j].pos[v], p[j].pos[v], s); p[j].nrm[v] = norm(mix(q[j].nrm[v], p[j].nrm[v], s)); }
         }
     }
-    if (G.trace && a == cam_actor && n) { v3 v = p[0].pos[G.trace], c = G.view.eye; printf("frame %.5f %d  %.5f %.5f %.5f  %.5f %.5f %.5f  %.5f %.5f %.5f %s\n", rt, G.tick, m.t.x, m.t.y, m.t.z, c.x, c.y, c.z, v.x, v.y, v.z, a->anims[a->cur].name); }
+    if (G.trace && a == cam_actor && n) { v3 v = p[0].pos[mn->nodes[mn->nodes[p[0].node].shape].corner[G.trace]], c = G.view.eye; printf("frame %.5f %d  %.5f %.5f %.5f  %.5f %.5f %.5f  %.5f %.5f %.5f %s\n", rt, G.tick, m.t.x, m.t.y, m.t.z, c.x, c.y, c.z, v.x, v.y, v.z, a->anims[a->cur].name); }
     gfx_scene(&a->anims[a->cur].scene, &m, p, n, NULL, alpha);
 }
 

@@ -77,11 +77,12 @@ static void set_matrix(GLint i, GLsizei n, GLboolean turned, const GLfloat *m) {
 
 /* A buffer that stays (a model) goes to the graphics chip once, with the colours that its corners bring. Most of a place is drawn like that, without any work
    for the processor. What the light needs stays here: the normals, the same colours again, and room for those that come out.
-   A buffer for one frame is only remembered. gfx.c leaves the data alone until it has drawn it. */
+   A buffer for one frame is only remembered. gfx.c leaves the data alone until it has drawn it.
+   An index list, which people and animals have, always stays, and the chip reads it from there. */
 typedef struct { float x, y, z, u, v; } Place;
 typedef struct { Place p; u8 c[4]; } Corner;
 typedef struct { GLuint gl; s16 (*normal)[4]; u8 (*own)[4], (*lit)[4]; const void *data; bool used; } Buf; /* own and lit are in the same block as normal */
-static Buf *bufs; static int nbuf; static Buf *bound;
+static Buf *bufs; static int nbuf; static Buf *bound; static GLuint bound_index;
 static const void *streams; /* where the chip gets its corners at the moment, see attributes() */
 
 static void gen_buffers(GLsizei n, GLuint *id) {
@@ -93,9 +94,10 @@ static void gen_buffers(GLsizei n, GLuint *id) {
     }
 }
 static void delete_buffers(GLsizei n, const GLuint *id) { streams = NULL; for (; n--; id++) if (*id) { Buf *b = &bufs[*id - 1]; if (b->gl) glDeleteBuffers(1, &b->gl); free(b->normal); *b = (Buf){ 0 }; if (bound == b) bound = NULL; } }
-static void bind_buffer(GLenum target, GLuint id) { (void)target; bound = id ? &bufs[id - 1] : NULL; }
+static void bind_buffer(GLenum target, GLuint id) { if (target == GL_ELEMENT_ARRAY_BUFFER) bound_index = id; else bound = id ? &bufs[id - 1] : NULL; }
 static void buffer_data(GLenum target, GLsizeiptr size, const void *data, GLenum usage) {
-    (void)target; if (usage != GL_STATIC_DRAW) { bound->data = data; return; }
+    if (target == GL_ELEMENT_ARRAY_BUFFER) { GLuint *gl = &bufs[bound_index - 1].gl; if (!*gl) glGenBuffers(1, gl); glBindBuffer(target, *gl); glBufferData(target, size, data, usage); return; }
+    if (usage != GL_STATIC_DRAW) { bound->data = data; return; }
     const Vert *v = data; const int n = (int)((size_t)size / sizeof *v), room = n + 8; Corner *p = malloc(sizeof *p * (size_t)(n + 1)); /* + 8: light_static() works on 8 at once */
     free(bound->normal); bound->normal = calloc((size_t)room, 16); bound->own = (u8 (*)[4])(bound->normal + room); bound->lit = bound->own + room; streams = NULL;
     for (int i = 0; i < n; i++) {
@@ -178,10 +180,13 @@ static int attributes(const Buf *b, bool own, int first) {
     glBindBuffer(GL_ARRAY_BUFFER, 0); if (!stays) glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 4, b->lit + first);
     return stays ? first : 0;
 }
+static GLsizei elements; static const void *element; /* how many numbers of the index list the drawing takes, and from where; 0: it goes without one */
 /* These shaders want the matrix by rows, and gfx.c has it by columns. */
 static void draw(const Program *p, const float matrix[16], GLenum mode, int first, int n) {
     float rows[16]; for (int i = 0; i < 16; i++) rows[i] = matrix[i % 4 * 4 + i / 4];
-    glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows); glDrawArrays(mode, first, n); measure_drawn();
+    glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows);
+    if (elements) { glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, bufs[bound_index - 1].gl); glDrawRangeElements(mode, 0, (GLuint)n - 1, elements, GL_UNSIGNED_SHORT, element); } else glDrawArrays(mode, first, n);
+    measure_drawn();
 }
 
 static u8 byte(float v) { return (u8)(clampf(v, 0, 1) * 255 + 0.5f); }
@@ -271,6 +276,10 @@ static void draw_arrays(GLenum mode, GLint first, GLsizei n) {
     if (n < 1) return;
     switch (in_use) { case SCENE: draw_scene(mode, first, n); break; case FLAT: draw_flat(mode, first, n); break; case BLUR: draw_blur(mode, first, n); break; default: break; }
 }
+static void draw_elements(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *at, GLint base) { /* the n points from "base" on; only scenes draw like this */
+    (void)start; (void)type; if (count < 1 || in_use != SCENE) return;
+    elements = count; element = at; draw_scene(mode, base, (int)end + 1); elements = 0;
+}
 
 /* ---- the rest ---- */
 
@@ -291,7 +300,7 @@ static const struct { const char *name; void *f; } FUNCTIONS[] = {
     { "glAttachShader", attach_shader }, { "glLinkProgram", link_nothing }, { "glGetProgramiv", it_worked }, { "glGetProgramInfoLog", no_log }, { "glUseProgram", use_program }, { "glBindAttribLocation", bind_attribute },
     { "glGetUniformLocation", value_place }, { "glUniform1i", set_1i }, { "glUniform1f", set_1f }, { "glUniform2f", set_2f }, { "glUniform3f", set_3f }, { "glUniform4f", set_4f }, { "glUniformMatrix4fv", set_matrix },
     { "glGenBuffers", gen_buffers }, { "glDeleteBuffers", delete_buffers }, { "glBindBuffer", bind_buffer }, { "glBufferData", buffer_data }, { "glBufferSubData", glBufferSubData }, { "glGenVertexArrays", gen_arrays }, { "glBindVertexArray", bind_array },
-    { "glEnableVertexAttribArray", attribute_switch }, { "glDisableVertexAttribArray", attribute_switch }, { "glVertexAttribPointer", attribute_place }, { "glDrawArrays", draw_arrays },
+    { "glEnableVertexAttribArray", attribute_switch }, { "glDisableVertexAttribArray", attribute_switch }, { "glVertexAttribPointer", attribute_place }, { "glDrawArrays", draw_arrays }, { "glDrawRangeElementsBaseVertex", draw_elements },
     { "glBindTexture", bind_texture }, { "glTexImage2D", tex_image }, { "glTexSubImage2D", tex_part }, { "glGenerateMipmap", generate_mipmap }, { "glDepthMask", depth_mask }, { "glEnable", enable }, { "glDisable", disable }, { "glReadPixels", read_pixels },
     { "glGenQueries", gen_timers }, { "glBeginQuery", begin_timer }, { "glEndQuery", end_timer }, { "glGetQueryObjectiv", timer_done }, { "glGetQueryObjectui64v", timer_result }, /* measure.c */
     { "glClear", clear }, { "glBindFramebuffer", bind_framebuffer }, { "glViewport", viewport }, { "glRenderbufferStorage", renderbuffer_storage },

@@ -16,7 +16,7 @@
     X(PFNGLGENBUFFERSPROC, GenBuffers) X(PFNGLBINDBUFFERPROC, BindBuffer) X(PFNGLBUFFERDATAPROC, BufferData) \
     X(PFNGLGENVERTEXARRAYSPROC, GenVertexArrays) X(PFNGLBINDVERTEXARRAYPROC, BindVertexArray) \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, EnableVertexAttribArray) X(PFNGLVERTEXATTRIBPOINTERPROC, VertexAttribPointer) \
-    X(PFNGLGENERATEMIPMAPPROC, GenerateMipmap) X(PFNGLDELETEBUFFERSPROC, DeleteBuffers) X(PFNGLBUFFERSUBDATAPROC, BufferSubData) \
+    X(PFNGLDRAWRANGEELEMENTSBASEVERTEXPROC, DrawRangeElementsBaseVertex) X(PFNGLGENERATEMIPMAPPROC, GenerateMipmap) X(PFNGLDELETEBUFFERSPROC, DeleteBuffers) X(PFNGLBUFFERSUBDATAPROC, BufferSubData) \
     X(PFNGLGENFRAMEBUFFERSPROC, GenFramebuffers) X(PFNGLBINDFRAMEBUFFERPROC, BindFramebuffer) X(PFNGLFRAMEBUFFERTEXTURE2DPROC, FramebufferTexture2D) X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, CheckFramebufferStatus) \
     X(PFNGLDELETEFRAMEBUFFERSPROC, DeleteFramebuffers) X(PFNGLGENRENDERBUFFERSPROC, GenRenderbuffers) X(PFNGLBINDRENDERBUFFERPROC, BindRenderbuffer) X(PFNGLRENDERBUFFERSTORAGEPROC, RenderbufferStorage) \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, FramebufferRenderbuffer) X(PFNGLDELETERENDERBUFFERSPROC, DeleteRenderbuffers) \
@@ -204,6 +204,7 @@ static const TexEnt *tex_of(const Model *m, Node *mat) {
 }
 static void model_gone(Model *m) {
     if (m->vbo) { DeleteBuffers(1, &m->vbo); gfx_buf_bytes -= sizeof(Vert) * (size_t)m->nstatic; }
+    if (m->ibo) { DeleteBuffers(1, &m->ibo); gfx_buf_bytes -= sizeof(u16) * (size_t)m->nindex; }
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].texid) { TexEnt *e = &tex[m->nodes[i].texid - 1]; if (!--e->users) gfx_texture_free(e->t); }
 }
 void gfx_sweep(void) { dss_sweep(model_gone); }
@@ -283,9 +284,15 @@ static void upload(Model *m) {
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].nvert && m->nodes[i].type != 0x74) memcpy(v + m->nodes[i].vbase, m->nodes[i].verts, sizeof *v * (size_t)m->nodes[i].nvert);
     GenBuffers(1, &m->vbo); BindBuffer(GL_ARRAY_BUFFER, m->vbo); BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sizeof *v * (size_t)n), v, GL_STATIC_DRAW);
     m->nstatic = n; gfx_buf_bytes += sizeof *v * (size_t)n; free(v);
+
+    u16 *x = NULL; n = 0; for (int i = 1; i <= m->n; i++) n += m->nodes[i].ncorner;
+    if (!n) return;
+    x = malloc(sizeof *x * (size_t)n); m->nindex = n; n = 0; gfx_buf_bytes += sizeof *x * (size_t)m->nindex;
+    for (int i = 1; i <= m->n; i++) { Node *k = &m->nodes[i]; if (k->ncorner) { k->vbase = n; memcpy(x + n, k->index, sizeof *x * (size_t)k->ncorner); n += k->ncorner; } }
+    BindVertexArray(vao); GenBuffers(1, &m->ibo); BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m->ibo); BufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(sizeof *x * (size_t)n), x, GL_STATIC_DRAW); free(x);
 }
 
-typedef struct { u32 vbo; int first, count; GLuint tex; m44 w; v3 light, dif, amb; int mode; Col over; float alpha, depth; bool decal; } Draw;
+typedef struct { u32 vbo, ibo; int first, count, at, points; GLuint tex; m44 w; v3 light, dif, amb; int mode; Col over; float alpha, depth; bool decal; } Draw;
 static Draw *queue; static int nqueue, capqueue;
 static Vert *dyn; static int ndyn, capdyn;
 static Draw *queued(const Draw *d) { if (nqueue == capqueue) { capqueue = capqueue ? capqueue * 2 : 1024; queue = realloc(queue, sizeof *queue * (size_t)capqueue); } queue[nqueue] = *d; return &queue[nqueue++]; }
@@ -293,13 +300,17 @@ static void more_dyn(int n) { if (ndyn + n > capdyn) { capdyn = (ndyn + n) * 2; 
 
 static v3 bgr(u32 c) { return V3((float)(c & 31) / 31.f, (float)((c >> 5) & 31) / 31.f, (float)((c >> 10) & 31) / 31.f); }
 
-static GLuint bound_vbo;
+static GLuint bound_vbo, bound_ibo;
 static void submit(const Draw *d) {
     GLuint b = d->vbo ? d->vbo : vbo_dyn; if (b != bound_vbo) { BindBuffer(GL_ARRAY_BUFFER, b); attrs3(0); bound_vbo = b; }
     BindTexture(GL_TEXTURE_2D, d->tex); UniformMatrix4fv(uW, 1, GL_FALSE, d->w.m); Uniform3f(uL, d->light.x, d->light.y, d->light.z);
     Uniform3f(uDif, d->dif.x, d->dif.y, d->dif.z); Uniform3f(uAmb, d->amb.x, d->amb.y, d->amb.z); Uniform1i(uMode, d->mode);
     Uniform4f(uOver, d->over.r, d->over.g, d->over.b, d->over.a);
-    DrawArrays(GL_TRIANGLES, d->first, d->count); gfx_draws++; gfx_tris += d->count / 3;
+    if (d->ibo) { /* first is a place in the index list, and at the first of the points that it counts from */
+        if (d->ibo != bound_ibo) { BindBuffer(GL_ELEMENT_ARRAY_BUFFER, d->ibo); bound_ibo = d->ibo; }
+        DrawRangeElementsBaseVertex(GL_TRIANGLES, 0, (GLuint)d->points - 1, d->count, GL_UNSIGNED_SHORT, (void *)(sizeof(u16) * (size_t)d->first), d->at);
+    } else DrawArrays(GL_TRIANGLES, d->first, d->count);
+    gfx_draws++; gfx_tris += d->count / 3;
 }
 
 /* Draws are queued, so that translucent surfaces can go last, from back to front. What lies outside the view is not drawn, but it does ask for its textures:
@@ -316,9 +327,9 @@ void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int npose
         if (sh->type == 0x74) {
             const SkinPose *sp = NULL; for (int i = 0; i < nposes; i++) if (poses[i].node == id) sp = &poses[i];
             if (!poses) continue;
-            seen = sp != NULL; if (seen) more_dyn(sh->ncorner);
-            for (int i = 0; seen && i < sh->ncorner; i++) { Vert *v = &dyn[ndyn++]; *v = sh->verts[i]; v->p = sp->pos[i]; v->n = sp->nrm[i]; }
-            w = *root; mid = V3(0, 0, 1);
+            seen = sp != NULL; if (seen) more_dyn(sh->nvert);
+            for (int i = 0; seen && i < sh->nvert; i++) { Vert *v = &dyn[ndyn++]; const int k = sh->point[i]; *v = sh->verts[i]; v->p = sp->pos[k]; v->n = sp->nrm[k]; }
+            w = *root; mid = V3(0, 0, 1); d.ibo = m->ibo;
         } else {
             w = m_mul(root, &s->world[id]); seen = gfx_in_view(&w, sh->lo, sh->hi); d.vbo = m->vbo; base = sh->vbase; mid = mul(add(sh->lo, sh->hi), 0.5f);
         }
@@ -331,7 +342,7 @@ void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int npose
         for (int g = 0; g < sh->ngroup; g++) {
             const Group *gr = &sh->groups[g]; const Node *mt = dss_material(m, n->mat, gr->mat, s->time); bool trans = alpha < 1;
             if (!gr->count) continue;
-            d.first = base + gr->first; d.count = gr->count; d.mode = 0;
+            d.first = base + gr->first; d.count = gr->count; d.mode = 0; if (d.ibo) { d.first = sh->vbase + gr->first; d.at = base + gr->at; d.points = gr->points; }
             if (mt->type == 0x92) {
                 const TexEnt *e = tex_of(m, &m->nodes[mt - m->nodes]); d.tex = e->t.id; trans |= e->trans;
                 d.dif = bgr(mt->difamb); d.amb = bgr(mt->difamb >> 16); if (sh->type == 0x70) d.mode = 1;
@@ -360,7 +371,7 @@ void gfx_flush3d(void) {
     BindVertexArray(vao); UseProgram(prog); EnableVertexAttribArray(3); UniformMatrix4fv(uVP, 1, GL_FALSE, cam.vp.m);
     Enable(GL_DEPTH_TEST); DepthFunc(GL_LEQUAL); Enable(GL_CULL_FACE); CullFace(GL_BACK); Disable(GL_BLEND); DepthMask(GL_TRUE);
     BindBuffer(GL_ARRAY_BUFFER, vbo_dyn); BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sizeof *dyn * (size_t)ndyn), dyn, GL_STREAM_DRAW);
-    bound_vbo = 0; Uniform1f(uCut, 0.4f); Uniform1f(uAlpha, 1);
+    bound_vbo = bound_ibo = 0; Uniform1f(uCut, 0.4f); Uniform1f(uAlpha, 1);
     for (int i = 0; i < nqueue; i++) { if (queue[i].decal) nd++; else if (queue[i].depth == -1e9f) submit(&queue[i]); else ord[nt++] = &queue[i]; }
     if (nd) { /* after everything solid and before everything translucent; they hide nothing themselves */
         Enable(GL_BLEND); BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); Uniform1f(uCut, 0); DepthMask(GL_FALSE); Disable(GL_CULL_FACE); Enable(GL_POLYGON_OFFSET_FILL); PolygonOffset(-1, -2);

@@ -29,7 +29,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 
 ### Measured on a real console
 
-The [profiler](profiling.md) ran three times on 2026-12-25, for 22 minutes in all: with the first version, and after each of the two rounds of changes below. **Every place of the story runs at 60 frames per second now.** At that rate, a frame has 16.7 ms. The numbers include about 1 ms for the profiler itself.
+The [profiler](profiling.md) ran four times on 2026-12-25, for 26 minutes in all: with the first version, and after each of the first three rounds of changes below. The table shows the second and the third time. **Every place of the story runs at 60 frames per second now.** At that rate, a frame has 16.7 ms. The numbers include about 1 ms for the profiler itself.
 
 | Place | Processor, second time | Processor, third time | of that, drawing the place | Graphics chip |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ What is left are the stops when Kit enters another place, 0.2 to 0.5 seconds. Ne
 | The light on the others called four functions of the C library for each corner | It is worked out for eight corners at once, with the vector unit of the processor. The colours are exactly the same: 10 million corners were compared. |
 | The compiler did not count on a C library, and called functions to copy four bytes or for a square root | It is told what the console has |
 
-**Third round, not measured on a console yet.** The first three measurements drew everything in a place, also what is behind the camera. Now the game leaves out what lies outside the view: every mesh of the place on its own, every person and animal before their mesh is put onto the bones, and every shadow. The bones still move, because taps and collisions need them. Textures are loaded as early as before, so nothing stops when the camera turns.
+**Third round.** The first three measurements drew everything in a place, also what is behind the camera. Now the game leaves out what lies outside the view: every mesh of the place on its own, every person and animal before their mesh is put onto the bones, and every shadow. The bones still move, because taps and collisions need them. Textures are loaded as early as before, so nothing stops when the camera turns.
 
 | While the camera turns and Kit walks about | Before | Now |
 |---|---|---|
@@ -77,6 +77,23 @@ What is left are the stops when Kit enters another place, 0.2 to 0.5 seconds. Ne
 | Drawing the dining room in Vita3K, mean of four directions | 1.3 ms | 0.8 ms |
 
 Only the ratio counts in the last two lines, a console takes longer. The frame does not get faster where everything is in front of the camera.
+
+The console confirmed it. Means of all seconds in a place without loading, third and fourth measurement:
+
+| Place | Processor before | Now | of that, drawing the place | Draw calls |
+|---|---|---|---|---|
+| Front Yard | 11.1 ms | 7.4 ms | 5.7, now 3.4 ms | 244, now 124 |
+| Hallway | 7.2 ms | 6.0 ms | 3.3, now 2.2 ms | 260, now 109 |
+| Main menu | 6.9 ms | 5.6 ms | 2.3, now 0.9 ms | 175, now 56 |
+
+**Fourth round, not measured on a console yet.** The fourth measurement also had two sample packages as a worst case: Meme Plaza, an open place where Kit and ten others can be in view at once, and the detective outfit, which has 4.5 times as many triangles as Kit's own. With a view over the whole plaza it was too much: 18.6 ms and 53 frames per second, and with the outfit 25 ms and 40 frames. There were only about 85 draw calls. The time went elsewhere:
+
+| Reason | Change | Count in the plaza, one frame |
+|---|---|---|
+| Three corners were moved, lit and copied for every triangle of a person, although most triangles share theirs with others. The outfit alone took 6 ms. | Each point is done once. A list that stays in the memory of the graphics chip says which triangles use it. | 10,560 corners, now 3,205 points; with the outfit 14,907, now 4,292 |
+| A shadow looked at every triangle of each mesh around the feet. The meshes of the plaza are large. | Every 8 triangles of a mesh have a box around them, and a shadow leaves out the boxes that are too far away | 21,114 triangles, now 1,526 and 2,642 boxes |
+
+Both help every place with people in it, on every system. In Vita3K, moving and drawing the plaza takes 0.8 instead of 1.1 ms, and the game needs 8.8 instead of 11.1 MB there. The pictures are the same.
 
 Reading in 16 blocks of 8 KB instead of 4 of 32 KB was tried as well. It should have been faster, but took 7 % longer in the five places that were entered both times, so the larger blocks are back.
 

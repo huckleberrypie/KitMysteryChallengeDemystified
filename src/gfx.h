@@ -4,7 +4,7 @@
 #include "dss.h"
 
 typedef struct { m44 proj, view, vp; v3 eye, right, up, back; float px, py, znear, zfar; } Cam;
-typedef struct { int node; v3 *pos, *nrm; } SkinPose; /* corner order, scene space */
+typedef struct { int node; v3 *pos, *nrm; } SkinPose; /* of every skin vertex, scene space */
 typedef struct { float r, g, b, a; } Col;
 typedef struct { u32 id; int w, h; bool exact; } Tex; /* exact: see gfx_texture_exact */
 

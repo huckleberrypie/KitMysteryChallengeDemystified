@@ -49,9 +49,9 @@ static void static_mesh(Rd *r, Node *n) {
     for (int g = 0; g < ng; g++) { r8(r); int c = r16(r); cap += c; if (!need(r, (size_t)(c * words * 4))) return; r->p += c * words * 4; }
     r->p = save;
     n->verts = grab(r, sizeof(Vert) * (size_t)cap + 1);
-    n->lo = V3(1e9f, 1e9f, 1e9f); n->hi = V3(-1e9f, -1e9f, -1e9f);
+    n->lo = V3(1e9f, 1e9f, 1e9f); n->hi = V3(-1e9f, -1e9f, -1e9f); int nbox = 0; n->boxes = grab(r, sizeof(Bounds) * (size_t)(cap / BOX_CORNERS + ng) + 1);
     for (int g = 0; g < ng; g++) {
-        Group *gr = &n->groups[g]; gr->mat = r8(r); gr->count = r16(r); gr->first = n->nvert;
+        Group *gr = &n->groups[g]; gr->mat = r8(r); gr->count = r16(r); gr->first = n->nvert; gr->at = nbox;
         for (int i = 0; i < gr->count; i++) {
             Vert *v = &n->verts[n->nvert++];
             u32 p = r32(r), uv = 0, nr, col = 0xffff;
@@ -63,8 +63,11 @@ static void static_mesh(Rd *r, Node *n) {
             v->u = (float)(s16)uv / 256.f; v->v = (float)(s16)(uv >> 16) / 256.f;
             for (int k = 0; k < 3; k++) v->c[k] = (u8)(((col >> (5 * k)) & 31) * 255 / 31);
             v->c[3] = 255;
-            n->lo = V3(fminf(n->lo.x, v->p.x), fminf(n->lo.y, v->p.y), fminf(n->lo.z, v->p.z));
-            n->hi = V3(fmaxf(n->hi.x, v->p.x), fmaxf(n->hi.y, v->p.y), fmaxf(n->hi.z, v->p.z));
+            Bounds *b = &n->boxes[gr->at + i / BOX_CORNERS]; if (i % BOX_CORNERS == 0) { nbox++; b->lo = b->hi = v->p; }
+            b->lo = V3(fminf(b->lo.x, v->p.x), fminf(b->lo.y, v->p.y), fminf(b->lo.z, v->p.z)); b->hi = V3(fmaxf(b->hi.x, v->p.x), fmaxf(b->hi.y, v->p.y), fmaxf(b->hi.z, v->p.z));
+        }
+        for (int i = gr->at; i < nbox; i++) {
+            const Bounds *b = &n->boxes[i]; n->lo = V3(fminf(n->lo.x, b->lo.x), fminf(n->lo.y, b->lo.y), fminf(n->lo.z, b->lo.z)); n->hi = V3(fmaxf(n->hi.x, b->hi.x), fmaxf(n->hi.y, b->hi.y), fmaxf(n->hi.z, b->hi.z));
         }
     }
 }
@@ -92,25 +95,32 @@ static void skin_mesh(Rd *r, Node *n) {
     if (!need(r, (size_t)nuv * 4)) return;
     const u8 *uvs = r->p; r->p += nuv * 4;
     for (int i = 0; i < used; i++) if (n->recs[i].vert >= n->nskin) { r->bad = true; return; }
-    n->ngroup = r8(r); n->groups = grab(r, sizeof(Group) * (size_t)n->ngroup + 1);
-    const u8 *save = r->p; int total = 0;
-    for (int g = 0; g < n->ngroup; g++) { r8(r); int c = r16(r); total += c * 3; if (!need(r, (size_t)c * 12)) return; r->p += c * 12; }
-    r->p = save;
-    n->corner = grab(r, sizeof(int) * (size_t)total + 1); n->verts = grab(r, sizeof(Vert) * (size_t)total + 1); n->nvert = total;
-    for (int g = 0; g < n->ngroup; g++) {
-        Group *gr = &n->groups[g]; gr->mat = r8(r); int c = r16(r); gr->count = c * 3; gr->first = n->ncorner;
+    const u8 *save; int total = 0, ng = r8(r); save = r->p;
+    for (int g = 0; g < ng; g++) { r8(r); int c = r16(r); total += c * 3; if (!need(r, (size_t)c * 12)) return; r->p += c * 12; }
+    r->p = save; if (total && !n->nskin) { r->bad = true; return; }
+    enum { MOST = 65535 }; /* points of a group: more do not fit into an index */
+    n->groups = grab(r, sizeof(Group) * (size_t)(ng + total / (MOST - 2)) + 1); n->corner = grab(r, sizeof(u16) * (size_t)total + 1); n->index = grab(r, sizeof(u16) * (size_t)total + 1);
+    /* The points of a group are found through their skin vertex: "of" has the last one with it, "before" the one before that. */
+    static struct { Vert v; u16 skin; int before; } *made; static int cap_made; static int *of, cap_of; int np = 0;
+    if (total > cap_made) { cap_made = total; made = realloc(made, sizeof *made * (size_t)total); }
+    if (n->nskin > cap_of) { cap_of = n->nskin; of = realloc(of, sizeof *of * (size_t)cap_of); }
+    for (int g = 0; g < ng; g++) {
+        const int mat = r8(r), c = r16(r); Group *gr = NULL;
         for (int t = 0; t < c; t++) {
             int v[3], uv[3];
+            if (!gr || gr->points > MOST - 3) { gr = &n->groups[n->ngroup++]; *gr = (Group){ .mat = mat, .first = n->ncorner, .at = np }; memset(of, 255, sizeof *of * (size_t)n->nskin); }
             for (int k = 0; k < 3; k++) v[k] = r16(r);
             for (int k = 0; k < 3; k++) uv[k] = r16(r);
             for (int k = 0; k < 3; k++) {
                 if (v[k] >= n->nskin || uv[k] >= nuv) { r->bad = true; return; }
-                const u8 *q = uvs + uv[k] * 4; Vert *o = &n->verts[n->ncorner];
-                o->u = (float)(s16)(q[0] | q[1] << 8) / 256.f; o->v = (float)(s16)(q[2] | q[3] << 8) / 256.f;
-                memset(o->c, 255, 4); n->corner[n->ncorner++] = v[k];
+                const u8 *q = uvs + uv[k] * 4; const float x = (float)(s16)(q[0] | q[1] << 8) / 256.f, y = (float)(s16)(q[2] | q[3] << 8) / 256.f;
+                int i = of[v[k]]; while (i >= 0 && (made[i].v.u != x || made[i].v.v != y)) i = made[i].before;
+                if (i < 0) { i = np++; made[i].v = (Vert){ .u = x, .v = y, .c = { 255, 255, 255, 255 } }; made[i].skin = (u16)v[k]; made[i].before = of[v[k]]; of[v[k]] = i; gr->points++; }
+                n->corner[n->ncorner] = (u16)v[k]; n->index[n->ncorner++] = (u16)(i - gr->at); gr->count++;
             }
         }
     }
+    n->nvert = np; n->verts = grab(r, sizeof(Vert) * (size_t)np + 1); n->point = grab(r, sizeof(u16) * (size_t)np + 1); for (int i = 0; i < np; i++) { n->verts[i] = made[i].v; n->point[i] = made[i].skin; }
 }
 
 static int rref(Rd *r) {
@@ -419,9 +429,7 @@ bool scene_bounds(const Scene *s, v3 *lo, v3 *hi) {
 
 /* The weights of a vertex (W * scale) add up to 1, so the mesh translation and the render node's
    own matrix cancel out and the bones give scene-space positions directly. */
-void scene_skin(const Scene *s, const Node *n, v3 *pos, v3 *nrm) {
-    static v3 *p, *q; static int cap;
-    if (n->nskin > cap) { cap = n->nskin * 2; p = realloc(p, sizeof *p * (size_t)cap); q = realloc(q, sizeof *q * (size_t)cap); }
+void scene_skin(const Scene *s, const Node *n, v3 *p, v3 *q) {
     memset(p, 0, sizeof *p * (size_t)n->nskin); memset(q, 0, sizeof *q * (size_t)n->nskin);
     for (int b = 0; b < n->nbone; b++) {
         const SkinBone *sb = &n->bones[b]; const m34 *w = &s->world[sb->bone];
@@ -436,7 +444,6 @@ void scene_skin(const Scene *s, const Node *n, v3 *pos, v3 *nrm) {
         q[a] = add(q[a], f); q[b] = add(q[b], f); q[c] = add(q[c], f);
     }
     for (int i = 0; i < n->nskin; i++) q[i] = norm(q[i]);
-    for (int i = 0; i < n->ncorner; i++) { pos[i] = p[n->corner[i]]; nrm[i] = q[n->corner[i]]; }
 }
 /* A vertex is a mean of the places where its bones would put it. So it lies between them, and the boxes of all bones together hold the mesh in any pose. */
 void scene_skin_box(const Scene *s, v3 *lo, v3 *hi) {
@@ -452,7 +459,7 @@ void scene_skin_box(const Scene *s, v3 *lo, v3 *hi) {
 }
 bool dss_same_skin(const Node *a, const Node *b) {
     return a->type == 0x74 && b->type == 0x74 && a->ncorner == b->ncorner && a->nskin == b->nskin
-        && !memcmp(a->corner, b->corner, sizeof(int) * (size_t)a->ncorner);
+        && !memcmp(a->corner, b->corner, sizeof(u16) * (size_t)a->ncorner);
 }
 
 const Node *dss_material(const Model *m, int mat, int index, double time) {

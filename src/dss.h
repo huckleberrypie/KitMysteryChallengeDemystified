@@ -6,7 +6,9 @@
 typedef struct { float t, inv, c3, c2, c1, c0; } BezKey;       /* 0x61; 0x62 uses t, c1 (slope), c0 */
 typedef struct { float t; v3 c3, c2, c1, c0; } PathKey;        /* 0x80 */
 typedef struct { v3 p, n; float u, v; u8 c[4]; } Vert;
-typedef struct { int mat, first, count; } Group;               /* a triangle list */
+typedef struct { int mat, first, count, at, points; } Group;   /* a triangle list. at: its first box, see Bounds; skins: its first point, and how many it has */
+typedef struct { v3 lo, hi; } Bounds;                          /* around every BOX_CORNERS corners of a group: who looks for a few triangles can skip the rest */
+enum { BOX_CORNERS = 24 };
 typedef struct { int bone, first, count; v3 mid, half; } SkinBone; /* mid, half: the box around what it holds, in its own space */
 typedef struct { int vert; v3 p; float w; } SkinRec;           /* p already includes weight * scale */
 
@@ -22,10 +24,12 @@ typedef struct {
     int nkeys; BezKey *keys; PathKey *pkeys; /* 0x61, 0x62; 0x80 */
     int nmix; int *mix, *mixw;               /* 0x32 */
     int ngroup; Group *groups;               /* meshes */
-    int nvert; Vert *verts;                  /* static meshes: expanded triangles, node space */
-    v3 lo, hi;                               /* static meshes: bounds */
-    int vbase;                               /* first vertex in the model's static vertex buffer */
-    int nbone; SkinBone *bones; SkinRec *recs; int nskin, ncorner; int *corner; /* 0x74: skin vertex of each corner */
+    int nvert; Vert *verts;                  /* static meshes: expanded triangles, node space; skins: the points, only their u, v and c count */
+    v3 lo, hi; Bounds *boxes;                  /* static meshes: bounds */
+    int vbase;                               /* first vertex in the model's static vertex buffer; skins: first number in its index buffer */
+    /* 0x74. A corner of a triangle is a skin vertex with a place in the texture. Corners that have both in common are one point, so that it is moved and
+       lit once: people have three times as many corners as points. index: the point of each corner, counted from the first of its group. */
+    int nbone; SkinBone *bones; SkinRec *recs; int nskin, ncorner; u16 *corner, *index, *point; /* corner, point: their skin vertex */
     int nitem, *item; float mfps, mofs;      /* 0x75, 0x90, 0x94 */
     u16 colour; u32 difamb; const char *tex; int texid; /* 0x91-0x93; texid belongs to gfx.c */
     float proj[16];                          /* 0xA0 */
@@ -36,7 +40,7 @@ typedef struct Model {
     char dir[96], file[96];
     int n; Node *nodes;                      /* index 0 unused, 1 is the root */
     int nrender, *render;                    /* 0x12 nodes in draw order */
-    u32 vbo; int nstatic;                    /* static vertices, uploaded by gfx.c */
+    u32 vbo, ibo; int nstatic, nindex;       /* static vertices and the index lists of skins, uploaded by gfx.c */
     u8 *arena; size_t bytes;
     int users;                               /* scenes that show this model */
     bool has_mesh;
@@ -72,7 +76,7 @@ bool scene_ray(const Scene *s, v3 o, v3 d, float max_t, Hit *hit);
 void scene_rays(const Scene *s, v3 o, const v3 *d, float *t, int n);
 bool scene_bounds(const Scene *s, v3 *lo, v3 *hi);
 
-/* CPU skinning: fills verts (corner order, scene space) for one 0x74 node */
+/* CPU skinning: places and normals of all skin vertices of one 0x74 node, scene space */
 void scene_skin(const Scene *s, const Node *mesh, v3 *pos, v3 *nrm);
 void scene_skin_box(const Scene *s, v3 *lo, v3 *hi); /* makes the box larger until all skinned meshes are in it */
 bool dss_same_skin(const Node *a, const Node *b);

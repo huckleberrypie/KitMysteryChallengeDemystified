@@ -5,16 +5,16 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 
 ## State of 2026-12-25
 
-**The Vita version is built and can be finished in the emulator Vita3K.** It has never run on a real console. How to build, install and use it is in [vita/README.md](../vita/README.md).
+**The Vita version runs on a real console, and it can be finished in the emulator Vita3K.** On the console, the menus and four places were measured, but no mystery was played to its end yet. How to build, install and use it is in [vita/README.md](../vita/README.md).
 
 | Step of the plan | State |
 |---|---|
 | 1. Shared improvements | Done, except for the `.new` files |
 | 2. First picture | Done, in the emulator |
-| 3. Measurement | **Open.** It needs a real console. The [profiler](profiling.md) writes all numbers into a file, see [vita/README.md](../vita/README.md#measuring-on-a-console). |
+| 3. Measurement | Done for the menus and four places, see [below](#measured-on-a-real-console). The back yard and the dining room, which have the most to draw, are still missing. |
 | 4. Playable | Done |
-| 5. Speed | Depends on step 3 |
-| 6. Release | The package is there. Still missing is a test on a console. |
+| 5. Speed | What the measurement showed is changed. A second measurement has to confirm it. |
+| 6. Release | The package is there. Still missing is a mystery played to its end on a console. |
 
 ### What became different
 
@@ -26,6 +26,35 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 | Button pictures from a folder `ui/buttons/vita` | The PlayStation pictures that were there already |
 | A scale of about 1.3 for text | The whole interface grows, to 150 % at first. It is an option on every system, see [Interface size](../ui/README.md#interface-size). |
 | Hide options without a meaning | The shared code asks what a system has, see `system` in [ui/README.md](../ui/README.md). Resolution, anti-aliasing and mouse are left out. |
+
+### Measured on a real console
+
+The [profiler](profiling.md) ran for four and a half minutes on 2026-12-25. This is the version before the changes below. At 60 frames per second, a frame has 16.7 ms.
+
+| Place | Frames per second | Processor | Graphics chip |
+|---|---|---|---|
+| Main menu | 60 | 9.8 ms | 9.9 ms |
+| Options | 60 | 11.6 ms | 8.1 ms |
+| **Credits** | **31** | **31.7 ms** | 6.4 ms |
+| Parents' Room | 60 | 8.2 ms | 10.5 ms |
+| Nurses' Room | 60 | 9.2 ms | 9.1 ms |
+| Hallway | 60 | 12.1 ms | 6.4 ms |
+| Attic | 60 | 10.6 ms | 8.8 ms |
+| Evidence | 60 | 11.8 ms | 10.5 ms |
+| Trunk | 59 | 14.2 ms | 5.2 ms |
+
+So the steady work fits. What disturbed were single long frames, and the credits:
+
+| What was slow on the console | Reason | Now |
+|---|---|---|
+| About 60 frames of 60 to 70 ms, all over the game | Each time a new letter was needed, vitaGL copied the whole texture with all letters, 4 MB, out of the slow memory of the graphics chip | The letter is written into the texture directly. Nothing is copied. |
+| Credits, 24 ms per frame for the interface | In every frame the whole text was wrapped twice and drawn once, also what is outside of the window | The line breaks are remembered, and only visible lines are drawn. In Vita3K: 1.3 instead of 3.9 ms. |
+| Entering a place, about 400 ms | More than half of it went into about 160 small reads, 1.5 ms each | The archive is read in blocks of 32 KB, and the last four are kept. For the hallway that is 14 reads instead of 162. |
+| The title, once 411 ms | The logo with its shadow was drawn just when it had to appear | It is drawn at the start, while the screen is still black |
+
+**The right column has not been measured on a console yet.** The emulator does not show the first problem at all.
+
+The same test showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K either.
 
 ### The blur behind the title
 
@@ -49,7 +78,7 @@ The logo is drawn by the processor, with a blur of its own for the shadow. It wa
 | Saving | Notebooks are there again after a restart |
 | Memory | 4 to 5 MB of textures, as on the PC |
 
-**Not tested:** speed, how the sound comes out, how the corners feel under the fingers, and typing on the Vita's keyboard. The keyboard opens for Aunt Millie's questions and closes afterwards, but Vita3K passed no letters to it.
+**Not tested, or nothing known from the console:** how the sound comes out, how the corners feel under the fingers, and typing on the Vita's keyboard. The keyboard opens for Aunt Millie's questions and closes afterwards, but Vita3K passed no letters to it.
 
 ## Summary
 

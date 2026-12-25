@@ -22,11 +22,12 @@ static struct { stbtt_fontinfo f; void *data; float ascent; } fonts[F_MAX];
 static Glyph *glyphs; static int nglyph; static int ax = 1, ay = 1, arow;
 #define HASH 16384
 
+static void blocks_forget(void);
 bool ui_font(int i, const char *file) {
     void *d = file_load(file, NULL); stbtt_fontinfo f;
     if (!d || !stbtt_InitFont(&f, d, 0)) { SDL_free(d); return false; }
     int a, b, g; stbtt_GetFontVMetrics(&f, &a, &b, &g);
-    SDL_free(fonts[i].data); fonts[i].f = f; fonts[i].data = d; fonts[i].ascent = (float)a / (float)(a - b); return true;
+    blocks_forget(); SDL_free(fonts[i].data); fonts[i].f = f; fonts[i].data = d; fonts[i].ascent = (float)a / (float)(a - b); return true;
 }
 void ui_fonts_changed(void) { if (glyphs) memset(glyphs, 0, HASH * sizeof *glyphs); }
 static u32 utf8(const char **s) {
@@ -81,7 +82,7 @@ static float put(int f, int px, float x, float y, u32 cp, Col c, bool draw) {
     return k.adv;
 }
 float text_width(int f, float size, const char *s) { float w = 0; int px = px_of(size); while (*s) w += put(f, px, 0, 0, utf8(&s), C_CREAM, false); return w; }
-void text_draw(int f, float size, float x, float y, const char *s, Col c, int reveal) { int px = px_of(size); while (*s && reveal--) x += put(f, px, x, y, utf8(&s), c, true); }
+void text_draw(int f, float size, float x, float y, const char *s, Col c, int reveal) { int px = px_of(size); if (!gfx_shows(y - (float)px, y + (float)px * 2)) return; while (*s && reveal--) x += put(f, px, x, y, utf8(&s), c, true); }
 void text_shadow(int f, float size, float x, float y, const char *s, Col c) {
     float o = fmaxf(1, S(2)); text_draw(f, size, x + o, y + o, s, (Col){ 0, 0, 0, 0.75f * c.a }, -1); text_draw(f, size, x, y, s, c, -1);
 }
@@ -95,20 +96,54 @@ static size_t markup(const char *s, int base_font, Col base, int *font, Col *c) 
     c->a = base.a; return (size_t)(e - s) + 1;
 }
 int text_length(const char *s) { int n = 0, f; Col c; while (*s) { size_t m = markup(s, 0, C_CREAM, &f, &c); if (m) s += m; else { utf8(&s); n++; } } return n; }
-float text_block(int base_font, float size, float x, float y, float w, const char *s, Col base, int reveal, bool measure) {
-    int px = px_of(size), n = 0, font = base_font; float cx = 0, cy = 0, lh = floorf((float)px * 1.22f); Col c = base; bool any = false;
+/* Where the lines of a wrapped text begin. That stays the same from frame to frame, so it is remembered for the last few texts: the credits have thousands of
+   letters, and only those in the window have to be drawn then. */
+typedef struct { u32 at, n, mark; } Line;   /* first byte; letters before it; where the markup begins that counts here, + 1, or 0 */
+typedef struct { u64 text; size_t len; int font, px, n, cap; float w; Line *line; u32 used; } Block;
+static Block blocks[24]; static u32 block_now;
+static void blocks_forget(void) { for (int i = 0; i < COUNT(blocks); i++) blocks[i].text = 0; }
+static void line(Block *b, size_t at, int n, size_t mark) {
+    if (b->n == b->cap) { b->cap = b->cap ? b->cap * 2 : 8; b->line = realloc(b->line, sizeof *b->line * (size_t)b->cap); }
+    b->line[b->n++] = (Line){ (u32)at, (u32)n, (u32)mark };
+}
+static void wrap(Block *b, int base_font, int px, float w, const char *text) {
+    const char *s = text; int n = 0, font = base_font; float cx = 0; Col c = C_CREAM; size_t mark = 0; bool any = false; b->n = 0; line(b, 0, 0, 0);
     while (*s) {
-        size_t m = markup(s, base_font, base, &font, &c); if (m) { s += m; continue; }
-        if (*s == '\n') { cx = 0; cy += lh; s++; n++; continue; }
+        size_t m = markup(s, base_font, C_CREAM, &font, &c); if (m) { mark = s[1] == '/' ? 0 : (size_t)(s - text) + 1; s += m; continue; }
+        if (*s == '\n') { cx = 0; s++; n++; line(b, (size_t)(s - text), n, mark); continue; }
         if (*s == ' ') { if (cx > 0) cx += put(font, px, 0, 0, ' ', c, false); s++; n++; continue; }
         const char *e = s; float ww = 0; /* one word; markup ends it */
         while (*e && *e != ' ' && *e != '\n' && *e != '<') ww += put(font, px, 0, 0, utf8(&e), c, false);
         if (e == s) utf8(&e);
-        if (cx > 0 && cx + ww > w) { cx = 0; cy += lh; }
-        bool split = ww > w && w > (float)px; /* a word that is wider than the line, a path for example */
-        while (s < e) { u32 cp = utf8(&s); if (split && cx > 0 && cx + put(font, px, 0, 0, cp, c, false) > w) { cx = 0; cy += lh; } cx += put(font, px, x + cx, y + cy, cp, c, !measure && (reveal < 0 || n < reveal)); n++; any = true; }
+        if (cx > 0 && cx + ww > w) { cx = 0; line(b, (size_t)(s - text), n, mark); }
+        const bool split = ww > w && w > (float)px; /* a word that is wider than the line, a path for example */
+        while (s < e) {
+            const char *here = s; const float k = put(font, px, 0, 0, utf8(&s), c, false);
+            if (split && cx > 0 && cx + k > w) { cx = 0; line(b, (size_t)(here - text), n, mark); }
+            cx += k; n++; any = true;
+        }
     }
-    return any || cy > 0 ? cy + lh : 0;
+    if (!any && b->n == 1) b->n = 0;
+}
+float text_block(int base_font, float size, float x, float y, float w, const char *text, Col base, int reveal, bool measure) {
+    const int px = px_of(size); const float lh = floorf((float)px * 1.22f); u64 h = 0xcbf29ce484222325u; size_t len = 0; for (; text[len]; len++) h = (h ^ (u8)text[len]) * 0x100000001b3u;
+    Block *b = blocks; bool known = false; if (!h) h = 1;
+    for (int i = 0; i < COUNT(blocks) && !known; i++) { Block *o = &blocks[i]; known = o->text == h && o->len == len && o->font == base_font && o->px == px && o->w == w; if (known || o->used < b->used) b = o; }
+    if (!known) { wrap(b, base_font, px, w, text); b->text = h; b->len = len; b->font = base_font; b->px = px; b->w = w; }
+    b->used = ++block_now; if (measure) return (float)b->n * lh;
+    for (int i = 0; i < b->n; i++) {
+        const Line *l = &b->line[i]; const float top = y + (float)i * lh; const char *s = text + l->at, *end = i + 1 < b->n ? text + b->line[i + 1].at : text + len; int font = base_font, n = (int)l->n; float cx = 0; Col c = base;
+        if (reveal >= 0 && n >= reveal) break;
+        if (!gfx_shows(top - lh, top + lh * 2)) continue;
+        if (l->mark) markup(text + l->mark - 1, base_font, base, &font, &c);
+        while (s < end) {
+            const size_t m = markup(s, base_font, base, &font, &c); if (m) { s += m; continue; }
+            if (*s == '\n') { s++; n++; continue; }
+            if (*s == ' ') { if (cx > 0) cx += put(font, px, 0, 0, ' ', c, false); s++; n++; continue; }
+            const u32 cp = utf8(&s); cx += put(font, px, x + cx, top, cp, c, reveal < 0 || n < reveal); n++;
+        }
+    }
+    return (float)b->n * lh;
 }
 
 /* ---- pictures ---- */
@@ -186,7 +221,7 @@ static Tex svg(const char *file, const char *how) {
         }
         free(p); p = q;
     }
-    t = gfx_texture(p, w, h, true); free(p); return t;
+    t = strstr(how, "rim") ? gfx_texture_exact(p, w, h) : gfx_texture(p, w, h, true); free(p); return t; /* the ones with a rim stand among letters */
 }
 /* Pictures stay loaded while they fit into PIC_BYTES. Above that, the ones that were not shown for the longest time go, but not within
    PIC_MS: over a large background, a picture that blinks would be read again each time. */

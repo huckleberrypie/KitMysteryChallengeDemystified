@@ -67,7 +67,8 @@ static bool counts_memory(void) {
 static double used(vglMemType t) { return counts_memory() ? (double)vglMemTotal(t) - (double)vglMemFree(t) : -1; }
 bool measure_system(Usage *u) {
     SceKernelSystemInfo i = { .size = sizeof i }; const u64 t = now(); u64 idle = 0; enum { CORES = 3 }; /* a game may use three of the four */
-    if (sceKernelGetSystemInfo(&i) >= 0) for (int c = 0; c < CORES; c++) idle += i.cpuInfo[c].idleClock;
+    const int r = sceKernelGetSystemInfo(&i); if (r >= 0) for (int c = 0; c < CORES; c++) idle += i.cpuInfo[c].idleClock;
+    static bool told; if (!idle && !told) { told = true; wf_log("vita: the system does not say how busy the processor is (%x)", (unsigned)r); }
     if (idle) u->cpu = ((double)t * CORES - (double)idle) * 1e-6;
     const double ram = used(VGL_MEM_RAM); u->ram = (double)mallinfo().uordblks + (ram > 0 ? ram : 0); u->video = used(VGL_MEM_VRAM); return true;
 }

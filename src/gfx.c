@@ -155,7 +155,7 @@ void gfx_atlas_update(int x, int y, int w, int h, const u8 *a) {
     gfx_2d_end(); BindTexture(GL_TEXTURE_2D, atlas); TexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RED, GL_UNSIGNED_BYTE, a);
 }
 
-static size_t tex_size(Tex t) { return (size_t)t.w * (size_t)t.h * 16 / 3; } /* with mipmaps */
+static size_t tex_size(Tex t) { return (size_t)t.w * (size_t)t.h * 4 * (t.exact ? 3 : 4) / 3; } /* a third more with mipmaps */
 Tex gfx_texture(const u8 *rgba, int w, int h, bool smooth) {
     Tex t = { 0, w, h }; gfx_ntex++; gfx_tex_bytes += tex_size(t); GenTextures(1, &t.id); BindTexture(GL_TEXTURE_2D, t.id);
     TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba); GenerateMipmap(GL_TEXTURE_2D);
@@ -164,12 +164,15 @@ Tex gfx_texture(const u8 *rgba, int w, int h, bool smooth) {
     return t;
 }
 
-static GLuint plain_texture(int w, int h) { /* empty, without smaller versions */
-    GLuint t; GenTextures(1, &t); BindTexture(GL_TEXTURE_2D, t); TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+static GLuint plain_texture(int w, int h, const u8 *rgba) { /* without smaller versions. NULL: empty */
+    GLuint t; GenTextures(1, &t); BindTexture(GL_TEXTURE_2D, t); TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     return t;
 }
 
+Tex gfx_texture_exact(const u8 *rgba, int w, int h) {
+    const Tex t = { plain_texture(w, h, rgba), w, h, true }; gfx_ntex++; gfx_tex_bytes += tex_size(t); return t;
+}
 void gfx_texture_free(Tex t) { if (!t.id) return; DeleteTextures(1, &t.id); gfx_ntex--; gfx_tex_bytes -= tex_size(t); }
 
 u8 *dstex_decode(const char *path, int *w, int *h, bool *trans) { size_t n = 0; u8 *d = vfs_read(path, &n); return dstex_pixels(d, n, w, h, trans); }
@@ -223,7 +226,7 @@ static void aa_free(void) {
 }
 static bool aa_ready(int w, int h) {
     if (aa.broken || (aa.w == w && aa.h == h)) return !aa.broken;
-    aa_free(); aa.w = w; aa.h = h; gfx_ntex++; gfx_tex_bytes += (size_t)w * (size_t)h * 8; aa.tex = plain_texture(w, h);
+    aa_free(); aa.w = w; aa.h = h; gfx_ntex++; gfx_tex_bytes += (size_t)w * (size_t)h * 8; aa.tex = plain_texture(w, h, NULL);
     GenRenderbuffers(1, &aa.depth); BindRenderbuffer(GL_RENDERBUFFER, aa.depth); RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
     GenFramebuffers(1, &aa.fb); BindFramebuffer(GL_FRAMEBUFFER, aa.fb); FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, aa.tex, 0); FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, aa.depth);
     if (CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { wf_log("warning: no FXAA, this graphics driver cannot draw into a picture"); aa.broken = true; aa_free(); }
@@ -373,7 +376,7 @@ void gfx_wire_box(const m34 *m, v3 lo, v3 hi, Col c) {
 /* ---- 2D ---- */
 
 typedef struct { float x, y, u, v; u8 c[4]; } V2;
-static V2 *b2; static int nb2, capb2, scr_w, scr_h; static GLuint t2; static bool in2d;
+static V2 *b2; static int nb2, capb2, scr_w, scr_h; static float seen_y0, seen_y1; static GLuint t2; static bool in2d;
 static struct { V2 *v; int n, cap, nrun, w, h; struct { GLuint tex; int n; } run[48]; u32 atlas; bool on; } kept;
 
 static void flush_as(GLenum from, GLenum to) { /* the program and its values are set */
@@ -403,7 +406,7 @@ static void quad2(float x0, float y0, float x1, float y1, float u0, float v0, fl
     push2(x0, y0, u0, v0, a); push2(x1, y0, u1, v0, b); push2(x1, y1, u1, v1, c); push2(x0, y0, u0, v0, a); push2(x1, y1, u1, v1, c); push2(x0, y1, u0, v1, d);
 }
 void gfx_2d_begin(int w, int h) {
-    scr_w = w; scr_h = h; in2d = true; nb2 = 0; t2 = white;
+    scr_w = w; scr_h = h; seen_y0 = 0; seen_y1 = (float)h; in2d = true; nb2 = 0; t2 = white;
     if (aa.open) { /* the finished scene */
         gfx_clock(GPU_SMOOTHING);
         const Col one = { 1, 1, 1, 1 }; aa.open = false; BindFramebuffer(GL_FRAMEBUFFER, 0); Viewport(0, 0, w, h); Disable(GL_SCISSOR_TEST); UseProgram(prog_fxaa); Uniform2f(uFxaaScreen, (float)w, (float)h); Uniform2f(uFxaaStep, 1 / (float)w, 1 / (float)h); BindTexture(GL_TEXTURE_2D, aa.tex);
@@ -427,11 +430,14 @@ void gfx_tri2(float x0, float y0, float x1, float y1, float x2, float y2, Col c)
 void gfx_image(Tex t, float x0, float y0, float x1, float y1, Col c) { use2(t.id); quad2(x0, y0, x1, y1, 0, 0, 1, 1, c, c, c, c); }
 void gfx_glyph(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Col c) { use2(atlas); quad2(x0, y0, x1, y1, u0, v0, u1, v1, c, c, c, c); }
 void gfx_scissor(float x0, float y0, float x1, float y1) {
-    gfx_2d_end();
+    gfx_2d_end(); seen_y0 = 0; seen_y1 = (float)scr_h;
     if (x1 <= x0) { Disable(GL_SCISSOR_TEST); return; }
+    seen_y0 = y0; seen_y1 = y1;
     const int l = (int)floorf(x0), t = (int)floorf(y0), r = (int)ceilf(x1), b = (int)ceilf(y1); /* also the pixels that the edge only touches: they are smoothed */
     Enable(GL_SCISSOR_TEST); Scissor(l, scr_h - b, r - l, b - t);
 }
+
+bool gfx_shows(float y0, float y1) { return y1 > seen_y0 && y0 < seen_y1; }
 
 /* ---- 3D inside the interface ---- */
 
@@ -480,7 +486,7 @@ bool gfx_blur_begin(int w, int h, Col c) {
     if (sw != bl.w) {
         gfx_blur_free(); bl.w = sw; GenFramebuffers(3, bl.fb); GenRenderbuffers(1, &bl.depth); BindRenderbuffer(GL_RENDERBUFFER, bl.depth); RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, sw * SHRINK, SCENE_H); gfx_ntex += 3; gfx_tex_bytes += blur_bytes();
         for (int i = 0; i < 3; i++) {
-            bl.tex[i] = i ? plain_texture(sw, SMALL_H) : plain_texture(sw * SHRINK, SCENE_H); BindFramebuffer(GL_FRAMEBUFFER, bl.fb[i]); FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bl.tex[i], 0);
+            bl.tex[i] = i ? plain_texture(sw, SMALL_H, NULL) : plain_texture(sw * SHRINK, SCENE_H, NULL); BindFramebuffer(GL_FRAMEBUFFER, bl.fb[i]); FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bl.tex[i], 0);
             if (!i) FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, bl.depth);
             bl.broken |= CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE;
         }

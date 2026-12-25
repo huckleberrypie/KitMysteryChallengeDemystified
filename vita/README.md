@@ -2,7 +2,7 @@
 
 The game itself is the same as on a PC: everything in `src` and `ui` is shared. This folder holds only what the Vita does differently.
 
-**It has been tested in the emulator Vita3K only, never on a real console.** How fast it runs there is not known yet. What was tested is in [vita-port-plan.md](../docs/vita-port-plan.md#state-of-2026-12-25).
+**It runs on a real console**, at 60 frames per second in nearly all menus and places that were measured there. Most tests were made in the emulator Vita3K. What was tested and measured is in [vita-port-plan.md](../docs/vita-port-plan.md#measured-on-a-real-console).
 
 | File | What it does |
 |---|---|
@@ -49,6 +49,8 @@ FOLDER is the one with `bin` and `arm-vita-eabi` in it. Without `-Dvitasdk`, the
 - **The linker redirects a few calls of SDL.** `SDL_GL_SwapWindow`, for example, goes to `__wrap_SDL_GL_SwapWindow` in `window.c`. The list is `wrapped` in `build.zig`. The shared code does not know about it.
 - **The shared code asks what the system has**, not which system it is. `start.c` fills in `sys` (see `System` in `src/ui.h`), and the files in `ui` ask for `system.window`, `system.mouse` and `system.corners`. That is why the options offer no resolution and no anti-aliasing here, and why the prompts always show the buttons of a PlayStation controller. Another console can use the same.
 - **Holes in textures are made a little smaller.** The shader for them leaves out what is less than 50 % opaque, and the PC draws the line at 40 %. Without a correction, thin things such as the wire of the chicken coop disappear from a distance. `gl.c` makes the smaller versions of such textures itself for this reason.
+- **New letters go straight into their texture.** `glTexSubImage2D` of vitaGL copies the whole texture if the chip has used it lately. For the 4 MB with the letters that takes 60 ms. A new letter is written where nothing has been drawn from yet, so `gl.c` does without the copy.
+- **Some smaller versions of textures are made here.** If a width is a multiple of 8 plus 1, such as 25, vitaGL takes the rows for shorter than they are, and its smaller version is slanted. On the console this showed as dark squares around small pictures, but not in Vita3K.
 - **The shaders are compiled already.** The Vita cannot compile shaders without a file by Sony, and those of `src/gfx.c` would need it. The three here can only move a corner and multiply a texture by a colour. `gl.c` does the rest: it works out the light on the processor, and draws tints and the blur in several passes.
 
 A new function of OpenGL in `src/gfx.c` has to be added to the list at the end of `gl.c`. If it is missing, the log says so and the game does not start.
@@ -65,7 +67,7 @@ Without `options.txt`, the game starts as usual. The log is `ux0:data/kit-myster
 
 ### Measuring on a console
 
-How fast the game runs on a real Vita is the largest open question. To find out:
+To find out where the game is slow:
 
 1. Start the game once and end it. Create `ux0:data/kit-mystery/saves/settings.txt` with the line `profiler 3`, or change that line if the file is there already.
 2. Play: the title, the menus, the back yard, the dining room, some conversations.
@@ -78,4 +80,4 @@ What the numbers mean is in [docs/profiling.md](../docs/profiling.md). For the g
 - Choose **OpenGL** as the renderer. With Vulkan, version 0.2.1 (build 4739) crashed before it reached the game.
 - `ux0:` is the folder `ux0` in the emulator's own folder for files.
 - The left mouse button is a finger on the screen, the right one a finger on the rear touch pad.
-- The picture and the logic can be judged there, the speed cannot.
+- The picture and the logic can be judged there, the speed cannot. Errors of vitaGL with textures may not show there either.

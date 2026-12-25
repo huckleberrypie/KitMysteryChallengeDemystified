@@ -69,14 +69,35 @@ static const Entry *find(const char *path) {
 }
 
 static Pak pak; static SDL_IOStream *pak_file;
-static bool pak_io(void *f, u64 at, void *to, size_t n) {
+static bool read_at(SDL_IOStream *f, u64 at, void *to, size_t n) {
     const int was = prof(P_DISK); prof_disk(n, false); bool ok = SDL_SeekIO(f, (Sint64)at, SDL_IO_SEEK_SET) >= 0;
     for (size_t k; ok && n; n -= k, to = (u8 *)to + k) ok = (k = SDL_ReadIO(f, to, n)) > 0;
     prof(was); return ok;
 }
+/* A place consists of a hundred small files, and most of them are close together in the archive. Each read costs the memory card of a PS Vita about 1.5 ms,
+   however little it is. So whole blocks are read, and the last few are kept. */
+enum { BLOCK = 32 << 10, BLOCKS = 4 };
+static struct { u8 *data; u64 at, used; size_t n; } block[BLOCKS]; static u64 block_now, pak_size;
+static void blocks_forget(void) { for (int i = 0; i < BLOCKS; i++) block[i].n = 0; }
+static bool pak_io(void *f, u64 at, void *to, size_t n) {
+    for (size_t k; n; n -= k, at += k, to = (u8 *)to + k) {
+        const u64 start = at / BLOCK * BLOCK; const size_t skip = (size_t)(at - start); if (at >= pak_size) return false;
+        if (!skip && n >= BLOCK) { k = n / BLOCK * BLOCK; if (!read_at(f, at, to, k)) return false; continue; } /* large things need no help */
+        int b = 0; for (int i = 0; i < BLOCKS; i++) { if (block[i].n && block[i].at == start) { b = i; break; } if (block[i].used < block[b].used) b = i; }
+        if (!block[b].n || block[b].at != start) {
+            const size_t all = pak_size - start < BLOCK ? (size_t)(pak_size - start) : BLOCK; if (!block[b].data) block[b].data = malloc(BLOCK);
+            block[b].n = 0; if (!block[b].data || !read_at(f, start, block[b].data, all)) return false;
+            block[b].n = all; block[b].at = start;
+        }
+        block[b].used = ++block_now; if (skip >= block[b].n) return false;
+        k = block[b].n - skip; if (k > n) k = n;
+        memcpy(to, block[b].data + skip, k);
+    }
+    return true;
+}
 static bool pak_mount(const char *file) {
     pak_file = SDL_IOFromFile(file, "rb"); if (!pak_file) return false;
-    Sint64 size = SDL_GetIOSize(pak_file); if (size < 0 || !pak_open(&pak, pak_io, pak_file, (u64)size)) { SDL_CloseIO(pak_file); pak_file = NULL; return false; }
+    const Sint64 size = SDL_GetIOSize(pak_file); blocks_forget(); pak_size = size > 0 ? (u64)size : 0; if (size < 0 || !pak_open(&pak, pak_io, pak_file, (u64)size)) { SDL_CloseIO(pak_file); pak_file = NULL; return false; }
     int loose = nents; Entry *all = malloc((size_t)(loose + pak.n) * sizeof *all); if (loose) memcpy(all, ents, (size_t)loose * sizeof *all); int n = loose;
     for (int i = 0; i < pak.n; i++) {
         const char *name = pak_name(pak.e[i].crc); char key[1024]; if (name) vfs_norm(key, sizeof key, name); else snprintf(key, sizeof key, "%08x.bin", pak.e[i].crc);

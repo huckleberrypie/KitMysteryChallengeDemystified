@@ -26,6 +26,8 @@
   <zone on-click="go()"/>
 
   <group if="LOGOS[at]">
+    <!-- The logo of the title takes a moment to draw, so that happens now, while the screen is still black -->
+    <image src="demystified_logo.svg#{sharp(squeeze(500, 330))}" align="center" valign="middle" width="4" height="4"/>
     <fill color="black"/>
     <box height="100%" opacity="{shown()}">
       <fill color="{LOGOS[at].ground}"/>

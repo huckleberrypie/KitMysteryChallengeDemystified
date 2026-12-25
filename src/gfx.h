@@ -6,7 +6,7 @@
 typedef struct { m44 proj, view, vp; v3 eye, right, up, back; float px, py, znear, zfar; } Cam;
 typedef struct { int node; v3 *pos, *nrm; } SkinPose; /* corner order, scene space */
 typedef struct { float r, g, b, a; } Col;
-typedef struct { u32 id; int w, h; } Tex;
+typedef struct { u32 id; int w, h; bool exact; } Tex; /* exact: see gfx_texture_exact */
 
 bool gfx_init(void *(*getproc)(const char *));
 enum { AA_OFF, AA_FXAA, AA_MSAA };
@@ -24,6 +24,7 @@ void gfx_wire_box(const m34 *m, v3 lo, v3 hi, Col c);
 void gfx_line(v3 a, v3 b, Col c);
 void gfx_filter(bool smooth);
 Tex gfx_texture(const u8 *rgba, int w, int h, bool smooth);
+Tex gfx_texture_exact(const u8 *rgba, int w, int h); /* for pictures that are shown pixel by pixel: without smaller versions */
 void gfx_texture_free(Tex t); /* not between a draw with it and gfx_2d_end */
 /* What is drawn between begin and end goes into a small picture, and is blurred. All this has to happen before gfx_begin(). soft: how far, as a part of the height. False if this system cannot do it. */
 bool gfx_blur_begin(int w, int h, Col clear);
@@ -47,6 +48,7 @@ void gfx_glyph(float x0, float y0, float x1, float y1, float u0, float v0, float
 void gfx_atlas_update(int x, int y, int w, int h, const u8 *a8); /* 2048 x 2048 glyph atlas */
 void gfx_atlas_clear(void);
 void gfx_scissor(float x0, float y0, float x1, float y1); /* x1 <= x0 turns it off */
+bool gfx_shows(float y0, float y1);                       /* whether something between these heights can be seen */
 void gfx_2d_end(void);
 bool gfx_screenshot(const char *path, int w, int h);
 /* For numbers that change a few times a second only: what is drawn in 2D between keep(true) and keep(false) is remembered, and gfx_2d_again() draws it once more. False if it has to be made anew. */

@@ -82,7 +82,8 @@ When the profiler is switched off or the game ends, the log gets one line for ea
 - **The first second** after a start or a change of place contains the loading.
 - **A graphics chip with little to do** slows itself down to save power. Its times then get longer although the work is the same.
 - **PS Vita: the window counts as one part.** The chip draws the whole picture in one go, so scene and interface cannot be told apart. Only the blur is separate. The time may also contain a wait until the screen has released the picture. If the chip shows about 16.7 ms at 60 frames per second, it is not necessarily busy all that time.
-- **PS Vita in an emulator:** the times say nothing about a real console, and the graphics chip always shows about 16 ms. Load and video memory are missing in Vita3K.
+- **PS Vita in an emulator:** the times say nothing about a real console, and the graphics chip always shows about 16 ms. Video memory is missing there.
+- **PS Vita: the load is missing**, on a console as well. The system does not tell a game how busy the processor is.
 
 ## How it works
 

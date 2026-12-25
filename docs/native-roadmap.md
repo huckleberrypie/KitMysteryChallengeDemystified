@@ -148,12 +148,11 @@ Packages can replace files, change rules, and add places, people, outfits and my
 
 ### 8. PS Vita
 
-Built, and played to the end in the emulator Vita3K. It has never run on a real console. What was tested is in [vita-port-plan.md](vita-port-plan.md#state-of-2026-12-25), how to build it in [vita/README.md](../vita/README.md).
+Built, and played to the end in the emulator Vita3K. On a real console, the menus and four places were measured. They run at 60 frames per second, except for the credits. The credits and the short stops have been worked on since then, see [vita-port-plan.md](vita-port-plan.md#measured-on-a-real-console). How to build it is in [vita/README.md](../vita/README.md).
 
 | Task | Size | Note |
 |---|---|---|
-| Test and measurement on a real console | S | Speed, sound, typing, the corners of the rear touch pad |
-| Making it faster | M | Only if the measurement shows that it is needed |
+| Second measurement on a real console | S | Whether the changes help; also the back yard, the dining room, sound, typing and the corners of the rear touch pad |
 | Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 
 Left out on purpose: the wireless multiplayer screens and the DS firmware features.

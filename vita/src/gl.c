@@ -119,9 +119,12 @@ static void viewport(GLint x, GLint y, GLsizei w, GLsizei h) { glViewport(x, y, 
 static void renderbuffer_storage(GLenum target, GLenum format, GLsizei w, GLsizei h) { glRenderbufferStorage(target, format, EIGHTS(w), h); }
 
 static void bind_texture(GLenum target, GLuint t) { texture = t; glBindTexture(target, t); }
-/* The shader for holes leaves out what is less than 50 % opaque, and gfx.c wants 40 %. For a texture that is either there or not, this matters only in its
-   smaller versions, where a thin wire becomes a mean of both. Those are made 1.25 times as opaque here, which comes to the same. */
-static u8 *wire; static int wire_w, wire_h;
+/* The smaller versions of two kinds of textures are made here:
+   Holes: the shader for them leaves out what is less than 50 % opaque, and gfx.c wants 40 %. For a texture that is either there or not, this matters only in its
+   smaller versions, where a thin wire becomes a mean of both. Those are made 1.25 times as opaque, which comes to the same.
+   A width of 8 n + 1: vitaGL takes the rows for shorter than they are, and its smaller version is slanted. The chip mixes a little of that in even when
+   the texture is shown in its own size. */
+static u8 *wire; static int wire_w, wire_h; static bool wire_holes;
 static void generate_mipmap(GLenum target) {
     glGenerateMipmap(target); u8 *p = wire; wire = NULL; if (!p) return;
     sceGxmTransferFinish(); /* vitaGL only gives the order for its smaller versions. Without waiting they would come later and replace these. */
@@ -130,21 +133,27 @@ static void generate_mipmap(GLenum target) {
         const int row = w * 4; w /= 2; h /= 2;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) for (int c = 0; c < 4; c++) {
             const u8 *from = p + y * 2 * row + x * 8 + c; const int at = (y * w + x) * 4 + c, mean = (from[0] + from[4] + from[row] + from[row + 4] + 2) / 4;
-            p[at] = (u8)mean; out[at] = (u8)(c == 3 ? clampi(mean * 5 / 4, 0, 255) : mean);
+            p[at] = (u8)mean; out[at] = (u8)(c == 3 && wire_holes ? clampi(mean * 5 / 4, 0, 255) : mean);
         }
         glTexSubImage2D(target, level, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out);
     }
     free(out); free(p);
 }
+static int letters_w;
 static void tex_image(GLenum target, GLint level, GLint kept_as, GLsizei w, GLsizei h, GLint border, GLenum format, GLenum type, const void *data) {
-    (void)kept_as; if (format == GL_RED) { glTexImage2D(target, level, GL_ALPHA, w, h, border, GL_ALPHA, type, data); return; } /* the letters: white, and as opaque as the byte says */
+    (void)kept_as; if (format == GL_RED) { glTexImage2D(target, level, GL_ALPHA, w, h, border, GL_ALPHA, type, data); letters_w = EIGHTS(w); return; } /* the letters: white, and as opaque as the byte says */
     if (!data) w = EIGHTS(w);
     const size_t size = (size_t)w * (size_t)h * 4; u8 look = 0; bool halves = false; /* halves: something is partly transparent */
     if (data) for (const u8 *a = (const u8 *)data + 3, *end = a + size; a < end; a += 4) { if (*a < 128) look |= *a < 3 ? HOLES | CLEAR : HOLES; if (*a > 2 && *a < 253) halves = true; }
-    free(wire); wire = NULL; if (look & HOLES && !halves) { wire = memcpy(malloc(size), data, size); wire_w = w; wire_h = h; }
+    free(wire); wire = NULL; wire_holes = look & HOLES && !halves; if (data && (wire_holes || (w & 7) == 1)) { wire = memcpy(malloc(size), data, size); wire_w = w; wire_h = h; }
     LOOK(texture) = look; glTexImage2D(target, level, GL_RGBA, w, h, border, GL_RGBA, type, data);
 }
-static void tex_part(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, const void *data) { glTexSubImage2D(target, level, x, y, w, h, format == GL_RED ? GL_ALPHA : format, type, data); }
+/* A new letter. vitaGL would make a copy of the whole texture first, because the chip may still be reading it, and that takes 60 ms: the processor reads the
+   memory of the chip very slowly. But nothing has been drawn yet from the place of a new letter, so it can be written right there. */
+static void tex_part(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, const void *data) {
+    u8 *to = format == GL_RED ? vglGetTexDataPointer(target) : NULL; if (!to) { glTexSubImage2D(target, level, x, y, w, h, format == GL_RED ? GL_ALPHA : format, type, data); return; }
+    for (int i = 0; i < h; i++) memcpy(to + (y + i) * letters_w + x, (const u8 *)data + i * w, (size_t)w);
+}
 
 /* ---- drawing ---- */
 

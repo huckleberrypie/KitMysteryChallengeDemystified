@@ -20,7 +20,7 @@ Once you have the cart, use a [modded 3DS](https://3ds.hacks.guide) with [GodMod
 - Menus made for one screen, in [XML files](ui/README.md) that can be changed while the game runs
 - [Mods](docs/modding-guide.md): new clothes, characters, places and whole mysteries
 
-It is tested on Windows, and the PS Vita version in an emulator, see [Systems](#systems).
+It is tested on Windows, and the PS Vita version on a console and in an emulator, see [Systems](#systems).
 
 ## Build and run
 

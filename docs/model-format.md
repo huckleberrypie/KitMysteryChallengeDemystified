@@ -455,6 +455,12 @@ faces are counter-clockwise.
 no fog, no edge marking and no alpha test. Texture parameters are repeat in S and
 T with no mirroring. The DS does not filter textures.
 
+Nothing is left out because it is hidden or outside the view. `func_0202cbcc`
+sends every node that has its render flag, with all its children. The game never
+uses the box test of the GX: no code refers to `BOX_TEST` (0x040005C0) or to the
+register with its result, `GXSTAT` (0x04000600). The GX itself drops back faces
+and what lies outside the view.
+
 There is one white light, and it always shines along the view direction
 (`func_0202c218`). For a node without scale:
 

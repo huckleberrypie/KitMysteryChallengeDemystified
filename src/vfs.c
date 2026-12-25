@@ -74,9 +74,9 @@ static bool read_at(SDL_IOStream *f, u64 at, void *to, size_t n) {
     for (size_t k; ok && n; n -= k, to = (u8 *)to + k) ok = (k = SDL_ReadIO(f, to, n)) > 0;
     prof(was); return ok;
 }
-/* A place consists of a hundred small files, and most of them are close together in the archive. Each read costs the memory card of a PS Vita about
-   0.8 ms, and 0.14 ms more for each KB. So whole blocks are read, but not too large ones, and the last few are kept. */
-enum { BLOCK = 8 << 10, BLOCKS = 16 };
+/* A place consists of a hundred small files, and most of them are close together in the archive. Each read costs the memory card of a PS Vita one to
+   three ms, however little it is. So whole blocks are read, and the last few are kept. 16 of 8 KB were tried on the console too: 7 % slower. */
+enum { BLOCK = 32 << 10, BLOCKS = 4 };
 static struct { u8 *data; u64 at, used; size_t n; } block[BLOCKS]; static u64 block_now, pak_size;
 static void blocks_forget(void) { for (int i = 0; i < BLOCKS; i++) block[i].n = 0; }
 static bool pak_io(void *f, u64 at, void *to, size_t n) {

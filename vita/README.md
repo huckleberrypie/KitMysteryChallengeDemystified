@@ -2,7 +2,7 @@
 
 The game itself is the same as on a PC: everything in `src` and `ui` is shared. This folder holds only what the Vita does differently.
 
-**It runs on a real console**, at 60 frames per second in all menus and most places that were measured there. Most tests were made in the emulator Vita3K. What was tested and measured is in [vita-port-plan.md](../docs/vita-port-plan.md#measured-on-a-real-console).
+**It runs on a real console**, at 60 frames per second in the menus and in every place of the story. Most tests were made in the emulator Vita3K. What was tested and measured is in [vita-port-plan.md](../docs/vita-port-plan.md#measured-on-a-real-console).
 
 | File | What it does |
 |---|---|

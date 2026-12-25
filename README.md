@@ -144,7 +144,7 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 | Windows x86_64 | Built and tested |
 | Linux x86_64 | Built from Windows as a [package](#packages), never run |
 | macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. Never tried. |
-| PlayStation Vita | Built from Windows as a [package](vita/README.md) and played to the end in the emulator Vita3K. Runs on a real console, where the menus and eleven places were tried |
+| PlayStation Vita | Built from Windows as a [package](vita/README.md) and played to the end in the emulator Vita3K. Runs on a real console with 60 frames per second |
 | Android | Planned |
 | iOS | Same as macOS |
 | Commodore 64 | Forget about it |

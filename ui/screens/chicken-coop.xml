@@ -46,12 +46,19 @@
     row = math.min(23, 124 / math.max(1, math.ceil(#eggs / 2) - 1))
     function left_over() local n = 0 for _, e in ipairs(eggs) do if not e.done and not e.broken then n = n + 1 end end return n end
 
-    -- The picture in the window, with the sheet beside it, or below it in a narrow window
-    function wide() return W >= 1500 or low() end
-    function scale() return wide() and math.min((W - squeeze(680, 600)) / WIDTH, (H - 200) / HEIGHT) or math.min((W - 120) / WIDTH, (H - 390) / HEIGHT) end
-    function left() return (W - WIDTH * scale() - (wide() and 540 or 0)) / 2 end
-    function top() return wide() and (H - HEIGHT * scale()) / 2 - 30 or 50 end
-    function mouse() return (pointer.x - left()) / scale(), (pointer.y - top()) / scale() end
+    -- The picture in the window, with the sheet beside it, or below it in a narrow window: wide, scale, left, top.
+    -- measure() works them out when the window has changed; layout counts how often that was. It is asked first in every tick and every frame.
+    layout = 0
+    local last_w, last_h
+    function measure()
+      if W == last_w and H == last_h then return end
+      last_w, last_h, layout = W, H, layout + 1
+      wide = W >= 1500 or low()
+      scale = wide and math.min((W - squeeze(680, 600)) / WIDTH, (H - 200) / HEIGHT) or math.min((W - 120) / WIDTH, (H - 390) / HEIGHT)
+      left = (W - WIDTH * scale - (wide and 540 or 0)) / 2
+      top = wide and (H - HEIGHT * scale) / 2 - 30 or 50
+    end
+    function mouse() measure() return (pointer.x - left) / scale, (pointer.y - top) / scale end
 
     held, grab = false, { 0, 0 }     -- the egg that is being carried, and where it was taken
     hand = { x = 150, y = 96, was_x = 150, was_y = 96, vx = 0, vy = 0 }
@@ -145,41 +152,52 @@
 
     -- Where things are drawn: between two ticks, so that they move as smoothly as the picture can show
     function between(a, b) return a + (b - a) * clamp((time - ticked) / TICK, 0, 1) end
+    -- The third value is true for an egg that lies still
     function place(e)
       if e == held and by_hand then return between(e.was_x, e.x), between(e.was_y, e.y) end
       if e == held then local x, y = mouse() return keep(x - grab[1], y - grab[2]) end
-      if not e.done then return e.x, e.y end
+      if not e.done then return e.x, e.y, true end
       local way = math.sqrt((e.x - e.from_x) ^ 2 + (e.y - e.from_y) ^ 2)
       local p = way > 0 and math.min(1, (time - e.done) * GLIDE / way) or 1
-      return e.from_x + (e.x - e.from_x) * p, e.from_y + (e.y - e.from_y) * p
+      return e.from_x + (e.x - e.from_x) * p, e.from_y + (e.y - e.from_y) * p, p == 1
     end
-    -- The egg that would be taken is a little bigger, and one that is carried bigger still
-    function grown(e) return e == held and 1.14 or e == pointed and 1.07 or 1 end
-    function draw_x(e) return (select(1, place(e)) - 16 * (grown(e) - 1)) * scale() end
-    function draw_y(e) return (select(2, place(e)) - 16 * (grown(e) - 1)) * scale() end
-    function visible(e) return not e.broken or BLINK > time - e.broken or math.floor((time - e.broken) * 30) % 2 == 0 end
+    -- Works out left, top and size of an egg in the picture on the screen; for one that lies still only once, as there can be twenty of them.
+    -- The egg that would be taken is a little bigger, and one that is carried bigger still.
+    function lay(e)
+      local grown = e == held and 1.14 or e == pointed and 1.07 or 1
+      if grown == 1 and e.laid == layout then return end
+      local x, y, still = place(e)
+      e.left, e.top, e.size = (x - 16 * (grown - 1)) * scale, (y - 16 * (grown - 1)) * scale, 32 * grown * scale
+      e.laid = grown == 1 and still and layout
+    end
+    -- Asked for every egg before it is drawn
+    function visible(e)
+      lay(e)
+      return not e.broken or BLINK > time - e.broken or math.floor((time - e.broken) * 30) % 2 == 0
+    end
+    WHOLE, BROKEN = "AdvancedSprites/chickencoop.bin#Egg", "AdvancedSprites/chickencoop.bin#Egg.Break"
   ]]></script>
   <on key="advance" do="use()"/>
   <fill color="shade/0.6"/>
 
-  <photo x="{left()}" y="{top()}" width="{WIDTH * scale()}" height="{HEIGHT * scale()}" picture="menus/ChickenCoop.tbf#1">
+  <photo if="measure() or true" x="{left}" y="{top}" width="{WIDTH * scale}" height="{HEIGHT * scale}" picture="menus/ChickenCoop.tbf#1">
     <!-- the word "Back" is painted in the picture -->
-    <zone x="{BACK[1] * scale()}" y="{BACK[2] * scale()}" width="{(BACK[3] - BACK[1]) * scale()}" height="{(BACK[4] - BACK[2]) * scale()}" on-click="leave()">
+    <zone x="{BACK[1] * scale}" y="{BACK[2] * scale}" width="{(BACK[3] - BACK[1]) * scale}" height="{(BACK[4] - BACK[2]) * scale}" on-click="leave()">
       <frame if="not held and inside(here(), select(2, here()), BACK)" thickness="4" color="gold"/>
     </zone>
     <group each="e in eggs" if="visible(e)">
-      <image if="e == held" x="{draw_x(e) + 3 * scale()}" y="{draw_y(e) + 5 * scale()}" width="{32 * grown(e) * scale()}" color="black/0.35" src="AdvancedSprites/chickencoop.bin#Egg"/>
-      <image x="{draw_x(e)}" y="{draw_y(e)}" width="{32 * grown(e) * scale()}" src="AdvancedSprites/chickencoop.bin#{e.broken and 'Egg.Break' or 'Egg'}"/>
+      <image if="e == held" x="{e.left + 3 * scale}" y="{e.top + 5 * scale}" width="{e.size}" color="black/0.35" src="{WHOLE}"/>
+      <image x="{e.left}" y="{e.top}" width="{e.size}" src="{e.broken and BROKEN or WHOLE}"/>
     </group>
     <!-- its point is at 19, 12 -->
-    <image if="by_hand and not held" x="{(between(hand.was_x, hand.x) - 19 * 0.7) * scale()}" y="{(between(hand.was_y, hand.y) - 12 * 0.7) * scale()}" width="{24 * 0.7 * scale()}" src="AdvancedSprites/questionmultiplechoice.bin#Cursor"/>
+    <image if="by_hand and not held" x="{(between(hand.was_x, hand.x) - 19 * 0.7) * scale}" y="{(between(hand.was_y, hand.y) - 12 * 0.7) * scale}" width="{24 * 0.7 * scale}" src="AdvancedSprites/questionmultiplechoice.bin#Cursor"/>
   </photo>
 
-  <column x="{wide() and left() + WIDTH * scale() + 80 or left()}" y="{wide() and top() or top() + HEIGHT * scale() + 36}" width="{wide() and 460 or WIDTH * scale()}" padding="{wide() and '46 44 34 44' or '22 40 14 40'}" skin="paper">
-    <text if="wide()" font="type" size="42" color="ink">The Chicken Coop</text>
-    <fill if="wide()" y="12" height="2" color="ink/0.35"/>
-    <text y="{wide() and 24 or 0}" wrap="true" size="{wide() and 31 or 28}" color="ink" text="{Texts.ChickenCoopDescription}"/>
-    <box y="{wide() and 30 or 6}" height="48">
+  <column x="{wide and left + WIDTH * scale + 80 or left}" y="{wide and top or top + HEIGHT * scale + 36}" width="{wide and 460 or WIDTH * scale}" padding="{wide and '46 44 34 44' or '22 40 14 40'}" skin="paper">
+    <text if="wide" font="type" size="42" color="ink">The Chicken Coop</text>
+    <fill if="wide" y="12" height="2" color="ink/0.35"/>
+    <text y="{wide and 24 or 0}" wrap="true" size="{wide and 31 or 28}" color="ink" text="{Texts.ChickenCoopDescription}"/>
+    <box y="{wide and 30 or 6}" height="48">
       <text font="type" size="29" color="ink">In the nests:</text>
       <text right="0" font="type" size="29" color="ink" text="{left_over()}"/>
       <fill bottom="6" height="1.5" color="ink/0.2"/>

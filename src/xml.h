@@ -6,12 +6,14 @@
 typedef struct XmlAttr {
     char *name, *value; int line;
     int id, ref; bool broken;               /* for the reader's user (gui.c); ref starts as -2 */
+    u8 known; union { double num; float rgba[4]; } as; /* the same: what the value means, so that it is read only once */
 } XmlAttr;
 
 typedef struct XmlNode {
     char *name; XmlAttr *attr; int nattr;
     char *text; int text_line;              /* all character data of the element, or NULL if there is only white space */
-    int line, tag; const char *file;        /* tag: for the reader's user */
+    int line, tag; const char *file;        /* tag: for the reader's user, like the next line */
+    XmlAttr *cond, *each;
     struct XmlNode *child, *next, *parent;
 } XmlNode;
 

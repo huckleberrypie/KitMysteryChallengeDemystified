@@ -137,6 +137,17 @@ static bool parse_color(const Set *s, const char *t, Col *c) {
 static void squeeze(char *s) { /* white space of the file layout is not part of a text */
     char *o = s; for (s += strspn(s, " \t\n"); *s;) { if (strchr(" \t\n", *s)) { s += strspn(s, " \t\n"); if (*s) *o++ = ' '; } else *o++ = *s++; } *o = 0;
 }
+/* Attributes that mean one number. It does not become a text and a number again in every frame: that would take longer than all the rest. */
+static bool plain(int id) {
+    switch (id) {
+    case A_X: case A_Y: case A_RIGHT: case A_BOTTOM: case A_WIDTH: case A_HEIGHT: case A_MINW: case A_MINH: case A_MAXW: case A_MAXH:
+    case A_GROW: case A_COLUMNS: case A_THICKNESS: case A_SIZE: case A_REVEAL: case A_OPACITY: case A_TURN: case A_TABS: return true;
+    default: return false;
+    }
+}
+/* XmlAttr.known of a value without Lua: a number with something behind it, a part of the room, only a number, a color */
+enum { K_NOT, K_BEGINS, K_PERCENT, K_NUMBER, K_COLOR };
+static void know(XmlAttr *a) { char *e; const double d = strtod(a->value, &e); if (e != a->value) { a->as.num = d; a->known = !*e ? K_NUMBER : *e == '%' ? K_PERCENT : K_BEGINS; } }
 /* Resolves the names of one element and compiles its Lua. */
 static void link(Set *s, XmlNode *n) {
     n->tag = -1; for (int i = 0; i < COUNT(ELEMS); i++) if (!strcmp(n->name, ELEMS[i])) n->tag = i;
@@ -148,9 +159,11 @@ static void link(Set *s, XmlNode *n) {
         XmlAttr *a = &n->attr[i]; int mode = -1; if (t && tpl_param(t, a->name) >= 0) { a->id = A_PARAM; mode = LUA_VALUE; }
         for (int k = 0; k < COUNT(ATTRS) && mode < 0; k++) if (!strcmp(ATTRS[k].name, a->name)) { a->id = ATTRS[k].id; mode = ATTRS[k].lua; }
         if (mode < 0) { wrong(s, n, a->line, "<%s> has no attribute %s", n->name, a->name); continue; }
-        compile_attr(s, n, a, mode); if (a->ref != -2 || mode != LUA_VALUE) continue;
-        Col c; const char *v = a->value; /* fixed values can be checked now */
-        if ((a->id == A_COLOR || a->id == A_FROM || a->id == A_TO || a->id == A_BAR || a->id == A_TRACK) && !parse_color(s, v, &c)) wrong(s, n, a->line, "there is no color \"%s\"", v);
+        compile_attr(s, n, a, mode); if (a->id == A_IF) n->cond = a; if (a->id == A_EACH) n->each = a;
+        if (a->ref != -2 || mode != LUA_VALUE) continue;
+        Col c; const char *v = a->value; /* fixed values can be read and checked now */
+        if (plain(a->id) || a->id == A_PARAM) know(a);
+        if (a->id == A_COLOR || a->id == A_FROM || a->id == A_TO || a->id == A_BAR || a->id == A_TRACK) { if (parse_color(s, v, &c)) { memcpy(a->as.rgba, &c, sizeof c); a->known = K_COLOR; } else wrong(s, n, a->line, "there is no color \"%s\"", v); }
         if (a->id == A_FONT && font_find(s, v) < 0) wrong(s, n, a->line, "there is no font \"%s\"", v);
         if (a->id == A_SKIN && !skin_find(s, v)) wrong(s, n, a->line, "there is no skin \"%s\"", v);
         if (a->id == A_SCALE && strcmp(v, "inside")) wrong(s, n, a->line, "scale can only be \"inside\"");
@@ -377,8 +390,12 @@ static void push_scope(const View *v, int i) { if (!i) { lua_rawgeti(L0, LUA_REG
 /* A new table for loop or template variables. Reads fall through to `parent`, new names are written to the screen. */
 static int scope_new(View *v, int parent) {
     int i = ++v->nscope; lua_rawgeti(L0, LUA_REGISTRYINDEX, v->scopes); lua_newtable(L0);
-    lua_newtable(L0); push_scope(v, parent); lua_setfield(L0, -2, "__index"); push_scope(v, 0); lua_setfield(L0, -2, "__newindex");
-    lua_setmetatable(L0, -2); lua_rawseti(L0, -2, i * 2); lua_pop(L0, 1); return i;
+    lua_rawgeti(L0, -2, parent * 2 + 1); /* all scopes with the same parent share a metatable; that of the screen itself lasts */
+    if (lua_isnil(L0, -1)) {
+        lua_pop(L0, 1); lua_newtable(L0); push_scope(v, parent); lua_setfield(L0, -2, "__index"); push_scope(v, 0); lua_setfield(L0, -2, "__newindex");
+        lua_pushvalue(L0, -1); lua_rawseti(L0, -4, parent * 2 + 1);
+    }
+    lua_setmetatable(L0, -2); lua_rawseti(L0, -2, i * 2); lua_pushnil(L0); lua_rawseti(L0, -2, i * 2 + 1); lua_pop(L0, 1); return i;
 }
 /* Sets a variable of a scope to the value on top of the stack, which is removed. */
 static void scope_set(const View *v, int i, const char *k) { push_scope(v, i); lua_pushstring(L0, k); lua_pushvalue(L0, -3); lua_rawset(L0, -3); lua_pop(L0, 2); }
@@ -393,15 +410,16 @@ static bool run(const View *v, XmlAttr *a, int scope, int results) {
 }
 static void push_value(const View *v, XmlAttr *a, int scope) {
     if (a->ref >= 0) { if (!run(v, a, scope, 1)) lua_pushnil(L0); return; }
-    char *e; double d = strtod(a->value, &e); if (*a->value && !*e) lua_pushnumber(L0, d); else lua_pushstring(L0, a->value);
+    if (a->known == K_NUMBER) lua_pushnumber(L0, a->as.num); else lua_pushstring(L0, a->value);
 }
 static bool truth(int i) { return lua_isnumber(L0, i) ? lua_tonumber(L0, i) != 0 : lua_isstring(L0, i) ? strcmp(lua_tostring(L0, i), "false") && *lua_tostring(L0, i) : lua_toboolean(L0, i); }
 
-typedef struct { bool nil, yes; const char *s; } Val; /* s is never NULL */
+typedef struct { bool nil, yes, num, pct; float f; const char *s; } Val; /* s is never NULL. num: f is the number that it means */
 static Val value(View *v, XmlAttr *a, int scope) {
-    if (a->ref < 0) return (Val){ false, *a->value && strcmp(a->value, "false") && strcmp(a->value, "0"), a->value };
-    if (!run(v, a, scope, 1)) return (Val){ true, false, "" };
-    Val r = { lua_isnil(L0, -1) || (lua_isboolean(L0, -1) && !lua_toboolean(L0, -1)), truth(-1), "" };
+    if (a->ref < 0) { const bool num = a->known && a->known != K_COLOR; return (Val){ .yes = *a->value && strcmp(a->value, "false") && strcmp(a->value, "0"), .num = num, .pct = a->known == K_PERCENT, .f = num ? (float)a->as.num : 0, .s = a->value }; }
+    if (!run(v, a, scope, 1)) return (Val){ .nil = true, .s = "" };
+    if (lua_type(L0, -1) == LUA_TNUMBER && plain(a->id)) { Val n = { .num = true, .f = (float)lua_tonumber(L0, -1), .s = "" }; n.yes = n.f != 0; lua_pop(L0, 1); return n; }
+    Val r = { .nil = lua_isnil(L0, -1) || (lua_isboolean(L0, -1) && !lua_toboolean(L0, -1)), .yes = truth(-1), .s = "" };
     if (lua_isstring(L0, -1)) { r.s = lua_tostring(L0, -1); lua_rawgeti(L0, LUA_REGISTRYINDEX, v->strs); lua_pushvalue(L0, -2); lua_rawseti(L0, -2, ++v->nstr); lua_pop(L0, 1); } /* keeps the text alive until the next build */
     lua_pop(L0, 1); return r;
 }
@@ -409,23 +427,25 @@ static const char *worded(View *v, const char *s) {
     char *n = gui_reword(s); if (!n) return s;
     lua_rawgeti(L0, LUA_REGISTRYINDEX, v->strs); lua_pushstring(L0, n); free(n); s = lua_tostring(L0, -1); lua_rawseti(L0, -2, ++v->nstr); lua_pop(L0, 1); return s;
 }
-static Len len_of(Val a) { char *e; float f = strtof(a.s, &e); return a.nil || e == a.s ? (Len){ 0 } : (Len){ f, true, *e == '%' }; }
+static float number_of(Val a) { return a.num ? a.f : strtof(a.s, NULL); }
+static Len len_of(Val a) { if (a.num) return (Len){ a.f, true, a.pct }; char *e; float f = strtof(a.s, &e); return a.nil || e == a.s ? (Len){ 0 } : (Len){ f, true, *e == '%' }; }
 static int numbers(const char *s, float *o, int max) { int n = 0; char *e; while (n < max) { float f = strtof(s, &e); if (e == s) break; o[n++] = f; s = e; } return n; }
 static void four(const char *s, float *o) { int n = numbers(s, o, 4); if (n == 1) o[1] = o[2] = o[3] = o[0]; else if (n == 2) { o[2] = o[0]; o[3] = o[1]; } } /* top right bottom left, as in CSS */
 static Col color_of(const View *v, const XmlNode *n, XmlAttr *a, Val x) {
-    Col c; if (!parse_color(set, x.s, &c) && !a->broken) { char m[200]; snprintf(m, sizeof m, "%s:%d: there is no color \"%s\"", n->file, a->line, x.s); problem(m); G.errors++; a->broken = a->ref >= 0; } (void)v; return c;
+    Col c; if (a->known == K_COLOR) { memcpy(&c, a->as.rgba, sizeof c); return c; }
+    if (!parse_color(set, x.s, &c) && !a->broken) { char m[200]; snprintf(m, sizeof m, "%s:%d: there is no color \"%s\"", n->file, a->line, x.s); problem(m); G.errors++; a->broken = a->ref >= 0; } (void)v; return c;
 }
 
 /* What a template's user wrote on it is laid over the template's own element, the outermost user last. */
 typedef struct Over { const XmlNode *n; int scope; const Tpl *tpl; const struct Over *up; } Over;
 typedef struct Slot { const XmlNode *n; int scope; const struct Slot *up; } Slot;
 
-static void apply(View *v, Box *b, const XmlNode *n, int scope, const Tpl *tpl) {
+static void apply(View *v, Box *b, const XmlNode *n, int scope) {
     for (int i = 0; i < n->nattr; i++) {
-        XmlAttr *a = &n->attr[i]; if (a->id == A_IF || a->id == A_EACH || (tpl && tpl_param(tpl, a->name) >= 0)) continue;
+        XmlAttr *a = &n->attr[i]; if (a->id == A_IF || a->id == A_EACH || a->id == A_PARAM) continue;
         Handler h = { a, scope }; Val x = { 0 };
         switch (a->id) { case A_CLICK: b->on[H_CLICK] = h; continue; case A_LEFT: b->on[H_LEFT] = h; continue; case A_RIGHTKEY: b->on[H_RIGHT] = h; continue; case A_DRAG: b->on[H_DRAG] = h; continue; case A_BACK: case A_OPEN: case A_TYPE: case A_TYPING: case A_TICK: case A_MOVIE: continue; default: break; }
-        x = value(v, a, scope); float f = strtof(x.s, NULL);
+        x = value(v, a, scope); float f = plain(a->id) ? number_of(x) : 0;
         switch (a->id) {
         case A_X: b->x = len_of(x); break; case A_Y: b->y = len_of(x); break; case A_RIGHT: b->right = len_of(x); break; case A_BOTTOM: b->bottom = len_of(x); break;
         case A_WIDTH: b->fit = !strcmp(x.s, "fit"); b->w = len_of(x); break; case A_HEIGHT: b->h = len_of(x); break;
@@ -444,7 +464,7 @@ static void apply(View *v, Box *b, const XmlNode *n, int scope, const Tpl *tpl) 
         }
     }
 }
-static void apply_over(View *v, Box *b, const Over *o) { if (!o) return; apply(v, b, o->n, o->scope, o->tpl); apply_over(v, b, o->up); }
+static void apply_over(View *v, Box *b, const Over *o) { if (!o) return; apply(v, b, o->n, o->scope); apply_over(v, b, o->up); }
 
 static bool condition(const View *v, const XmlNode *n, int scope);
 static void build_all(View *v, const XmlNode *n, int scope, const Slot *slot, int parent, bool layer);
@@ -474,7 +494,7 @@ static void build_one(View *v, const XmlNode *n, int scope, const Slot *slot, co
     *b = (Box){ .kind = n->tag == E_SCREEN ? E_BOX : (Elem)n->tag, .child = -1, .next = -1, .last = -1, .parent = parent, .item = -1, .reveal = -1, .opacity = 1, .size = 32, .thick = 2, .columns = 1, .text = "", .actor = "", .clip = "Stand", .color = { 1, 1, 1, 1 }, .point = 'd', .memo_w = -1, .tw = -1 };
     if (parent >= 0) { Box *p = &v->b[parent]; if (p->last < 0) p->child = id; else v->b[p->last].next = id; p->last = id; }
     if (n->tag == E_ITEM) { b->item = v->nitem++; host_bool("focused", b->item == v->sel); }
-    apply(v, b, n, scope, NULL); apply_over(v, b, over);
+    apply(v, b, n, scope); apply_over(v, b, over);
     Elem pk = parent >= 0 ? v->b[parent].kind : E_BOX; b->layer = layer || ((b->kind == E_FILL || b->kind == E_FRAME) && !b->h.on && !b->grow && (pk == E_COLUMN || pk == E_ROW || pk == E_GRID));
     if (b->kind == E_SCROLL) v->has_scroll = true;
     if (b->skin) { const XmlNode *k = skin_find(set, b->skin); if (k) build_all(v, k->child, 0, NULL, id, true); else { char m[160]; snprintf(m, sizeof m, "%s:%d: there is no skin \"%s\"", n->file, n->line, b->skin); if (strcmp(m, last_error)) { problem(m); G.errors++; } } }
@@ -486,10 +506,10 @@ static bool holds(const View *v, XmlAttr *a, int scope) {
     if (!run(v, a, scope, 1)) return false;
     bool r = truth(-1); lua_pop(L0, 1); return r;
 }
-static bool condition(const View *v, const XmlNode *n, int scope) { return holds(v, xml_attr(n, "if"), scope); }
+static bool condition(const View *v, const XmlNode *n, int scope) { return holds(v, n->cond, scope); }
 static void build_all(View *v, const XmlNode *n, int scope, const Slot *slot, int parent, bool layer) {
     for (; n; n = n->next) {
-        XmlAttr *e = xml_attr(n, "each"); if (!e) { if (condition(v, n, scope)) build(v, n, scope, slot, NULL, parent, layer); continue; }
+        XmlAttr *e = n->each; if (!e) { if (condition(v, n, scope)) build(v, n, scope, slot, NULL, parent, layer); continue; }
         if (!run(v, e, scope, 1)) continue;
         /* each="x in list", each="i, x in list", each="i in 5" */
         char a[32] = "", b[32] = ""; SDL_sscanf(e->value, " %31[^ ,] , %31s", a, b); luaL_checkstack(L0, 40, "ui"); bool list = lua_istable(L0, -1); int count = list ? (int)lua_objlen(L0, -1) : (int)lua_tonumber(L0, -1);
@@ -642,7 +662,7 @@ void gui_draw(View *v, float dt) {
 
 static int tab_get(const View *v) { push_scope(v, 0); lua_getfield(L0, -1, "tab"); int t = (int)lua_tonumber(L0, -1); lua_pop(L0, 2); return t; }
 static void tab_set(const View *v, int t) { push_scope(v, 0); lua_pushnumber(L0, t); lua_setfield(L0, -2, "tab"); lua_pop(L0, 1); }
-static int tab_count(View *v) { XmlAttr *a = xml_attr(v->root, "tabs"); return a ? (int)strtof(value(v, a, 0).s, NULL) : 0; }
+static int tab_count(View *v) { XmlAttr *a = xml_attr(v->root, "tabs"); return a ? (int)number_of(value(v, a, 0)) : 0; }
 static void tab_changed(View *v) { v->sel = 0; v->scroll = v->scroll_to = 0; }
 static void fire(View *v, Handler h) { if (!h.a) return; int t = tab_get(v); run(v, h.a, h.scope, 0); if (tab_get(v) != t) tab_changed(v); }
 static bool root_handler(View *v, const char *name) { XmlAttr *a = xml_attr(v->root, name); if (a) fire(v, (Handler){ a, 0 }); return a != NULL; }
@@ -682,6 +702,7 @@ bool gui_typing(const View *v) { return xml_attr(v->root, "on-type") && holds(v,
 void gui_tick(View *v) { enter(v); host_num("time", v->t); root_handler(v, "on-tick"); }
 bool gui_input(View *v) {
     if (gui_keys(v)) return false;
+    if (!In.text[0] && !In.nav_x && !In.nav_y && !In.nav_tab && !In.ok && !In.click && !In.held && !In.mouse_moved && In.wheel == 0) return In.back; /* nobody asks where the elements are: no need to build them a second time in this frame */
     prepare(v); float u = ui_unit(), mx = In.mx * u, my = In.my * u; int nx = In.nav_x, ny = In.nav_y, tabs = tab_count(v);
     if (In.text[0] && gui_typing(v)) {
         for (const char *t = In.text; *t; t++) { gui_push_host(L0); lua_pushlstring(L0, t, 1); lua_setfield(L0, -2, "char"); lua_pop(L0, 1); root_handler(v, "on-type"); }

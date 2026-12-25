@@ -97,6 +97,27 @@ Both help every place with people in it, on every system. In Vita3K, moving and 
 
 Reading in 16 blocks of 8 KB instead of 4 of 32 KB was tried as well. It should have been faster, but took 7 % longer in the five places that were entered both times, so the larger blocks are back.
 
+**Fifth round, not measured on a console yet.** The chicken coop was in none of the recordings, but playing showed that it was heavy. The interface was the reason: with 20 eggs it took more than six times as long as in the backyard, and every second frame took twice as long as the others. The 3D picture behind it is cheap.
+
+| Reason | Change |
+|---|---|
+| Each of the 30 logic steps per second built the whole interface again to see what a key or a click hits, also when there was none | Only when something was pressed, moved or typed |
+| Numbers from Lua became a text and then a number again. Fixed numbers and colors were read from their text in every frame. | Numbers stay numbers, and what is fixed in a file is read once, when it is loaded |
+| The coop worked out the size of its picture several times for every egg, also for eggs that lie still | Once when the window changes, and an egg only while it moves, is pointed at or is carried |
+
+The time of the interface for one frame. Only the ratio counts here, a console takes about three times as long as Vita3K:
+
+| Screen | On the PC, before | Now | In Vita3K, before | Now |
+|---|---|---|---|---|
+| Chicken coop with 20 eggs | 0.43 ms | 0.16 ms | 2.0 ms, every second frame 2.6 | 0.63 ms, all frames alike |
+| Chicken coop, empty | 0.18 ms | 0.09 ms | | |
+| Clue book | 0.10 ms | 0.05 ms | | |
+| Evidence | 0.16 ms | 0.08 ms | | |
+| Pause | 0.17 ms | 0.10 ms | | |
+| Backyard, only the lines at the edge | 0.06 ms | 0.05 ms | 0.30 ms | 0.22 ms |
+
+Opening the coop still makes one frame longer, 35 ms in Vita3K, because its pictures are read just then.
+
 The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.
 
 ### The blur behind the title
@@ -164,7 +185,7 @@ Time on the PC (Ryzen 5 5600, one core) for two frames and one logic tick. The V
 - **The estimate assumes that one core of the Vita at 444 MHz is 40 times slower than the PC**, with 25 to 60 as the range. This factor is a guess from the known data of the processor. Only a real console can confirm it.
 - **Graphics calls come on top.** Another port measured about 18 µs per draw call with vitaGL. For the back yard that is about 9 ms, so 19 of 33.3 ms in all.
 - **The lookup is done once now.** Each material remembers its texture. Before, it also became slower with every place visited, because the list of textures only grew.
-- **Menus are the largest cost now.** All of their expressions are evaluated again in every frame. Doing that 30 times per second instead of 60 would nearly halve it.
+- **Menus are the largest cost now.** All of their expressions are evaluated again in every frame. Since the [fifth round](#measured-on-a-real-console) this takes about half the time.
 - **The camera is a small part.** It takes 0.0075 ms per logic tick on the PC, so about 0.3 ms on the Vita. Before it stayed below ceilings, it took 0.010 ms, because it sent out more rays than it needed. The ceilings of a place are listed once while it loads, which takes up to 0.2 ms on the PC and 14 KB. Asking the list takes 0.0003 ms at most there, and nothing while Kit stands still.
 - **There is a reserve.** The client uses one thread. The Vita gives a game three cores.
 

@@ -81,6 +81,8 @@ The game's own files stay as they are. `texts.xml` says which parts of their tex
 
 XML does not allow `<` inside a value. Turn the comparison round (`5 > n`) or write `&lt;`. In a `<script>`, use `<![CDATA[ ... ]]>` as the shipped screens do.
 
+Values in braces are worked out again in every frame, 60 times a second, and on a small console that adds up. If a repeated element needs a longer calculation, do it once in a function of the `<script>` and let the attributes read the result. `chicken-coop.xml` does this with its eggs: `visible(e)` puts `left`, `top` and `size` into the egg. Numbers and colors without braces cost next to nothing.
+
 The game's own variables and functions can be used directly, for example `LuaVar.Item_Money`. A new variable stays in the screen. To replace a global of the game, write `_G.Dialogs = {}`.
 
 ## Elements

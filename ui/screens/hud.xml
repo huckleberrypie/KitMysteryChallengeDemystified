@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Everything that is shown while Kit walks around -->
-<screen movie="MainGame*">
+<screen min-height="720" movie="MainGame*">
   <on key="menu" do="ui.open('pause')"/>
   <on key="back" if="not dialog.talking" do="ui.open('pause')"/>
   <on key="log" do="ui.open('conversations')"/>
@@ -9,7 +9,7 @@
   <on key="inventory" if="hud.control" do="ui.call('InventoryShow()')"/>
 
   <!-- the name of a thing stands on the thing itself, and with the closer look below the dot -->
-  <row if="hud.prompt" x="{hud.closer and W / 2 or hud.x}" y="{hud.closer and 690 or hud.y - (hud.mouse and 60 or 30)}" pivot="0.5 0" keep="60 20 112 20" height="48" gap="16" padding="{opt.hints and not hud.mouse and '0 16 0 12' or '0 16'}">
+  <row if="hud.prompt" x="{hud.closer and W / 2 or hud.x}" y="{hud.closer and H / 2 + 150 or hud.y - (hud.mouse and 60 or 30)}" pivot="0.5 0" keep="60 20 112 20" height="48" gap="16" padding="{opt.hints and not hud.mouse and '0 16 0 12' or '0 16'}">
     <fill color="panel/0.85"/>
     <fill y="46" bottom="0" color="gold"/>
     <keycap if="opt.hints and not hud.mouse" y="5" key="{button('use')}"/>

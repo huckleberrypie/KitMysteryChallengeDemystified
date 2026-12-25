@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- One mystery of a package that has a save already. USER.asked: case and state, see user-mysteries.xml -->
-<screen on-back="ui.close()">
+<screen min-height="720" on-back="ui.close()">
   <script><![CDATA[
     case, solved = USER.asked.case, USER.asked.state == "solved"
     sure = false
@@ -12,8 +12,8 @@
     <menu-item text="{sure and 'REALLY BEGIN AGAIN?' or 'BEGIN AGAIN'}" note="{sure and 'What Kit has found so far is gone then.' or 'From the first page'}" on-click="again()"/>
     <menu-item text="BACK" on-click="ui.back()"/>
   </side-menu>
-  <column if="room() > 200" right="110" y="210" width="{room()}">
-    <photo align="center" width="{fit_width(case_picture(case.id), room(), 520)}" picture="{case_picture(case.id)}"/>
+  <column if="room() > 200" right="110" y="{squeeze(210, 150)}" width="{room()}">
+    <photo align="center" width="{fit_width(case_picture(case.id), room(), squeeze(520, 420))}" picture="{case_picture(case.id)}"/>
   </column>
   <menu-hints/>
 </screen>

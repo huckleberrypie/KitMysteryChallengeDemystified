@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Comes after a change to the exclusive full screen. If the monitor shows nothing with it, nobody can answer, and the picture goes back by itself. -->
-<screen on-tick="if left() == 0 then undo() end" on-back="undo()">
+<screen min-height="720" on-tick="if left() == 0 then undo() end" on-back="undo()">
   <script><![CDATA[
     SECONDS = 15
     function left() return math.max(0, math.ceil(SECONDS - time)) end

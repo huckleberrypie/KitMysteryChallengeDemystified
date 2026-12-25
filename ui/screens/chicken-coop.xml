@@ -2,7 +2,7 @@
 <!-- ChickenCoop: collecting eggs. Kit drags them from the nests into the basket; an egg that is moved too fast breaks.
      Eggs that are left stay in their nests until the next visit: LuaVar.Number_EggSlotsFull has one bit for each nest.
      How many new eggs there are and what they can take is set in the game's balance.lua. -->
-<screen movie="ChickenCoop" on-back="leave()" on-tick="tick()">
+<screen min-height="720" movie="ChickenCoop" on-back="leave()" on-tick="tick()">
   <script><![CDATA[
     -- Places are in pixels of the original picture of the nests, those of an egg mean the upper left corner of its picture
     WIDTH, HEIGHT = 256, 192
@@ -47,10 +47,10 @@
     function left_over() local n = 0 for _, e in ipairs(eggs) do if not e.done and not e.broken then n = n + 1 end end return n end
 
     -- The picture in the window, with the sheet beside it, or below it in a narrow window
-    function wide() return W >= 1500 end
-    function scale() return wide() and math.min((W - 680) / WIDTH, 880 / HEIGHT) or math.min((W - 120) / WIDTH, 690 / HEIGHT) end
+    function wide() return W >= 1500 or low() end
+    function scale() return wide() and math.min((W - squeeze(680, 600)) / WIDTH, (H - 200) / HEIGHT) or math.min((W - 120) / WIDTH, (H - 390) / HEIGHT) end
     function left() return (W - WIDTH * scale() - (wide() and 540 or 0)) / 2 end
-    function top() return wide() and (1080 - HEIGHT * scale()) / 2 - 30 or 50 end
+    function top() return wide() and (H - HEIGHT * scale()) / 2 - 30 or 50 end
     function mouse() return (pointer.x - left()) / scale(), (pointer.y - top()) / scale() end
 
     held, grab = false, { 0, 0 }     -- the egg that is being carried, and where it was taken

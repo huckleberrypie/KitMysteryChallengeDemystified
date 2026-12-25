@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<screen movie="ClueBook*" on-back="ui.finish()">
+<screen min-height="720" movie="ClueBook*" on-back="ui.finish()">
   <script><![CDATA[
     -- The clue book is an "area" of its own whose script writes notes. They are collected instead of shown.
     notes = ui.capture(function()

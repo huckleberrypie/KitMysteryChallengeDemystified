@@ -28,6 +28,8 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 | L2, R2, L3, R3 | The corners of the rear touch pad: top left, top right, bottom left, bottom right. A finger counts where it is put down, so one that slides into a corner does nothing. |
 | Touch screen | Tap things, people and buttons, and drag, as with a mouse |
 
+The interface starts at 150 %, because the screen is small. Options, PICTURE, "Interface size" makes it smaller.
+
 With a PlayStation TV the controller has the real buttons. It has no touch screen, and nothing needs one.
 
 ## Building

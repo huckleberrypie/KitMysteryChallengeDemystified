@@ -7,7 +7,7 @@
 #include "sound.h"
 #include <SDL3/SDL.h>
 
-Options opt = { .music = 4, .sound = 7, .smooth_sound = true, .text_speed = 1, .controls = MODERN_CLICKS, .mouse_speed = 5, .highlight = true, .vsync = true, .hints = true, .window_w = 1280, .window_h = 720, .antialias = AA_MSAA };
+Options opt = { .music = 4, .sound = 7, .smooth_sound = true, .text_speed = 1, .controls = MODERN_CLICKS, .mouse_speed = 5, .highlight = true, .vsync = true, .hints = true, .window_w = 1280, .window_h = 720, .antialias = AA_MSAA, .ui_scale = 100 };
 System sys = { .window = true, .mouse = true };
 bool ui_quit, ui_keyboard, ui_restart;
 
@@ -136,7 +136,7 @@ static int u_saving(lua_State *L) { opt.visiting = !lua_toboolean(L, 1); return 
 
 /* The table opt: opt.vsync = true and so on. */
 static const struct { const char *name; void *p; bool flag; } OPTS[] = { { "music", &opt.music, 0 }, { "sound", &opt.sound, 0 }, { "text_speed", &opt.text_speed, 0 }, { "smooth_sound", &opt.smooth_sound, 1 }, { "smooth_tex", &opt.smooth_tex, 1 }, { "highlight", &opt.highlight, 1 },
-    { "fullscreen", &opt.fullscreen, 0 }, { "window_w", &opt.window_w, 0 }, { "window_h", &opt.window_h, 0 }, { "screen_w", &opt.screen_w, 0 }, { "screen_h", &opt.screen_h, 0 }, { "antialias", &opt.antialias, 0 }, { "vsync", &opt.vsync, 1 }, { "fps", &opt.fps, 1 }, { "hints", &opt.hints, 1 }, { "controls", &opt.controls, 0 }, { "mouse_speed", &opt.mouse_speed, 0 } };
+    { "fullscreen", &opt.fullscreen, 0 }, { "window_w", &opt.window_w, 0 }, { "window_h", &opt.window_h, 0 }, { "screen_w", &opt.screen_w, 0 }, { "screen_h", &opt.screen_h, 0 }, { "antialias", &opt.antialias, 0 }, { "ui_scale", &opt.ui_scale, 0 }, { "vsync", &opt.vsync, 1 }, { "fps", &opt.fps, 1 }, { "hints", &opt.hints, 1 }, { "controls", &opt.controls, 0 }, { "mouse_speed", &opt.mouse_speed, 0 } };
 static int opt_find(lua_State *L) { const char *k = luaL_checkstring(L, 2); for (int i = 0; i < COUNT(OPTS); i++) if (!strcmp(OPTS[i].name, k)) return i; return luaL_error(L, "there is no option %s", k); }
 static int opt_get(lua_State *L) { int i = opt_find(L); if (OPTS[i].flag) lua_pushboolean(L, *(bool *)OPTS[i].p); else lua_pushnumber(L, *(int *)OPTS[i].p); return 1; }
 static int opt_set(lua_State *L) { int i = opt_find(L); if (OPTS[i].flag) *(bool *)OPTS[i].p = lua_toboolean(L, 3); else *(int *)OPTS[i].p = (int)luaL_checknumber(L, 3);
@@ -148,10 +148,11 @@ static int opt_set(lua_State *L) { int i = opt_find(L); if (OPTS[i].flag) *(bool
 static const char SETTINGS[] = "settings.txt"; static char kept[1024 + MODS * 32];
 static void settings_text(char *o, size_t cap) {
     size_t n = (size_t)snprintf(o, cap, "kit-settings 1\n");
-    const int w = opt.window_w, h = opt.window_h; if (opt.given_w && w == opt.given_w && h == opt.given_h) { opt.window_w = opt.own_w; opt.window_h = opt.own_h; }
+    const int w = opt.window_w, h = opt.window_h, scale = opt.ui_scale; if (opt.given_scale && scale == opt.given_scale) opt.ui_scale = opt.own_scale;
+    if (opt.given_w && w == opt.given_w && h == opt.given_h) { opt.window_w = opt.own_w; opt.window_h = opt.own_h; }
     for (int i = 0; i < COUNT(OPTS); i++) if (OPTS[i].p != &opt.music && OPTS[i].p != &opt.sound) n += (size_t)snprintf(o + n, cap - n, "%s %d\n", OPTS[i].name, OPTS[i].flag ? *(bool *)OPTS[i].p : *(int *)OPTS[i].p);
     if (*mods_chosen()) snprintf(o + n, cap - n, "mods %s\n", mods_chosen());
-    opt.window_w = w; opt.window_h = h;
+    opt.window_w = w; opt.window_h = h; opt.ui_scale = scale;
 }
 void settings_load(void) {
     size_t n; char *d = opt.nosave ? NULL : save_read(SETTINGS, &n), name[32]; int v, l;
@@ -161,7 +162,7 @@ void settings_load(void) {
         if (!strcmp(name, "classic")) opt.controls = v ? CLASSIC : MODERN_CLICKS; /* a file from before there were three kinds */
         for (int i = 0; i < COUNT(OPTS); i++) if (!strcmp(OPTS[i].name, name)) { if (OPTS[i].flag) *(bool *)OPTS[i].p = v != 0; else *(int *)OPTS[i].p = v; }
     }
-    opt.text_speed = clampi(opt.text_speed, 0, 3); opt.controls = clampi(opt.controls, 0, 2); opt.mouse_speed = clampi(opt.mouse_speed, 1, 10); opt.antialias = clampi(opt.antialias, AA_OFF, AA_MSAA); opt.fullscreen = clampi(opt.fullscreen, WINDOW, EXCLUSIVE);
+    opt.text_speed = clampi(opt.text_speed, 0, 3); opt.controls = clampi(opt.controls, 0, 2); opt.mouse_speed = clampi(opt.mouse_speed, 1, 10); opt.antialias = clampi(opt.antialias, AA_OFF, AA_MSAA); opt.ui_scale = clampi(opt.ui_scale, 100, 200); opt.fullscreen = clampi(opt.fullscreen, WINDOW, EXCLUSIVE);
     opt.window_w = clampi(opt.window_w, 320, 16384); opt.window_h = clampi(opt.window_h, 240, 16384); opt.screen_w = clampi(opt.screen_w, 0, 16384); opt.screen_h = clampi(opt.screen_h, 0, 16384); SDL_free(d); settings_text(kept, sizeof kept);
 }
 void settings_save(void) {
@@ -218,11 +219,11 @@ void screen_lost(const char *area) { snprintf(lost_area, sizeof lost_area, "%s",
 
 /* ---- the HUD's data ---- */
 
-static void publish_input(bool tick) { /* pad: false, or the kind of controller that was used last. The mouse is followed in every frame, buttons and sticks belong to a tick. */
+static void publish_input(bool tick) { /* pad: false, or the kind of controller that was used last. Buttons and sticks belong to a tick. */
     gui_push_host(L0); if (In.pad || !sys.mouse) lua_pushstring(L0, pad_kind); else lua_pushboolean(L0, false);
-    lua_setfield(L0, -2, "pad"); lua_pushstring(L0, pad_kind); lua_setfield(L0, -2, "controller"); float u = 1080.f / (float)(ui_h > 0 ? ui_h : 720);
-    lua_getfield(L0, -1, "pointer"); NUM("x", In.mx * u); NUM("y", In.my * u); if (tick) { FLAG("down", In.held || In.click); FLAG("pressed", In.click); } lua_pop(L0, 1);
+    lua_setfield(L0, -2, "pad"); lua_pushstring(L0, pad_kind); lua_setfield(L0, -2, "controller");
     if (tick) {
+        lua_getfield(L0, -1, "pointer"); FLAG("down", In.held || In.click); FLAG("pressed", In.click); lua_pop(L0, 1); /* where it is depends on the screen, see gui.c */
         float x = (float)(In.right - In.left) + In.ax, y = (float)(In.down - In.up) - In.ay, l = fmaxf(1, sqrtf(x * x + y * y));
         lua_getfield(L0, -1, "stick"); NUM("x", x / l); NUM("y", y / l); NUM("look", In.look_x); FLAG("run", In.run); lua_pop(L0, 1);
     }
@@ -234,7 +235,8 @@ static void publish(void) {
     if (in_control() && nlayer < 2 && G.hover >= 0 && G.hover < G.ntarget) { /* where the thing is that Kit can use now */
         const Target *t = &G.targets[G.hover]; v3 d = sub(t->pos, G.view.eye); float z = -dot(d, G.view.back);
         if (z > 0.05f) {
-            NUM("x", (dot(d, G.view.right) * G.view.px / z * 0.5f + 0.5f) * (float)ui_w * 1080 / (float)ui_h); NUM("y", (0.5f - dot(d, G.view.up) * G.view.py / z * 0.5f) * 1080);
+            const float h = gui_high(nlayer ? layer[0] : NULL);
+            NUM("x", (dot(d, G.view.right) * G.view.px / z * 0.5f + 0.5f) * (float)ui_w * h / (float)ui_h); NUM("y", (0.5f - dot(d, G.view.up) * G.view.py / z * 0.5f) * h);
             lua_pushstring(L0, t->label); lua_setfield(L0, -2, "prompt");
         }
     }

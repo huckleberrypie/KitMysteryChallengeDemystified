@@ -279,7 +279,7 @@ end
 A file in `ui/screens` with a name for `movie` is a new screen. This one, `ui/screens/hello_ask.xml`, asks for yes or no:
 
 ```xml
-<screen movie="HelloAsk" on-back="back_to_area()">
+<screen movie="HelloAsk" min-height="720" on-back="back_to_area()">
   <side-menu title="Buy the hen?" reach="0.6" line="500" top="210" wide="420">
     <menu-item text="YES" on-click="_G.Hello_answer = 'yes' back_to_area()"/>
     <menu-item text="NO" on-click="ui.back()"/>
@@ -296,7 +296,7 @@ function Area.Counter_OnTap()
 end
 ```
 
-A shop with prices, and everything else that a screen can hold, is in [ui/README.md](../ui/README.md#a-complete-screen).
+`min-height="720"` lets the screen grow with the option [Interface size](../ui/README.md#interface-size). A shop with prices, and everything else that a screen can hold, is in [ui/README.md](../ui/README.md#a-complete-screen).
 
 `FlashShow` leaves the place, and when the screen is closed with `back_to_area()`, the place **begins again**: `Area.OnLoad` and `Area.PostLoad` run once more, and Kit stands where she was. So the screen puts its result into a variable, and `Area.PostLoad` looks at it:
 

@@ -28,7 +28,7 @@ int main(void) {
 
     /* One screen of one size, touched with a finger, and buttons. The interface leaves out the rest. */
     sys = (System){ .window = false, .mouse = false, .corners = true };
-    opt.fullscreen = BORDERLESS; opt.antialias = AA_OFF;
+    opt.fullscreen = BORDERLESS; opt.antialias = AA_OFF; opt.ui_scale = 150; /* the screen has 5 inches */
 
     static char *v[64] = { "kit-mystery", "--data", ROOT "gamedata", "--mods", ROOT "mods", "--saves", ROOT "saves" }; int n = 0; while (v[n]) n++;
     return game_main(more_options(v, n, COUNT(v) - 1), v);

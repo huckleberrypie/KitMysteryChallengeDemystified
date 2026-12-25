@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<screen movie="Credits*" on-back="ui.finish('MainMenu')">
+<screen min-height="720" movie="Credits*" on-back="ui.finish('MainMenu')">
   <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="0.4 0.6 2.5" at="3.6 3.4 1.0"/>
   <script><![CDATA[
     if type(_G.Credits) ~= "table" then dofile("Dialogs\\English\\Credits.lua") end

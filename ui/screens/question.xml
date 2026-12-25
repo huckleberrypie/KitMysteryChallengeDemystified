@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- QuestionMultipleChoice and QuestionKeyboard: somebody wants an answer from Kit -->
-<screen movie="Question*" on-back="cancel()" on-type="add(char)" typing="typing">
+<screen min-height="720" movie="Question*" on-back="cancel()" on-type="add(char)" typing="typing">
   <script><![CDATA[
     q = str(LuaVar.QuestionName)
     typing = movie:lower():find("^questionkey") ~= nil
@@ -42,13 +42,13 @@
     end
   ]]></script>
   <fill color="shade/0.6"/>
-  <column align="center" x="40" right="40" max-width="1000" y="130" padding="50 46 66 46" gap="6" skin="paper">
+  <column align="center" x="40" right="40" max-width="{squeeze(1000, 1200)}" y="{squeeze(130, 20)}" padding="{squeeze(50, 24)} 46 {squeeze(66, 18)} 46" gap="{squeeze(6, 0)}" skin="paper">
     <text x="14" right="14" wrap="true" size="36" color="ink" text="{str(Questions[q .. '_Text'])}"/>
     <box if="typing" x="14" right="14" y="34" height="84">
       <row x="10" gap="2"><text font="type" size="44" color="ink" text="{answer}"/><fill if="0.5 > time % 1" width="3" height="44" color="red"/></row>
       <fill y="50" height="3" color="ink"/>
     </box>
-    <item each="i, text in options" y="{i == 1 and 34 or 0}" height="50" on-click="give(text)">
+    <item each="i, text in options" y="{i == 1 and squeeze(34, 16) or 0}" height="50" on-click="give(text)">
       <fill if="focused" color="gold/0.55"/>
       <text x="18" y="6" font="semi" size="34" color="ink" text="{text}"/>
     </item>

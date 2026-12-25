@@ -1,25 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Free Play: takes Kit straight to a place, with the scripts of any mystery. What is open is decided by free_places() in widgets.xml. -->
-<screen on-open="mystery = clamp(tonumber(LuaVar.Number_Mystery) or 1, 1, 6)">
+<screen min-height="720" on-open="mystery = clamp(tonumber(LuaVar.Number_Mystery) or 1, 1, 6)">
+  <script>
+    function top() return squeeze(90, 24) end
+    function high() return H - top() - squeeze(140, 78) end -- of the panel
+    function list_high() return math.floor((high() - squeeze(334, 256) + 11) / 62) * 62 - 10 end -- whole rows only
+  </script>
   <veil/>
-  <box align="center" x="40" right="40" max-width="1300" y="90" height="850" skin="panel">
-    <text x="60" y="30" font="type" size="58" color="gold" shadow="true">Free Play</text>
-    <fill x="60" y="96" width="560" height="3" from="gold" to="gold/0"/>
-    <item if="all_solved()" x="50" y="120" width="280" height="50" on-click="mystery = mystery % 6 + 1" on-left="mystery = clamp(mystery - 1, 1, 6)" on-right="mystery = clamp(mystery + 1, 1, 6)">
+  <box align="center" x="40" right="40" max-width="1300" y="{top()}" height="{high()}" skin="panel">
+    <text x="60" y="{squeeze(30, 16)}" font="type" size="58" color="gold" shadow="true">Free Play</text>
+    <fill x="60" y="{squeeze(96, 82)}" width="560" height="3" from="gold" to="gold/0"/>
+    <item if="all_solved()" x="50" y="{squeeze(120, 94)}" width="280" height="50" on-click="mystery = mystery % 6 + 1" on-left="mystery = clamp(mystery - 1, 1, 6)" on-right="mystery = clamp(mystery + 1, 1, 6)">
       <text x="10" y="6" font="semi" size="36" shadow="true" color="{focused and 'gold' or 'cream'}" text="{'Mystery   &lt;  ' .. mystery .. '  >'}"/>
     </item>
-    <text right="80" y="132" size="26" color="dim" shadow="true">Saving is off until you return to the main menu.</text>
-    <scroll x="46" right="80" y="200" height="516" bar="gold/0.9" track="cream/0.2">
+    <text right="80" y="{squeeze(132, 106)}" size="26" color="dim" shadow="true">Saving is off until you return to the main menu.</text>
+    <scroll x="46" right="80" y="{squeeze(200, 150)}" height="{list_high()}" bar="gold/0.9" track="cream/0.2">
       <grid columns="3" gap="10 6">
         <item each="i, name in free_places()" height="52" autofocus="{i == 1}" skin="{focused and 'marked'}" on-click="ui.visit(name, '', mystery)">
           <text x="14" y="8" font="semi" size="34" shadow="true" color="{focused and 'gold' or 'cream'}" text="{place_title(name)}"/>
         </item>
       </grid>
     </scroll>
-    <item x="46" y="726" width="387" height="52" skin="{focused and 'marked'}" on-click="ui.back()">
+    <item x="46" y="{high() - squeeze(124, 98)}" width="387" height="52" skin="{focused and 'marked'}" on-click="ui.back()">
       <text x="14" y="8" font="semi" size="34" shadow="true" color="{focused and 'gold' or 'cream'}">Back</text>
     </item>
-    <text if="not all_solved()" x="60" y="790" size="26" color="dim" shadow="true">Solve all six mysteries in one notebook to open the places of the game.</text>
+    <text if="not all_solved()" x="60" y="{high() - squeeze(60, 42)}" size="26" color="dim" shadow="true">Solve all six mysteries in one notebook to open the places of the game.</text>
   </box>
   <menu-hints/>
 </screen>

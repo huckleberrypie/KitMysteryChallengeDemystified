@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Follows the ending of cases 1 to 5 the first time they are solved, and that of a mystery of a package -->
-<screen movie="AccomplishmentScreen*" on-back="go()">
+<screen min-height="720" movie="AccomplishmentScreen*" on-back="go()">
   <script><![CDATA[
     case, own = LuaVar.Number_Mystery, user_case()
     earned = score("MoneyTotal")
@@ -33,7 +33,7 @@
   <on key="advance" do="go()"/>
   <fill color="shade/0.6"/>
   <report title="Congratulations!" intro="You helped Kit solve the mystery!" lines="{lines}" shown="{shown()}" picture="{ending_picture(case)}" caption="{case_name(case)}">
-    <stamp y="26" text="CASE CLOSED" age="{age()}"/>
-    <text align="center" y="22" size="30" color="ink" text="{next_case}"/>
+    <stamp y="{squeeze(26, 10)}" text="CASE CLOSED" age="{age()}"/>
+    <text align="center" y="{squeeze(22, 12)}" size="30" color="ink" text="{next_case}"/>
   </report>
 </screen>

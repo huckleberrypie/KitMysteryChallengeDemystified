@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Kit changes her clothes: each outfit is an actor of its own. She stands beside the list and wears what is selected. -->
-<screen movie="Trunk*" on-back="back_to_area()" on-tick="turn = turn - stick.look * 0.015">
+<screen min-height="720" movie="Trunk*" on-back="back_to_area()" on-tick="turn = turn - stick.look * 0.015">
   <script><![CDATA[
     OUTFITS = {
       { "Kit", "Meet Outfit" }, { "KitOveralls", "Overalls Outfit" }, { "KitChristmas", "Christmas Outfit" }, { "KitSchool", "School Outfit" }, { "KitStriped", "Striped Dress" },
@@ -13,7 +13,7 @@
     -- What Kit wears in the picture: the outfit that is selected. For one that she does not have yet, and for "Close the trunk", what she has on.
     function worn() local o = OUTFITS[focus] return o and not missing(o) and o[1] or LuaVar.PlayerActor end
     -- As high as the list, but not longer than the window: a line has 50 and a gap of 4, one that is "Not made yet" has 74
-    function height() local h = 50 for _, o in ipairs(OUTFITS) do h = h + (missing(o) and 78 or 54) end return math.min(h, 780) end
+    function height() local h = 50 for _, o in ipairs(OUTFITS) do h = h + (missing(o) and 78 or 54) end return math.min(h, H - squeeze(300, 240)) end
     turn = 0.06 -- how far she has turned to her left; 1 is once around
   ]]></script>
   <side-menu title="Kit's trunk" reach="0.6" line="520" top="200" wide="420">

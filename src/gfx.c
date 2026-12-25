@@ -410,7 +410,8 @@ void gfx_glyph(float x0, float y0, float x1, float y1, float u0, float v0, float
 void gfx_scissor(float x0, float y0, float x1, float y1) {
     gfx_2d_end();
     if (x1 <= x0) { Disable(GL_SCISSOR_TEST); return; }
-    Enable(GL_SCISSOR_TEST); Scissor((int)x0, scr_h - (int)y1, (int)(x1 - x0), (int)(y1 - y0));
+    const int l = (int)floorf(x0), t = (int)floorf(y0), r = (int)ceilf(x1), b = (int)ceilf(y1); /* also the pixels that the edge only touches: they are smoothed */
+    Enable(GL_SCISSOR_TEST); Scissor(l, scr_h - b, r - l, b - t);
 }
 
 /* ---- 3D inside the interface ---- */

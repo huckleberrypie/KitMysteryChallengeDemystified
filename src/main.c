@@ -10,7 +10,7 @@
 #include <SDL3/SDL_main.h>
 
 static SDL_Window *win; static SDL_Gamepad *pads[8], *pad; const char *pad_kind = "xbox"; /* every connected controller works; pad is the one used last */
-static const char *a_data, *a_ui, *a_mods, *a_mod[16]; static int a_nmod; static bool a_nomods; static const char *a_area, *a_entry, *a_player, *a_auto; static const char *a_mystery = "1"; static int a_seed = 1, a_controls = -1, a_w, a_h; static bool a_hidden, a_fast, a_check, a_menu, a_intro, a_dev;
+static const char *a_data, *a_ui, *a_mods, *a_mod[16]; static int a_nmod; static bool a_nomods; static const char *a_area, *a_entry, *a_player, *a_auto; static const char *a_mystery = "1"; static int a_seed = 1, a_controls = -1, a_w, a_h, a_scale; static bool a_hidden, a_fast, a_check, a_menu, a_intro, a_dev;
 
 /* ---- command line ---- */
 
@@ -23,6 +23,7 @@ static const char USAGE[] =
     "  --player ACTOR   Kit, KitOveralls, KitSchool, ...\n"
     "  --menu           start at the main menu, without the logos and the title\n"
     "  --size WxH       window size\n"
+    "  --ui-scale N     size of the interface in percent, from 100\n"
     "  --dev            a console window beside the game, with the log and for commands\n"
     "  --devtilde       the tilde key (left of 1) opens a console in the game\n"
     "  --saves DIR      keep the save slots and the options in this folder\n"
@@ -43,7 +44,7 @@ static void args(int c, char **v) {
         const char *a = v[i], *n = i + 1 < c ? v[i + 1] : NULL;
 #define ARG(s) (!strcmp(a, s) && n && ++i)
         if (ARG("--data")) a_data = n; else if (ARG("--ui")) a_ui = n; else if (ARG("--area")) a_area = n; else if (ARG("--entry")) a_entry = n; else if (ARG("--player")) a_player = n;
-        else if (ARG("--mystery")) a_mystery = n; else if (ARG("--size")) SDL_sscanf(n, "%dx%d", &a_w, &a_h); else if (ARG("--auto")) a_auto = n; else if (ARG("--play")) play_load(n); else if (ARG("--saves")) opt.save_dir = n; else if (ARG("--mods")) a_mods = n; else if (ARG("--mod")) { if (a_nmod < COUNT(a_mod)) a_mod[a_nmod++] = n; }
+        else if (ARG("--mystery")) a_mystery = n; else if (ARG("--size")) SDL_sscanf(n, "%dx%d", &a_w, &a_h); else if (ARG("--ui-scale")) a_scale = SDL_atoi(n); else if (ARG("--auto")) a_auto = n; else if (ARG("--play")) play_load(n); else if (ARG("--saves")) opt.save_dir = n; else if (ARG("--mods")) a_mods = n; else if (ARG("--mod")) { if (a_nmod < COUNT(a_mod)) a_mod[a_nmod++] = n; }
         else if (ARG("--seed")) a_seed = SDL_atoi(n); else if (ARG("--controls")) a_controls = !strcmp(n, "buttons") ? MODERN_BUTTONS : !strcmp(n, "clicks") ? MODERN_CLICKS : !strcmp(n, "classic") ? CLASSIC : -1;
         else if (!strcmp(a, "--hidden")) a_hidden = true; else if (!strcmp(a, "--fast")) a_fast = true; else if (!strcmp(a, "--check")) a_check = true; else if (!strcmp(a, "--menu")) a_menu = true; else if (!strcmp(a, "--intro")) a_intro = true; else if (!strcmp(a, "--no-mods")) a_nomods = true; else if (!strcmp(a, "--dev")) a_dev = true; else if (!strcmp(a, "--devtilde")) console_allow(); else if (!strcmp(a, "--quiet")) wf_quiet(true);
         else { console_terminal(); fputs(USAGE, stdout); exit(strcmp(a, "--help") ? 2 : 0); }
@@ -388,7 +389,7 @@ int main(int argc, char **argv) {
     args(argc, argv); if (a_dev) console_window(); else if (a_check || a_auto || play_on()) console_terminal(); if (a_hidden || a_check) SDL_setenv_unsafe("WF_HEADLESS", "1", 1);
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) wf_fatal("SDL: %s", SDL_GetError());
     const bool driven = a_auto || play_on(); if (play_on()) opt.in_memory = !opt.save_dir; else if ((driven && !opt.save_dir) || a_check) opt.nosave = true;
-    find_data(); const char *ui = find_ui(); mods_find(a_mods ? a_mods : beside("mods")); settings_load(); if (a_nomods) mods_none(); for (int i = 0; i < a_nmod; i++) mods_add(a_mod[i]);
+    find_data(); const char *ui = find_ui(); mods_find(a_mods ? a_mods : beside("mods")); settings_load(); if (a_scale) { opt.own_scale = opt.ui_scale; opt.ui_scale = opt.given_scale = clampi(a_scale, 100, 200); } if (a_nomods) mods_none(); for (int i = 0; i < a_nmod; i++) mods_add(a_mod[i]);
     mods_start(); game_load(ui); sound_init(gui_path("sounds.xml"), !a_check && ((!a_hidden && !a_fast) || SDL_getenv("SDL_AUDIO_DRIVER"))); /* tests are silent, unless they ask for one of the drivers of SDL, for example dummy */ if (a_check) return check() | check_speed();
     SDL_Rect room; if (a_w > 0 && a_h > 0) { opt.own_w = opt.window_w; opt.own_h = opt.window_h; opt.window_w = opt.given_w = a_w; opt.window_h = opt.given_h = a_h; } else if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &room) && (opt.window_w > room.w || opt.window_h > room.h)) { opt.window_w = 1280; opt.window_h = 720; } /* of a larger screen */
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);

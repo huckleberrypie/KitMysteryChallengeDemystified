@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<screen>
+<screen min-height="720">
   <veil/>
   <side-menu title="Paused" reach="0.55" line="480" top="240" wide="420">
     <menu-item text="RESUME" on-click="ui.close()"/>
@@ -9,6 +9,6 @@
     <menu-item text="OPTIONS" on-click="ui.open('options')"/>
     <menu-item text="{hud.visiting and 'LEAVE FREE PLAY' or 'LEAVE CASE'}" on-click="ui.call('LoadGameShow()')"/>
   </side-menu>
-  <text x="{left_margin()}" y="180" size="30" color="dim" shadow="true">{user_case() and case_name(LuaVar.Number_Mystery) or 'Mystery ' .. LuaVar.Number_Mystery}  -  {place_title(hud.area)}</text>
+  <text x="{left_margin()}" y="{squeeze(180, 120)}" size="30" color="dim" shadow="true">{user_case() and case_name(LuaVar.Number_Mystery) or 'Mystery ' .. LuaVar.Number_Mystery}  -  {place_title(hud.area)}</text>
   <menu-hints/>
 </screen>

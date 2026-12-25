@@ -22,7 +22,9 @@ typedef struct {
     int music, sound, text_speed; bool smooth_sound, smooth_tex, highlight, vsync, fps, hints;
     int fullscreen, window_w, window_h, screen_w, screen_h; /* WINDOW ...; size of the window; resolution of the exclusive full screen, 0: that of the desktop */
     int given_w, given_h, own_w, own_h;      /* --size is for one run: as long as the window has the given size, the settings keep the own one */
+    int given_scale, own_scale;              /* the same for --ui-scale */
     int antialias;                           /* AA_OFF ... of gfx.h */
+    int ui_scale;                            /* how large the interface is, in percent, from 100 */
     int controls, mouse_speed;               /* MODERN_BUTTONS ...; 1 to 10 */
     bool nosave, in_memory; const char *save_dir; /* command line; in_memory: slots and options are lost at the end */
     bool no_intro;                           /* straight to the main menu */
@@ -43,7 +45,11 @@ extern int ui_w, ui_h;                       /* drawable size in pixels */
 /* main.c: what there is to choose from, sorted, and which of them is set; at most max. The main loop does what opt says. */
 int window_sizes(int kind, int (*sizes)[2], int max, int *now);
 
-/* ui.c. Sizes are in units of 1/1080 of the window height; S() converts to pixels. */
+/* ui.c. All sizes are in units; S() converts to pixels. The window is UI_HIGH units high, or fewer if the player wants the interface larger (opt.ui_scale).
+   ui_fit() sets that for what is drawn next and returns it: never fewer than least, which is as low as a screen can be, and never so few that the window
+   has less than UI_LEAST_WIDE units from side to side. */
+enum { UI_HIGH = 1080, UI_LEAST_WIDE = 1280 };
+float ui_fit(float least); float ui_unit(void); /* units of one pixel */
 enum { F_BODY, F_SEMI, F_BOLD, F_OTHER, F_MAX = 12 }; /* the scripts' <font=...> markup uses the first three */
 extern Col C_RED, C_GREEN, C_CREAM;          /* used by the markup and by C code; the theme sets them */
 float S(float v);

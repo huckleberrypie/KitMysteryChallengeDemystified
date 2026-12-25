@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Everything Kit has found. When she confronts somebody, the player picks three pieces here as proof; a mystery of a package can ask for another number. -->
-<screen movie="EvidenceInventory*" tabs="4" on-back="leave()">
+<screen min-height="720" movie="EvidenceInventory*" tabs="4" on-back="leave()">
   <script><![CDATA[
     TABS = { { "Testimony", "testimony" }, { "Facts", "fact" }, { "Physical", "physical" }, { "Kit's Stuff", "stuff" } }
     solving = yes(LuaVar.ConfrontationEnding)
@@ -42,17 +42,17 @@
   ]]></script>
   <fill color="shade/0.55"/>
   <box align="center" x="40" right="40" max-width="1400" height="100%">
-    <text y="40" font="type" size="52" color="gold" shadow="true" text="{solving and 'Prove it: choose ' .. WORDS[needed] or 'Evidence'}"/>
-    <text right="0" y="50" font="type" size="40" color="cream" shadow="true" text="{money()}"/>
-    <row x="0" right="0" y="92" height="58">
+    <text y="{squeeze(40, 12)}" font="type" size="52" color="gold" shadow="true" text="{solving and 'Prove it: choose ' .. WORDS[needed] or 'Evidence'}"/>
+    <text right="0" y="{squeeze(50, 22)}" font="type" size="40" color="cream" shadow="true" text="{money()}"/>
+    <row x="0" right="0" y="{squeeze(92, 60)}" height="58">
       <zone each="i, t in TABS" grow="1" on-click="tab = i">
         <fill x="6" right="6" y="{i == tab and 0 or 10}" bottom="-4" color="{i == tab and t[2] or t[2] .. '*0.62'}"/>
         <text align="center" y="{i == tab and 12 or 22}" font="type" size="30" color="ink" text="{t[1]}"/>
       </zone>
     </row>
-    <box x="0" right="0" y="150" bottom="110" skin="paper">
+    <box x="0" right="0" y="{squeeze(150, 118)}" bottom="{squeeze(110, 78)}" skin="paper">
       <fill height="10" color="{TABS[tab][2]}"/>
-      <column x="34" y="40" width="46%" padding="0 34 0 0" gap="2">
+      <scroll x="34" y="{squeeze(40, 26)}" bottom="{squeeze(30, 20)}" width="{math.min(1400, W - 80) * 0.46 - 34}" gap="2" bar="{TABS[tab][2]}*0.62" track="ink/0">
         <text if="#found[tab] == 0" x="16" height="58" size="32" color="ink/0.6">Nothing here yet.</text>
         <item each="item in found[tab]" height="46" on-click="pick(item)">
           <fill if="focused" color="{TABS[tab][2]}/0.9"/>
@@ -71,11 +71,11 @@
           <fill if="focused" color="{TABS[tab][2]}/0.9"/>
           <text x="16" y="5" font="semi" size="32" color="red" text="{solving and 'Never mind' or 'Back'}"/>
         </item>
-      </column>
+      </scroll>
       <box x="46%" right="0" y="0" bottom="0">
         <fill x="24" width="2" y="40" bottom="40" color="ink/0.25"/>
         <group each="i, item in found[tab]" if="i == focus">
-          <column x="60" right="60" y="46" gap="20.8">
+          <column x="60" right="60" y="{squeeze(46, 30)}" gap="20.8">
             <text wrap="true" font="type" size="36" color="ink" text="{item.label}"/>
             <text wrap="true" size="32" color="ink" text="{item.text}"/>
           </column>

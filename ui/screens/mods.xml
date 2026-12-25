@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Packages: which ones are used, and in which order. Only "Apply" changes something; then the game begins again with them. -->
-<screen on-back="leave()">
+<screen min-height="720" on-back="leave()">
   <script><![CDATA[
     list = ui.mods()
     -- The ids of those that are switched on, in their order. This is also what settings.txt keeps.
@@ -26,15 +26,17 @@
     end
     function word(m) return (state(m)) end
     function shade(m) local _, c = state(m) return c end
+    function top() return squeeze(90, 24) end
+    function high() return H - top() - squeeze(120, 78) end -- of the panel
     function by(m) return "Version " .. m.version .. (m.author ~= "" and "   by " .. m.author or "") .. (m.license ~= "" and "   (" .. m.license .. ")" or "") end
   ]]></script>
   <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="-0.2 -1.2 3.0" at="-2.6 3.0 1.0"/>
   <veil/>
-  <box align="center" x="40" right="40" max-width="1300" y="90" height="870" skin="panel">
-    <text x="60" y="30" font="type" size="58" color="gold" shadow="true">Mods</text>
-    <fill x="60" y="96" width="560" height="3" from="gold" to="gold/0"/>
+  <box align="center" x="40" right="40" max-width="1300" y="{top()}" height="{high()}" skin="panel">
+    <text x="60" y="{squeeze(30, 16)}" font="type" size="58" color="gold" shadow="true">Mods</text>
+    <fill x="60" y="{squeeze(96, 82)}" width="560" height="3" from="gold" to="gold/0"/>
 
-    <scroll x="46" width="560" y="130" height="540" gap="6" bar="gold/0.9" track="cream/0.2">
+    <scroll x="46" width="560" y="{squeeze(130, 100)}" height="{high() - squeeze(330, 296)}" gap="6" bar="gold/0.9" track="cream/0.2">
       <item each="i, m in list" id="{'mod' .. i}" height="60" skin="{focused and 'marked'}" on-click="switch(m)" on-left="move(i, -1)" on-right="move(i, 1)">
         <box x="14" y="17" width="26" height="26">
           <frame thickness="2" color="{m.fine and 'cream/0.8' or 'dim/0.5'}"/>
@@ -48,7 +50,7 @@
       <text if="#list == 0" x="14" size="28" color="dim" shadow="true" text="There are no packages yet."/>
     </scroll>
 
-    <box if="here()" x="660" right="60" y="130" height="540">
+    <box if="here()" x="660" right="60" y="{squeeze(130, 100)}" height="{high() - (low() and 120 or 330)}">
       <column gap="12">
         <text wrap="true" font="type" size="38" color="gold" text="{here().name}"/>
         <text if="here().version ~= ''" wrap="true" size="24" color="dim" text="{by(here())}"/>
@@ -58,12 +60,12 @@
       </column>
     </box>
 
-    <text x="60" y="690" size="24" color="dim" shadow="true">Left and right change the order. The lower one comes last and has the last word.</text>
-    <text x="60" y="720" size="24" color="dim" shadow="true" text="{'Folder: ' .. ui.mods_folder()}"/>
-    <item if="changed()" id="apply" x="46" y="762" width="560" height="52" skin="{focused and 'marked'}" on-click="apply()">
+    <text x="60" y="{high() - squeeze(180, 184)}" width="{low() and 540}" wrap="{low()}" size="24" color="dim" shadow="true">Left and right change the order. The lower one comes last and has the last word.</text>
+    <text if="not low()" x="60" y="{high() - 150}" size="24" color="dim" shadow="true" text="{'Folder: ' .. ui.mods_folder()}"/>
+    <item if="changed()" id="apply" x="46" y="{high() - 108}" width="560" height="52" skin="{focused and 'marked'}" on-click="apply()">
       <text x="14" y="8" font="semi" size="34" shadow="true" color="gold" text="{asked and 'Apply the changes?' or 'Apply'}"/>
     </item>
-    <item x="46" y="{changed() and 816 or 762}" width="560" height="52" skin="{focused and 'marked'}" on-click="asked = true leave()">
+    <item x="46" y="{high() - (changed() and 54 or 108)}" width="560" height="52" skin="{focused and 'marked'}" on-click="asked = true leave()">
       <text x="14" y="8" font="semi" size="34" shadow="true" color="{focused and 'gold' or 'cream'}" text="{asked and changed() and 'Leave without them' or 'Back'}"/>
     </item>
   </box>

@@ -193,6 +193,7 @@ The icons are `ui/kit-mystery.png`, `ui/kit-extract.png` and `ui/kit-dstex.png`,
 | `--mods DIR` | The folder with the packages. The default is `mods` beside the program. |
 | `--saves DIR` | Folder for the save slots and options. |
 | `--size WxH` | Size of the window for this run. The size in the options stays as it is. |
+| `--ui-scale N` | Size of the interface in percent for this run, from 100. The size in the options stays as it is. |
 | `--dev` | Open a console window beside the game, see [Console](#console). |
 | `--devtilde` | Let the tilde key open a console in the game, see [Console](#console). |
 | `--check` | Load every model, texture, script and interface file, then quit. With `--mod`, look for mistakes in the package as well. |
@@ -209,6 +210,7 @@ Options, Picture has these settings:
 | Display | Window, borderless full screen, or exclusive full screen. F11 and Alt+Enter change between the window and the kind of full screen that was used last. |
 | Window size, Resolution | A size for the window, or a resolution of the monitor for exclusive full screen. Borderless full screen always has the resolution of the desktop. |
 | Anti-aliasing | Off, FXAA or MSAA 4x (at first). FXAA also smooths edges inside textures, such as leaves and fences, but makes the picture a little softer. Texts and menus stay sharp with both. |
+| Interface size | 100 % (at first), 115 %, 130 % or 150 %, for texts, menus and prompts. Useful on a small screen or from a distance. In narrow windows, such as 4:3, it grows less, so that everything still fits. Screens of packages grow only if they are made for it. |
 
 **Recording.** ShadowPlay and the overlay of the NVIDIA app recognise the game by the name of its file. Do not rename `kit-mystery.exe` to `kit.exe`: that is also the name of a program by NVIDIA, Omniverse Kit, and the driver would treat the game like that one and not record it.
 

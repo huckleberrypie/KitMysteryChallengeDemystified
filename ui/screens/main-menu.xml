@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<screen movie="MainMenu*" on-open="ui.saving(true)" on-back="ui.focus('quit')">
+<screen min-height="720" movie="MainMenu*" on-open="ui.saving(true)" on-back="ui.focus('quit')">
   <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="-0.2 -1.2 3.0" at="-2.6 3.0 1.0"/>
   <fill width="55%" from="shade/0.88" to="shade/0"/>
-  <text x="{left_margin()}" y="120" font="type" size="96" color="gold" shadow="true">Home</text>
-  <fill x="{left_margin()}" y="238" width="520" height="3" from="gold" to="gold/0"/>
-  <column x="{left_margin() - 18}" y="286" width="438" gap="4">
+  <text x="{left_margin()}" y="{squeeze(120, 60)}" font="type" size="96" color="gold" shadow="true">Home</text>
+  <fill x="{left_margin()}" y="{squeeze(238, 178)}" width="520" height="3" from="gold" to="gold/0"/>
+  <column x="{left_margin() - 18}" y="{squeeze(286, 226)}" width="438" gap="4">
     <menu-item text="PLAY" on-click="ui.finish('SlotMenu')"/>
     <menu-item if="free_play()" text="FREE PLAY" on-click="ui.open('places')"/>
     <menu-item text="OPTIONS" on-click="ui.finish('OptionsMenu')"/>

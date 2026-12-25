@@ -35,5 +35,5 @@ void backdrop_draw(int w, int h, float dt) {
     m34 id = m_id(); scene_eval(&bd.s, bd.t); const float veil = clampf(bd.blur / 6, 0, 1); /* a little blur is the sharp picture with a blurred one over it */
     const bool soft = bd.blur > 0 && gfx_blur_begin(w, h, bd.clear); if (soft) { gfx_scene(&bd.s, &id, NULL, 0, NULL, 1); gfx_flush3d(); if (veil < 1) gfx_blur_leave(w, h); }
     if (!soft || veil < 1) { gfx_scene(&bd.s, &id, NULL, 0, NULL, 1); gfx_flush3d(); }
-    if (soft) gfx_blur_end(w, h, S(fmaxf(bd.blur, 6)), veil);
+    if (soft) gfx_blur_end(w, h, fmaxf(bd.blur, 6) * (float)h / UI_HIGH, veil);
 }

@@ -2,7 +2,7 @@
 <!-- MysteryEnding1 to 6: the paintings at the end of a case and what is said in them.
      main.lua has saved the solved case before this opens, and it decides what comes next. So nothing is lost by skipping.
      A mystery of a package has its id in the name of the movie, and its pages come from mod.xml. -->
-<screen movie="MysteryEnding*" on-open="if not book then ui.finish() end" on-back="ui.finish()">
+<screen min-height="720" movie="MysteryEnding*" on-open="if not book then ui.finish() end" on-back="ui.finish()">
   <script><![CDATA[
     -- For each case: the number of a painting in its .tbf file, then the lines of Dialogs_2DCutscenes.lua that belong to it
     ENDINGS = {

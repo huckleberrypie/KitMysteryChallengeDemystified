@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SpendMoney: nine things that Kit can save up for. What she has bought turns into a painting that she can look at again.
      The list is SAVINGS in widgets.xml, the texts are in the game's Dialogs_SpendMoney.lua. -->
-<screen movie="SpendMoney" on-back="back_to_area()">
+<screen min-height="720" movie="SpendMoney" on-back="back_to_area()">
   <script><![CDATA[
     DialogLoad("Dialogs_SpendMoney.lua")
     cards = {}
@@ -35,30 +35,41 @@
       ui.finish()
     end
 
-    -- Title and money stand on the left of the cards, or above them in a narrow window
-    function wide() return W >= 1640 end
-    function card() return math.min(330, (W - 180) / 3) end
+    -- Title and money stand on the left of the cards, or above them in a narrow window. If the window is low, the cards are so small that only the
+    -- price fits on them. What it is for then stands on the left, too.
+    function top() return wide() and squeeze(100, 50) or squeeze(130, 100) end
+    local function highest(y) return (H - y - 158) / 2.25 end -- so that three rows end above the prompts
+    function margin() return low() and 60 or 130 end
+    local function gap() return low() and 50 or 90 end
+    local function beside()
+      local c = math.min(330, highest(squeeze(100, 50)))
+      return low() and math.min(c, (W - margin() - gap() - left_margin() - 68 - 300) / 3) or c
+    end
+    local function rest(c) return W - margin() - gap() - left_margin() - 3 * c - 68 end
+    function wide() return low() or rest(beside()) >= 247 end
+    function card() return wide() and beside() or math.min(330, (W - 180) / 3, highest(squeeze(130, 100))) end
     function cards_width() return 3 * card() + 2 * 34 end
+    function aside() return rest(card()) end -- the width on the left
   ]]></script>
   <fill color="shade/0.6"/>
   <fill width="{W * 0.5}" from="shade/0.7" to="shade/0"/>
 
   <group if="wide()">
-    <text x="{left_margin()}" y="100" font="type" size="58" color="gold" shadow="true">Piggy Bank</text>
-    <fill x="{left_margin()}" y="166" width="{W - 200 - cards_width() - left_margin()}" height="3" from="gold" to="gold/0"/>
-    <text x="{left_margin()}" y="196" font="semi" size="40" color="cream" shadow="true" text="Kit has ${MoneyString(money())} saved."/>
+    <text x="{left_margin()}" y="{squeeze(100, 40)}" font="type" size="{low() and 50 or 58}" color="gold" shadow="true">Piggy Bank</text>
+    <fill x="{left_margin()}" y="{squeeze(166, 106)}" width="{aside() + 20}" height="3" from="gold" to="gold/0"/>
+    <text x="{left_margin()}" y="{squeeze(196, 124)}" font="semi" size="40" color="cream" shadow="true" text="Kit has ${MoneyString(money())} saved."/>
     <!-- a painting hides what stood on the card -->
-    <text if="bought(cards[focus])" x="{left_margin()}" y="272" width="{W - 220 - cards_width() - left_margin()}" wrap="true" size="32" color="cream" text="{cards[focus].price .. '\n' .. cards[focus].what}"/>
+    <text if="cards[focus] and (bought(cards[focus]) or low() and not thinking())" x="{left_margin()}" y="{squeeze(272, 192)}" width="{aside()}" wrap="true" size="32" color="cream" text="{cards[focus].price .. '\n' .. cards[focus].what}"/>
   </group>
   <group if="not wide()">
-    <box align="center" y="38" width="{cards_width()}" height="60">
+    <box align="center" y="{squeeze(38, 24)}" width="{cards_width()}" height="60">
       <text font="type" size="50" color="gold" shadow="true">Piggy Bank</text>
       <text right="0" y="8" font="semi" size="36" color="cream" shadow="true" text="Kit has ${MoneyString(money())} saved."/>
       <fill y="62" height="3" from="gold" to="gold/0"/>
     </box>
   </group>
 
-  <grid columns="3" gap="34" width="{cards_width()}" x="{wide() and W - 130 - cards_width() or (W - cards_width()) / 2}" y="{wide() and 100 or 130}">
+  <grid columns="3" gap="34" width="{cards_width()}" x="{wide() and W - margin() - cards_width() or (W - cards_width()) / 2}" y="{top()}">
     <item each="i, c in cards" height="{card() * 0.75}" autofocus="{i == SAVINGS.last}" on-click="choose(i, c)">
       <group if="bought(c)">
         <box x="-9" y="-9" right="-9" bottom="-9" skin="paper"/>
@@ -66,16 +77,16 @@
         <image right="6" bottom="4" width="64" src="menus/spendmoney.tbf#3"/>
       </group>
       <box if="not bought(c)" height="100%" skin="paper">
-        <text align="center" y="30" font="type" size="46" color="{money() >= c.cents and 'ink' or 'ink/0.6'}" text="{c.price}"/>
-        <fill x="60" right="60" y="86" height="2" color="ink/0.35"/>
-        <text x="30" right="26" y="102" wrap="true" size="28" color="{money() >= c.cents and 'ink' or 'ink/0.6'}" text="{c.what}"/>
+        <text align="center" y="{low() and card() * 0.375 - 28 or 30}" font="type" size="{low() and 40 or 46}" color="{money() >= c.cents and 'ink' or 'ink/0.6'}" text="{c.price}"/>
+        <fill if="not low()" x="60" right="60" y="86" height="2" color="ink/0.35"/>
+        <text if="not low()" x="30" right="26" y="102" wrap="true" size="28" color="{money() >= c.cents and 'ink' or 'ink/0.6'}" text="{c.what}"/>
         <fill if="c.cents > money()" color="shade/0.45"/>
       </box>
       <frame if="focused" x="-14" y="-14" right="-14" bottom="-14" thickness="5" color="gold"/>
     </item>
   </grid>
 
-  <speech if="thinking() and wide()" align="left" x="{left_margin()}" right="{false}" width="{W - 220 - cards_width() - left_margin()}" bottom="140" min-height="110" who="{thought.who}" words="{thought.words}" shown="{typed(time - thought.since)}"/>
+  <speech if="thinking() and wide()" align="left" x="{left_margin()}" right="{false}" width="{aside()}" bottom="{squeeze(140, 90)}" min-height="110" who="{thought.who}" words="{thought.words}" shown="{typed(time - thought.since)}"/>
   <speech if="thinking() and not wide()" bottom="100" min-height="110" who="{thought.who}" words="{thought.words}" shown="{typed(time - thought.since)}"/>
   <hints>
     <hint if="bought(cards[focus]) or money() >= cards[focus].cents" action="choose" text="{bought(cards[focus]) and 'Look at it' or 'Buy'}"/>

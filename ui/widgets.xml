@@ -93,7 +93,7 @@
       turn_to(1)
       return s
     end
-    function print_width(p) return fit_width(p.picture, math.min(920, W - 160), 640) end
+    function print_width(p) return fit_width(p.picture, math.min(920, W - 160), squeeze(640, 360)) end
     -- A line of a dialog file as a page of a storybook
     function story_page(picture, line) local who, words = split_speech(str(line)) return { picture = picture, who = who, words = words } end
 
@@ -128,6 +128,10 @@
     -- The scripts write flags as true, 1 or "not there"
     function yes(v) return v ~= nil and v ~= false and v ~= 0 end
     function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+    -- With a larger interface (opt.ui_scale) the window has fewer units from top to bottom: H is 1080 at 100 % and 720 at 150 %.
+    -- squeeze(100, 40) is 100 as long as there is room, 40 in the lowest window, and in between for all others. low(): a screen has to leave something out
+    function squeeze(roomy, tight) return roomy + (tight - roomy) * clamp((1080 - H) / 360, 0, 1) end
+    function low() return 900 > H end
     function left_margin() return math.max(110, W * 0.07) end
     -- Ends a screen that was opened from an area; Kit is then where she was
     function back_to_area() LuaVar.AreaNext = "Return" LuaVar.EntryNext = "Return" ui.finish("MainGame") end
@@ -193,9 +197,9 @@
   <template name="side-menu" params="title reach line top wide">
     <box height="100%">
       <fill width="{W * reach}" from="shade/0.88" to="shade/0"/>
-      <text x="{left_margin()}" y="100" font="type" size="58" color="gold" shadow="true" text="{title}"/>
-      <fill x="{left_margin()}" y="166" width="{line}" height="3" from="gold" to="gold/0"/>
-      <column x="{left_margin() - 18}" y="{top}" width="{(wide or 400) + 18}" gap="4"><slot/></column>
+      <text x="{left_margin()}" y="{squeeze(100, 40)}" font="type" size="58" color="gold" shadow="true" text="{title}"/>
+      <fill x="{left_margin()}" y="{squeeze(166, 106)}" width="{line}" height="3" from="gold" to="gold/0"/>
+      <column x="{left_margin() - 18}" y="{top - squeeze(0, 60)}" width="{(wide or 400) + 18}" gap="4"><slot/></column>
     </box>
   </template>
   <template name="menu-item" params="text note off">
@@ -261,13 +265,13 @@
 
   <!-- A sheet of paper with a title and a long text -->
   <template name="sheet" params="title text start">
-    <box align="center" x="40" right="40" max-width="1000" y="70" bottom="90" skin="paper">
-      <text align="center" y="40" font="type" size="52" color="ink" text="{title}"/>
-      <fill x="60" right="60" y="104" height="2" color="ink/0.35"/>
-      <scroll x="66" right="74" y="130" bottom="90" start="{start}" bar="gold/0.9" track="ink/0.2">
+    <box align="center" x="40" right="40" max-width="1000" y="{squeeze(70, 24)}" bottom="{squeeze(90, 78)}" skin="paper">
+      <text align="center" y="{squeeze(40, 20)}" font="type" size="52" color="ink" text="{title}"/>
+      <fill x="60" right="60" y="{squeeze(104, 84)}" height="2" color="ink/0.35"/>
+      <scroll x="66" right="74" y="{squeeze(130, 100)}" bottom="{squeeze(90, 74)}" start="{start}" bar="gold/0.9" track="ink/0.2">
         <text wrap="true" size="32" color="ink" text="{text}"/>
       </scroll>
-      <item x="40" bottom="20" width="140" height="56" on-click="ui.back()"><text x="26" y="10" font="semi" size="34" color="red">Back</text></item>
+      <item x="40" bottom="{squeeze(20, 12)}" width="140" height="56" on-click="ui.back()"><text x="26" y="10" font="semi" size="34" color="red">Back</text></item>
     </box>
   </template>
 
@@ -289,7 +293,7 @@
     <box height="100%">
       <zone on-click="book.go()"/>
       <fill color="shade/0.6"/>
-      <box align="center" y="56" width="{math.min(920, W - 160)}">
+      <box align="center" y="{squeeze(56, 26)}" width="{math.min(920, W - 160)}">
         <photo each="i, p in book.prints" x="{({ 0, 22, -16 })[(i - 1) % 3 + 1] + (1 - book.fade(p)) * 60 + (math.min(920, W - 160) - print_width(p)) / 2}" y="{({ 0, 12, 24 })[(i - 1) % 3 + 1]}" width="{print_width(p)}" opacity="{book.fade(p)}" picture="{p.picture}"/>
       </box>
       <speech who="{book.page.who}" words="{book.page.words}" shown="{book.shown()}" more="{book.done()}"/>
@@ -305,17 +309,17 @@
         <photo align="center" width="{fit_width(picture, 600, 500)}" picture="{picture}"/>
         <text align="center" y="46" font="type" size="31" color="gold" shadow="true" text="{caption}"/>
       </column>
-      <column width="680" padding="54 60 34 60" skin="paper">
+      <column width="680" padding="{squeeze(54, 24)} 60 {squeeze(34, 16)} 60" skin="paper">
         <text align="center" font="type" size="50" color="ink" text="{title}"/>
         <text align="center" y="6" font="type" size="30" color="ink" text="{intro}"/>
-        <fill y="22" height="2" color="ink/0.35"/>
-        <box each="i, line in lines" y="{i == 1 and 26 or 0}" height="54">
+        <fill y="{squeeze(22, 10)}" height="2" color="ink/0.35"/>
+        <box each="i, line in lines" y="{i == 1 and squeeze(26, 10) or 0}" height="{squeeze(54, 43)}">
           <text font="type" size="32" color="ink" reveal="{shown - i * LINE}" text="{line[1]}"/>
           <text right="0" font="type" size="32" color="ink" reveal="{shown - i * LINE - #line[1]}" text="{line[2]}"/>
-          <fill bottom="6" height="1.5" color="ink/0.2"/>
+          <fill bottom="{squeeze(6, 2)}" height="1.5" color="ink/0.2"/>
         </box>
         <slot/>
-        <item align="center" y="22" width="220" height="56" on-click="ui.back()">
+        <item align="center" y="{squeeze(22, 10)}" width="220" height="56" on-click="ui.back()">
           <fill if="focused" color="gold/0.55"/>
           <text align="center" y="9" font="semi" size="34" color="red">Continue</text>
         </item>
@@ -324,7 +328,7 @@
   </template>
   <!-- A rubber stamp. age: seconds since it came down; it is invisible before that -->
   <template name="stamp" params="text age">
-    <box height="96" opacity="{age * 10}">
+    <box height="{squeeze(96, 84)}" opacity="{age * 10}">
       <box align="center" valign="middle" width="fit" height="{76 * stamp_size(age)}" padding="0 30">
         <frame x="-30" right="-30" thickness="5" color="red"/>
         <frame x="-21" right="-21" y="9" bottom="9" thickness="2" color="red"/>

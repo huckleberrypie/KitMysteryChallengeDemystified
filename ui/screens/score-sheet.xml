@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Follows the ending of case 6. The original asks for the credits when it ends, but main.lua always goes on to the list of cases. -->
-<screen movie="ScoreSheet*" on-back="go()">
+<screen min-height="720" movie="ScoreSheet*" on-back="go()">
   <script><![CDATA[
     wrong = score("FailedConfronts")
     rank = wrong == 0 and "SuperSleuth" or wrong < 5 and "DaringDetective" or wrong < 12 and "ClueCollector" or "Rookie"
@@ -20,8 +20,8 @@
   <on key="advance" do="go()"/>
   <fill color="shade/0.6"/>
   <report title="Detective Score Sheet" intro="{Texts.ScoreSheet_Congrats}" lines="{lines}" shown="{shown()}" picture="{ending_picture(6)}" caption="{case_name(6)}">
-    <text align="center" y="24" font="type" size="32" color="ink" reveal="{shown() - #lines * LINE}" text="{Texts.ScoreSheet_Rank}"/>
+    <text align="center" y="{squeeze(24, 8)}" font="type" size="32" color="ink" reveal="{shown() - #lines * LINE}" text="{Texts.ScoreSheet_Rank}"/>
     <stamp y="6" text="{Texts['ScoreSheet_Rank_' .. rank]:upper()}" age="{age()}"/>
-    <text if="free_play()" align="center" y="14" size="30" color="ink" opacity="{age() * 10}">Free Play is open in the main menu.</text>
+    <text if="free_play()" align="center" y="{squeeze(14, 6)}" size="30" color="ink" opacity="{age() * 10}">Free Play is open in the main menu.</text>
   </report>
 </screen>

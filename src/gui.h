@@ -24,6 +24,7 @@ void gui_close(View *v);
 const char *gui_id(const View *v);
 const char *gui_backdrop(const View *v, const char *attr); /* attribute of the screen's <backdrop>, NULL if there is no <backdrop> */
 void gui_draw(View *v, float dt);
+float gui_high(const View *v);                             /* how many units the window is high for this screen, see ui_fit() */
 
 /* One tick of input. Handlers only queue what they want (see screens.c), so the view stays valid during the call. */
 void gui_tick(View *v);                                    /* runs on-tick */

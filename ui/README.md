@@ -29,7 +29,7 @@ Save this as `screens/shop.xml` and it answers for the movie `Shop`, which a scr
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<screen movie="Shop" on-back="back_to_area()">
+<screen movie="Shop" min-height="720" on-back="back_to_area()">
   <script>
     prices = { { "Ribbon", 5 }, { "Seeds", 15 }, { "Book", 50 } }
     function buy(p) ItemTake("Item_Money", p[2])  back_to_area() end
@@ -48,6 +48,7 @@ To see it, run `kit-mystery --area Attic --auto "skip:120 eval:FlashShow('Shop')
 - `movie` says which `.sdf` movies the screen replaces. `*` at the end stands for anything, and the longest match wins: `SpendMoney_*` answers for the nine cards, `SpendMoney` for the piggy bank. `placeholder.xml` has `movie="*"` and catches the rest.
 - A screen without `movie` is opened by others, for example `ui.open('pause')`.
 - `MainGame` is special: its screen, `hud.xml`, is drawn while Kit walks around.
+- `min-height` lets the screen grow with the option "Interface size", see [Interface size](#interface-size).
 
 ## Texts of the original game
 
@@ -102,7 +103,7 @@ The game's own variables and functions can be used directly, for example `LuaVar
 
 ## Position and size
 
-All sizes are in units of 1/1080 of the window height, so a screen is always 1080 high and `W` wide (1920 at 16:9). `50%` is half of the parent.
+A screen is `H` units high and `W` units wide. At the normal interface size `H` is 1080, and `W` is 1920 at 16:9. `50%` is half of the parent.
 
 | Attribute | Meaning |
 |---|---|
@@ -118,6 +119,24 @@ If nothing is given, an element is as wide as its parent and as high as its cont
 An `image` with `scale="inside"` is as large as its place allows and keeps its proportions. With only a `height`, `width="fit"` does the same.
 
 Every element can have a `skin` and an `opacity` from 0 to 1. A colour is a name from the theme or `#rrggbb` or `#rrggbbaa`. `gold/0.5` is half transparent and `gold*0.6` is darker.
+
+### Interface size
+
+With the option "Interface size" everything is drawn larger, so fewer units fit into the window:
+
+| Interface size | `H` | `W` at 16:9 |
+|---|---|---|
+| 100 % | 1080 | 1920 |
+| 115 % | 939 | 1670 |
+| 130 % | 831 | 1477 |
+| 150 % | 720 | 1280 |
+
+- **A screen takes part if it says how low it can be:** `<screen min-height="720">`. It never gets fewer units than that. Without `min-height`, a screen always has 1080 units and looks the same at every size.
+- **`W` is never made smaller than 1280.** In a 4:3 window, 150 % therefore gives 1280 x 960 units, the same as 112.5 %.
+- **Use `W` and `H` for places and sizes**, not 1920 and 1080. `squeeze(100, 40)` is 100 at 1080 units and 40 at 720. `low()` is true below 900, for things that have to be left out there.
+- **Put lists into a `<scroll>`.** `<side-menu>`, `<sheet>`, `<story>` and `<report>` adapt by themselves.
+
+To test a screen, start the game with `--size 1280x720 --ui-scale 150` and use the test step `fits:NAME`.
 
 ## Behaviour
 
@@ -158,13 +177,13 @@ Every element can have a `skin` and an `opacity` from 0 to 1. A colour is a name
 | `ui.case_state(id)`, `ui.case_forget(id)` | `"new"`, `"begun"` or `"solved"`; deletes the save of this mystery |
 | `ui.go_home()` | Goes on in the front yard, if the place in the notebook belongs to a package that is not there |
 | `ui.save_path(slot)`, `ui.play_unsaved()` | The file of a save slot, or the folder if `slot` is left out; from now on, a save that fails no longer stops the game. `hud.unsaved` is true until all files can be written again. |
-| `opt` | The options: `controls` (`MODERN_BUTTONS`, `MODERN_CLICKS` or `CLASSIC`), `mouse_speed` (1 to 10), `text_speed`, `highlight`, `hints`, `fullscreen` (`WINDOW`, `BORDERLESS` or `EXCLUSIVE`), `window_w`, `window_h`, `screen_w`, `screen_h` (0: as the desktop), `antialias` (0 off, 1 FXAA, 2 MSAA), `vsync`, `smooth_tex`, `fps`, `music`, `sound` (0 to 7), `smooth_sound`. Setting one takes effect at once and is remembered. |
+| `opt` | The options: `controls` (`MODERN_BUTTONS`, `MODERN_CLICKS` or `CLASSIC`), `mouse_speed` (1 to 10), `text_speed`, `highlight`, `hints`, `fullscreen` (`WINDOW`, `BORDERLESS` or `EXCLUSIVE`), `window_w`, `window_h`, `screen_w`, `screen_h` (0: as the desktop), `antialias` (0 off, 1 FXAA, 2 MSAA), `vsync`, `ui_scale` (size of the interface in percent, from 100), `smooth_tex`, `fps`, `music`, `sound` (0 to 7), `smooth_sound`. Setting one takes effect at once and is remembered. |
 | `pad` | `false` while the keyboard or the mouse is used, otherwise the kind of controller: `"xbox"`, `"playstation"` or `"nintendo"` |
 | `controller` | The kind of the connected controller, also while the keyboard is used. It is the name of a folder in `buttons/`. |
 | `system` | What this system has: `window` (sizes and kinds of full screen to choose from, and anti-aliasing), `mouse` (with a keyboard; without, the prompts always show controller buttons) and `corners` (the corners of a touch pad count as L2, R2, L3 and R3). On a PC the first two are `true`, on a PS Vita only the last. |
 | `pointer` | The mouse: `x`, `y` in the units of the screen, `down` while the button is held, `pressed` in the tick in which it went down |
 | `stick` | The direction that is held with the left stick, the D-pad or the keys: `x` to the right and `y` downwards, from -1 to 1, and `run`. `look` is the right stick, or the mouse while its right button is held: sideways, for `on-tick`. |
-| `W`, `H`, `time`, `focus` | Size of the screen; seconds since it opened; number of the focused item, from 1 |
+| `W`, `H`, `time`, `focus` | Size of the screen in units, see [Interface size](#interface-size); seconds since it opened; number of the focused item, from 1 |
 | `hud`, `dialog`, `toasts`, `title` | State of the running area, see `hud.xml`. `hud.visiting` is true in Free Play and after a start with `--area`: nothing is saved. `hud.anywhere` is true after `--area` and the command `area`: Free Play lists every place then. |
 | `console` | The console in the game: `lines`, `line`, `open`, `up`, see `console.xml` |
 
@@ -179,6 +198,7 @@ Requests such as `ui.finish` are carried out after the handler has ended.
 | `button("solve")` | What to press for an action on the device in use, for example "T" or the picture of the left stick |
 | `CONTROLS` | All actions with their key, the picture of the controller button and a description. The prompts and the Controls page of the options use this list. It only names the buttons; `src/main.c` connects them. |
 | `yes(flag)`, `clamp(v, low, high)` | Whether a flag of the scripts is set; a number kept between two others |
+| `squeeze(roomy, tight)`, `low()` | For the interface size: a number between `roomy` (`H` is 1080) and `tight` (`H` is 720); whether `H` is less than 900 |
 | `back_to_area()`, `place_title(name)`, `place_picture(name)`, `PLACES` | Ends a screen that was opened from an area; name of a place and its picture on the map; the list of both |
 | `CASES`, `case_name(n)`, `case_picture(n)`, `ending_picture(n)` | The six cases, their names and paintings. `n` can also be the id of a package. |
 | `user_case(id)` | The mystery of this package from `ui.cases`, or `nil`. Without `id`: the one that is played at the moment. |

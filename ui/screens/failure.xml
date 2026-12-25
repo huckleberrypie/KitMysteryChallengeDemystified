@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Failure: a save slot could not be written or read, or it is damaged. What went wrong is in the game's own texts, see
      "Saving" in texts.xml. The original stops here for good and asks to switch the DS off; here the player can go on. -->
-<screen movie="Failure*" on-back="ui.focus('quit')">
+<screen min-height="720" movie="Failure*" on-back="ui.focus('quit')">
   <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="0.4 0.6 2.5" at="3.6 3.4 1.0"/>
   <script><![CDATA[
     message = ui.capture(ErrorDisplay):gsub("%s+$", "")
@@ -55,12 +55,12 @@
     end
   ]]></script>
   <fill color="shade/0.6"/>
-  <column align="center" valign="middle" width="{math.min(940, W - 80)}" padding="50 60 40 60" skin="paper">
+  <column align="center" valign="middle" width="{math.min(squeeze(940, 1160), W - 80)}" padding="{squeeze(50, 26)} 60 {squeeze(40, 20)} 60" skin="paper">
     <text align="center" font="type" size="52" color="ink" text="{title()}"/>
     <fill y="8" height="2" color="ink/0.35"/>
-    <text y="30" wrap="true" size="34" color="ink" text="{message}"/>
-    <text y="38" wrap="true" size="27" color="ink/0.75" text="{writing and ui.save_path() or ui.save_path(failed_slot())}"/>
-    <column x="-20" right="-20" y="66" gap="6">
+    <text y="{squeeze(30, 18)}" wrap="true" size="34" color="ink" text="{message}"/>
+    <text y="{squeeze(38, 16)}" wrap="true" size="27" color="ink/0.75" text="{writing and ui.save_path() or ui.save_path(failed_slot())}"/>
+    <column x="-20" right="-20" y="{squeeze(66, 24)}" gap="6">
       <item each="c in choices()" id="{c.id}" height="{c.note and 88 or 54}" on-click="c.go()">
         <fill if="focused" color="gold/0.55"/>
         <text x="20" y="8" font="semi" size="34" color="red" text="{c.text}"/>

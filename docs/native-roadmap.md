@@ -42,6 +42,7 @@ The goal is one interface that looks as if the game had always had it.
 | Live view of Kit in the trunk | She stands in the room with the outfit that is selected, and can be turned. All outfits seen, in five window shapes. |
 | Window, borderless and exclusive full screen, resolutions; FXAA or MSAA | Choosing, applying, keeping and going back tested in hidden windows. The real change of the monitor to exclusive full screen has not been tried yet. The three kinds of anti-aliasing were compared in enlarged pictures. |
 | The interface fits every window | 61 views of all screens and all 1,810 texts of the tours, each in 7 shapes from 1:1 to 32:9: nothing sticks out or overlaps. One title in the evidence screen needed a second line in a square window. |
+| Interface size: 100, 115, 130 or 150 % | 80 views of the screens at each size, and at 150 % also all questions, endings, evidence and the 1,810 texts of the tours: nothing sticks out or overlaps. At 100 % the pictures are the same as before, except for the new line in the options. Nine playthroughs at 150 % reach their ends. |
 | No console window; `--dev` and `--devtilde` | Commands typed into a real console window, through a pipe and in the game. Letters typed there do not reach the game. |
 | Interface in XML files | 55 pictures of all screens compared with the version that was written in C: 54 are equal except for shifts of one pixel, one differs on purpose (Escape now returns to where a menu was opened). Mouse, keys, typing, live reload and messages for broken files tested. |
 | Endings of all six cases, the sheet after a case, the final score sheet | All 41 pages compared with the frames of the original movies. All six endings reached through the original confrontation scripts and followed to the list of cases. A solved case was saved, loaded and its ending opened again. |
@@ -113,7 +114,7 @@ Goal: everything that the original plays can be heard. Reached on 2026-12-23. Th
 | Let Kit turn when she touches a wall with Classic Controls | S | A weakness of the original. The default controls do not have it. The automated player ran into it five times in 24 minutes and had to step back. |
 | Click to walk | M | Useful with a mouse. Needs path finding. |
 | Item pictures in the evidence screen | S | The client can read `AdvancedSprites/evidenceinventory.bin` now, it holds the eggs, coins, parcels and drawings. The `.ipf` files are only partly understood. |
-| Key bindings, text size, colour-blind check | M | |
+| Key bindings, colour-blind check | M | |
 | Better names for things on the screen | S | They are made from the names in the scripts, so some are odd: "Chest ODrawers", "Footprints Placeholder". Can be done in `ui/texts.xml`. |
 
 ### 5. Other mysteries
@@ -151,7 +152,6 @@ Built, and played to the end in the emulator Vita3K. It has never run on a real 
 |---|---|---|
 | Test and measurement on a real console | S | Speed, sound, typing, the corners of the rear touch pad |
 | Making it faster | M | Only if the measurement shows that it is needed |
-| Larger text | M | It is small on the 5-inch screen |
 | Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 
 Left out on purpose: the wireless multiplayer screens and the DS firmware features.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SpendMoney_05 to SpendMoney_1000: what came of the money that Kit spent. Opened from piggy-bank.xml. -->
-<screen movie="SpendMoney_*" on-back="leave()">
+<screen min-height="720" movie="SpendMoney_*" on-back="leave()">
   <script><![CDATA[
     -- As in the original, the piggy bank opens again as long as there is money in it for anything
     function leave()

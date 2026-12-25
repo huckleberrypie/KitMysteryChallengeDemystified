@@ -2,7 +2,7 @@
 
    Loading   every file is parsed once; attributes with Lua in them are compiled once.
    Building  each frame the elements become boxes: if, each and templates are resolved, values are computed.
-   Layout    boxes get their rectangles, in units of 1/1080 of the window height.
+   Layout    boxes get their rectangles, in units, see ui_fit().
    Lua       names are looked up in: the loop or template, the screen, widgets.xml, the host table, the game. */
 #include "gui.h"
 #include "ui.h"
@@ -504,10 +504,9 @@ static void build_all(View *v, const XmlNode *n, int scope, const Slot *slot, in
 
 /* ---- layout ---- */
 
-static float unit(void) { return 1080.f / (float)(ui_h > 0 ? ui_h : 720); } /* a minimized window can have no height */
 static float of(Len l, float total) { return !l.on ? 0 : l.pct ? total * l.v / 100 : l.v; }
 static float limit(float x, Len lo, Len hi, float total) { if (hi.on) x = fminf(x, of(hi, total)); if (lo.on) x = fmaxf(x, of(lo, total)); return x; }
-static float text_w(Box *b) { if (b->tw < 0) b->tw = text_width(b->font, b->size, b->text) * unit(); return b->tw; }
+static float text_w(Box *b) { if (b->tw < 0) b->tw = text_width(b->font, b->size, b->text) * ui_unit(); return b->tw; }
 #define EACH(c, b) for (int c = (b)->child; c >= 0; c = v->b[c].next)
 
 static float width_of(View *v, Box *b, float room);
@@ -530,7 +529,7 @@ static float height_of(View *v, Box *b, float w, float room); /* room < 0: the p
 static float natural_h(View *v, Box *b, float w) {
     if (b->memo_w == w) return b->memo_h;
     float iw = w - b->pad[1] - b->pad[3], h = 0; int n = 0;
-    if (b->kind == E_TEXT) h = b->wrap ? text_block(b->font, b->size, 0, 0, iw / unit(), b->text, b->color, 0, true) * unit() : b->size * 1.22f;
+    if (b->kind == E_TEXT) h = b->wrap ? text_block(b->font, b->size, 0, 0, iw / ui_unit(), b->text, b->color, 0, true) * ui_unit() : b->size * 1.22f;
     else if (b->kind == E_IMAGE) h = b->tex.w ? w * (float)b->tex.h / (float)b->tex.w : 0;
     else if (b->kind == E_GRID) {
         float cw = (iw - b->gapx * (float)(b->columns - 1)) / (float)b->columns, row = 0; int k = 0;
@@ -576,18 +575,24 @@ static void place(View *v, int id, float X, float Y, float W, float H) {
     }
 }
 
+/* From here on, sizes are those of this screen. Its files read W, H and pointer, so this comes before anything of it runs. */
+float gui_high(const View *v) { return ui_fit(v ? strtof(xml_get(v->root, "min-height", "1080"), NULL) : 0); }
+static void enter(const View *v) {
+    const float h = gui_high(v), u = ui_unit(); host_num("W", (float)ui_w * u); host_num("H", h);
+    gui_push_host(L0); lua_getfield(L0, -1, "pointer"); if (lua_istable(L0, -1)) { lua_pushnumber(L0, In.mx * u); lua_setfield(L0, -2, "x"); lua_pushnumber(L0, In.my * u); lua_setfield(L0, -2, "y"); } lua_pop(L0, 2);
+}
 /* Turns the elements into placed boxes. The focus can move to another item once it is known which items there are. */
 static void prepare(View *v) {
-    float u = unit(); luaL_checkstack(L0, 40, "ui");
+    luaL_checkstack(L0, 40, "ui"); enter(v);
     for (int pass = 0; pass < 2; pass++) {
         v->nb = v->nitem = v->nscope = v->nstr = 0; v->has_scroll = false;
-        host_num("W", (float)ui_w * u); host_num("H", 1080); host_num("time", v->t); host_num("focus", v->sel + 1); host_bool("focused", false);
+        host_num("time", v->t); host_num("focus", v->sel + 1); host_bool("focused", false);
         build(v, v->root, 0, NULL, NULL, -1, false); int sel = v->sel;
         if (!v->picked) { v->picked = true; for (int i = 0; i < v->nb; i++) if (v->b[i].item >= 0 && v->b[i].autofocus) sel = v->b[i].item; }
         sel = clampi(sel, 0, v->nitem ? v->nitem - 1 : 0); if (sel == v->sel) break;
         v->sel = sel;
     }
-    if (v->nb) place(v, 0, 0, 0, (float)ui_w * u, 1080);
+    if (v->nb) place(v, 0, 0, 0, (float)ui_w * ui_unit(), (float)ui_h * ui_unit());
 }
 
 /* ---- drawing ---- */
@@ -626,6 +631,7 @@ static void draw(View *v, int id, float alpha) {
 }
 void gui_draw(View *v, float dt) {
     v->t += dt; v->scroll += (v->scroll_to - v->scroll) * fminf(1, dt * 12); prepare(v); if (v->nb) draw(v, 0, 1);
+    ui_fit(0);
 }
 
 /* ---- input ---- */
@@ -669,10 +675,10 @@ bool gui_keys(View *v) {
     return false;
 }
 bool gui_typing(const View *v) { return xml_attr(v->root, "on-type") && holds(v, xml_attr(v->root, "typing"), 0); }
-void gui_tick(View *v) { host_num("time", v->t); root_handler(v, "on-tick"); }
+void gui_tick(View *v) { enter(v); host_num("time", v->t); root_handler(v, "on-tick"); }
 bool gui_input(View *v) {
     if (gui_keys(v)) return false;
-    prepare(v); float u = unit(), mx = In.mx * u, my = In.my * u; int nx = In.nav_x, ny = In.nav_y, tabs = tab_count(v);
+    prepare(v); float u = ui_unit(), mx = In.mx * u, my = In.my * u; int nx = In.nav_x, ny = In.nav_y, tabs = tab_count(v);
     if (In.text[0] && gui_typing(v)) {
         for (const char *t = In.text; *t; t++) { gui_push_host(L0); lua_pushlstring(L0, t, 1); lua_setfield(L0, -2, "char"); lua_pop(L0, 1); root_handler(v, "on-type"); }
         nx = ny = 0;
@@ -702,11 +708,11 @@ static void extent(Box *b, float *x0, float *y0, float *x1, float *y1) { *x0 = b
 static bool on_top(float a0, float a1, float sa, float b0, float b1, float sb) { return fminf(a1 - 0.2f * sa, b1 - 0.2f * sb) - fmaxf(a0 + 0.2f * sa, b0 + 0.2f * sb) > 3; } /* the letters, without the room above and below them */
 static bool seen(const View *v, int id) { for (int p = id; p >= 0; p = v->b[p].parent) if (v->b[p].opacity <= 0.05f || (p != id && v->b[p].kind == E_SCROLL)) return false; return true; }
 int gui_fits(View *v) {
-    int bad = 0; prepare(v); const float W = (float)ui_w * unit();
+    int bad = 0; prepare(v); const float W = (float)ui_w * ui_unit(), H = (float)ui_h * ui_unit();
     for (int i = 0; i < v->nb; i++) {
         Box *b = &v->b[i]; if ((b->kind != E_TEXT && b->kind != E_ITEM && b->kind != E_IMAGE && b->kind != E_ACTOR) || !seen(v, i) || (b->kind == E_TEXT && !*b->text)) continue;
         const char *what = b->kind == E_TEXT ? b->text : ELEMS[b->kind]; float x0, y0, x1, y1; extent(b, &x0, &y0, &x1, &y1);
-        if (x0 < -1 || y0 < -1 || x1 > W + 1 || y1 > 1081 || x1 - x0 < 0 || (b->kind != E_TEXT && (b->W < 4 || b->H < 4))) { wf_log("fits: %s: \"%.50s\" is at %.0f %.0f to %.0f %.0f, the window has %.0f x 1080", v->id, what, x0, y0, x1, y1, W); bad++; }
+        if (x0 < -1 || y0 < -1 || x1 > W + 1 || y1 > H + 1 || x1 - x0 < 0 || (b->kind != E_TEXT && (b->W < 4 || b->H < 4))) { wf_log("fits: %s: \"%.50s\" is at %.0f %.0f to %.0f %.0f, the window has %.0f x %.0f", v->id, what, x0, y0, x1, y1, W, H); bad++; }
         if (b->kind != E_TEXT) continue;
         for (int p = b->parent; p >= 0; p = v->b[p].parent) { const Box *q = &v->b[p]; if (q->fit || q->kind == E_ROW || !(q->skin || q->kind == E_ITEM || q->kind == E_ZONE)) continue; if (x0 < q->X - 1 || x1 > q->X + q->W + 1 || y1 > q->Y + q->H + 8) { wf_log("fits: %s: \"%.50s\" (%.0f %.0f to %.0f %.0f) sticks out of its %s (%.0f %.0f to %.0f %.0f)", v->id, what, x0, y0, x1, y1, q->skin ? q->skin : ELEMS[q->kind], q->X, q->Y, q->X + q->W, q->Y + q->H); bad++; } break; }
         for (int k = 0; k < i; k++) {
@@ -723,7 +729,7 @@ void gui_focus(View *v, const char *id) { for (int i = 0; i < v->nb; i++) if (v-
 static void start(View *v, const Screen *s) { /* fresh variables, then the script and on-open */
     v->root = s->root; snprintf(v->id, sizeof v->id, "%s", s->id);
     lua_newtable(L0); v->scopes = luaL_ref(L0, LUA_REGISTRYINDEX); lua_newtable(L0); v->strs = luaL_ref(L0, LUA_REGISTRYINDEX);
-    push_env(set); lua_newtable(L0); inherit(-2); lua_pushvalue(L0, -1); v->state = luaL_ref(L0, LUA_REGISTRYINDEX); host_num("time", 0); host_num("focus", 1);
+    push_env(set); lua_newtable(L0); inherit(-2); lua_pushvalue(L0, -1); v->state = luaL_ref(L0, LUA_REGISTRYINDEX); enter(v); host_num("time", 0); host_num("focus", 1);
     if (xml_attr(s->root, "tabs")) { lua_pushnumber(L0, 1); lua_setfield(L0, -2, "tab"); }
     int before = set->errors; for (const XmlNode *n = s->root->child; n; n = n->next) if (n->tag == E_SCRIPT) run_script(set, n);
     G.errors += set->errors - before; lua_pop(L0, 2); root_handler(v, "on-open");

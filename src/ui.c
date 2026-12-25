@@ -10,7 +10,10 @@
 int ui_w = 1280, ui_h = 720;
 Col C_RED = { 0.7f, 0.1f, 0.1f, 1 }, C_GREEN = { 0.1f, 0.4f, 0.2f, 1 }, C_CREAM = { 1, 1, 1, 1 };
 
-float S(float v) { return v * (float)ui_h / 1080.f; }
+static float high = UI_HIGH;
+float ui_unit(void) { return high / (float)(ui_h > 0 ? ui_h : 720); } /* a minimized window can have no height */
+float S(float v) { return v / ui_unit(); }
+float ui_fit(float least) { return high = fminf(UI_HIGH, fmaxf(UI_HIGH * 100.f / (float)opt.ui_scale, fmaxf(least, UI_LEAST_WIDE * (float)ui_h / (float)(ui_w > 0 ? ui_w : 1)))); }
 
 /* ---- fonts ---- */
 

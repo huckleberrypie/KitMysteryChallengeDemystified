@@ -2,7 +2,7 @@
 <!-- What comes first: the logos of the companies, then the title. Enter, A or a click goes on to the next one.
      The logos are pictures of the original game. THQ.png, WF.png or AG.png in the folder ui takes the place of one of them; it is shown
      as large as the window allows, best with 1920 x 1080 pixels. The option "menu" of the program skips all of it. -->
-<screen movie="Intro*" on-tick="watch()" on-back="go()">
+<screen min-height="720" movie="Intro*" on-tick="watch()" on-back="go()">
   <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" eye="-0.2 -1.2 3.0" at="-2.6 3.0 1.0" blur="14"/>
   <script><![CDATA[
     -- own: replaces the picture if there is such a file. ground: the colour beside and behind the picture.
@@ -39,8 +39,8 @@
 
   <group if="not LOGOS[at]">
     <fill color="shade/0.45"/>
-    <image src="demystified_logo.svg#720" align="center" valign="middle" width="fit" height="500" opacity="{clamp((time - since - 0.3) / 0.8, 0, 1)}"/>
-    <text align="center" y="858" font="semi" size="34" color="gold" shadow="true" opacity="{clamp(time - since - 1, 0, 1) * (0.85 + 0.15 * math.cos(time * 3))}" text="Press {button('choose')}"/>
+    <image src="demystified_logo.svg#720" align="center" valign="middle" width="fit" height="{squeeze(500, 330)}" opacity="{clamp((time - since - 0.3) / 0.8, 0, 1)}"/>
+    <text align="center" y="{H - squeeze(222, 170)}" font="semi" size="34" color="gold" shadow="true" opacity="{clamp(time - since - 1, 0, 1) * (0.85 + 0.15 * math.cos(time * 3))}" text="Press {button('choose')}"/>
     <column align="center" bottom="44" width="100%" gap="2">
       <text align="center" size="25" color="cream" shadow="true">Ported by huckleberrypie and released under the GNU GPL v3 Licence; see LICENSE for details.</text>
       <text align="center" size="25" color="cream" shadow="true">This is a fan-made port and is in no way affiliated or associated with the original owners.</text>

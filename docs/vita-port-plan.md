@@ -12,7 +12,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 | 1. Shared improvements | Done, except for the `.new` files |
 | 2. First picture | Done, in the emulator |
 | 3. Measurement | **Open.** It needs a real console. The test steps from a file and the log are there. |
-| 4. Playable | Done, except for larger text |
+| 4. Playable | Done |
 | 5. Speed | Depends on step 3 |
 | 6. Release | The package is there. Still missing is a test on a console. |
 
@@ -24,6 +24,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 | Players need `libshacccg.suprx` | They do not. The package has three compiled shaders, and the processor works out the light. |
 | Solve Mode and the closer look need other places, because L2 and L3 are missing. The rear touch pad stays unused. | The corners of the rear touch pad are L2, R2, L3 and R3. R3 has no function yet, as on a PC. |
 | Button pictures from a folder `ui/buttons/vita` | The PlayStation pictures that were there already |
+| A scale of about 1.3 for text | The whole interface grows, to 150 % at first. It is an option on every system, see [Interface size](../ui/README.md#interface-size). |
 | Hide options without a meaning | The shared code asks what a system has, see `system` in [ui/README.md](../ui/README.md). Resolution, anti-aliasing and mouse are left out. |
 
 ### What was tested in Vita3K
@@ -172,6 +173,8 @@ All drawing is in `gfx.c`, so a later change to sceGxm stays inside one file.
 - **PlayStation TV** has L3, R3 and L2 with a DualShock, but no touch screen. The game must therefore stay fully playable with buttons.
 
 ## Screen
+
+This was the state before the option "Interface size" was made:
 
 ![The evidence screen at the resolution of the Vita](images/vita-evidence.png)
 

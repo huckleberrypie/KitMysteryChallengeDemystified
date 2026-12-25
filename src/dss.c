@@ -77,11 +77,14 @@ static void skin_mesh(Rd *r, Node *n) {
         SkinBone *sb = &n->bones[b]; sb->bone = rref(r); sb->count = r16(r); sb->first = used;
         if (!need(r, (size_t)sb->count * 20)) { free(recs); return; }
         if (used + sb->count > cap) { cap = (used + sb->count) * 2; recs = realloc(recs, sizeof *recs * (size_t)cap); }
+        v3 lo = V3(1e9f, 1e9f, 1e9f), hi = V3(-1e9f, -1e9f, -1e9f);
         for (int i = 0; i < sb->count; i++) {
             SkinRec *k = &recs[used++]; s32 ix = (s32)r32(r); k->vert = ix < 0 ? ~ix : ix;
             v3 p = rv3(r); float w = rfx(r);
             k->p = V3(p.x * sc.x, p.y * sc.y, p.z * sc.z); k->w = w * sc.x;
+            if (k->w > 1e-4f) { const v3 q = mul(k->p, 1 / k->w); lo = V3(fminf(lo.x, q.x), fminf(lo.y, q.y), fminf(lo.z, q.z)); hi = V3(fmaxf(hi.x, q.x), fmaxf(hi.y, q.y), fmaxf(hi.z, q.z)); }
         }
+        if (lo.x <= hi.x) { sb->mid = mul(add(lo, hi), 0.5f); sb->half = mul(sub(hi, lo), 0.5f); } else sb->half.x = -1; /* holds nothing */
     }
     n->recs = grab(r, sizeof(SkinRec) * (size_t)used + 1); if (used) memcpy(n->recs, recs, sizeof(SkinRec) * (size_t)used);
     free(recs);
@@ -434,6 +437,18 @@ void scene_skin(const Scene *s, const Node *n, v3 *pos, v3 *nrm) {
     }
     for (int i = 0; i < n->nskin; i++) q[i] = norm(q[i]);
     for (int i = 0; i < n->ncorner; i++) { pos[i] = p[n->corner[i]]; nrm[i] = q[n->corner[i]]; }
+}
+/* A vertex is a mean of the places where its bones would put it. So it lies between them, and the boxes of all bones together hold the mesh in any pose. */
+void scene_skin_box(const Scene *s, v3 *lo, v3 *hi) {
+    const Model *m = s->model; const float more = 0.02f; /* the weights are rounded, and do not add up to exactly 1 */
+    for (int r = 0; r < m->nrender; r++) {
+        const int id = m->render[r]; const Node *n = &m->nodes[m->nodes[id].shape]; if (n->type != 0x74 || !(s->vis[id] & NF_DRAW)) continue;
+        for (int b = 0; b < n->nbone; b++) {
+            const SkinBone *k = &n->bones[b]; const m34 *w = &s->world[k->bone]; const v3 c = m_pt(w, k->mid), h = k->half; if (h.x < 0) continue;
+            const v3 e = V3(fabsf(w->x.x) * h.x + fabsf(w->y.x) * h.y + fabsf(w->z.x) * h.z + more, fabsf(w->x.y) * h.x + fabsf(w->y.y) * h.y + fabsf(w->z.y) * h.z + more, fabsf(w->x.z) * h.x + fabsf(w->y.z) * h.y + fabsf(w->z.z) * h.z + more);
+            *lo = V3(fminf(lo->x, c.x - e.x), fminf(lo->y, c.y - e.y), fminf(lo->z, c.z - e.z)); *hi = V3(fmaxf(hi->x, c.x + e.x), fmaxf(hi->y, c.y + e.y), fmaxf(hi->z, c.z + e.z));
+        }
+    }
 }
 bool dss_same_skin(const Node *a, const Node *b) {
     return a->type == 0x74 && b->type == 0x74 && a->ncorner == b->ncorner && a->nskin == b->nskin

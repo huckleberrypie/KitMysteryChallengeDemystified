@@ -151,7 +151,7 @@ What an object becomes depends on its type and its name in Blender.
 - Every solid mesh is tested, triangle by triangle, when Kit is near it. Give detailed things a simple shape: `-Rosebush` for the eye and a plain box `?Rosebush_Box` for the feet.
 - Back faces are not drawn, and Kit can walk through them from behind. A fence needs both sides.
 - **Ceilings.** A surface that faces down and is at least 1.3 metres long and wide holds the camera below it.
-- Split what is large. A mesh stores its points in 1,023 steps along each side: for a floor of 20 metres that is a grid of 2 cm, which is fine for a floor, but not for a floor with a flower bed in the same mesh.
+- Split what is large. A mesh stores its points in 1,023 steps along each side: for a floor of 20 metres that is a grid of 2 cm, which is fine for a floor, but not for a floor with a flower bed in the same mesh. It also saves work: the game leaves out every mesh that lies completely outside the view, but draws all of a mesh of which a corner can be seen.
 
 ## Spots
 

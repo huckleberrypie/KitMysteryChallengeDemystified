@@ -14,6 +14,7 @@ void gfx_antialias(int mode);
 void gfx_begin(int w, int h, Col clear);
 void gfx_camera(Cam *c, const m34 *world, const float proj[16], float aspect, float nearest); /* world matrix of a camera node; nearest: the near plane at most, 0 leaves it as it is */
 void gfx_set_camera(const Cam *c);
+bool gfx_in_view(const m34 *w, v3 lo, v3 hi); /* false if the box, placed by w, is completely outside of what the camera shows */
 /* overlay: one colour per node (alpha = strength), or NULL. The translucent parts are queued for gfx_flush3d. */
 void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int nposes, const Col *overlay, float alpha);
 void gfx_decal(Tex t, const Vert *v, int n);     /* a picture on the ground; queued as well */

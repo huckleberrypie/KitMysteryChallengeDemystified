@@ -459,7 +459,8 @@ Nothing is left out because it is hidden or outside the view. `func_0202cbcc`
 sends every node that has its render flag, with all its children. The game never
 uses the box test of the GX: no code refers to `BOX_TEST` (0x040005C0) or to the
 register with its result, `GXSTAT` (0x04000600). The GX itself drops back faces
-and what lies outside the view.
+and what lies outside the view. The native client does leave out meshes outside
+the view (`gfx_in_view` in `src/gfx.c`). The picture is the same.
 
 There is one white light, and it always shines along the view direction
 (`func_0202c218`). For a node without scale:

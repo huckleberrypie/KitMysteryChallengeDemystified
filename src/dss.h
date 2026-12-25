@@ -7,7 +7,7 @@ typedef struct { float t, inv, c3, c2, c1, c0; } BezKey;       /* 0x61; 0x62 use
 typedef struct { float t; v3 c3, c2, c1, c0; } PathKey;        /* 0x80 */
 typedef struct { v3 p, n; float u, v; u8 c[4]; } Vert;
 typedef struct { int mat, first, count; } Group;               /* a triangle list */
-typedef struct { int bone, first, count; } SkinBone;
+typedef struct { int bone, first, count; v3 mid, half; } SkinBone; /* mid, half: the box around what it holds, in its own space */
 typedef struct { int vert; v3 p; float w; } SkinRec;           /* p already includes weight * scale */
 
 typedef struct {
@@ -74,6 +74,7 @@ bool scene_bounds(const Scene *s, v3 *lo, v3 *hi);
 
 /* CPU skinning: fills verts (corner order, scene space) for one 0x74 node */
 void scene_skin(const Scene *s, const Node *mesh, v3 *pos, v3 *nrm);
+void scene_skin_box(const Scene *s, v3 *lo, v3 *hi); /* makes the box larger until all skinned meshes are in it */
 bool dss_same_skin(const Node *a, const Node *b);
 
 /* Material of a group: resolves composites and animated materials. */

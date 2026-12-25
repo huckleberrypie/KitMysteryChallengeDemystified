@@ -65,6 +65,19 @@ What is left are the stops when Kit enters another place, 0.2 to 0.5 seconds. Ne
 | The light on the others called four functions of the C library for each corner | It is worked out for eight corners at once, with the vector unit of the processor. The colours are exactly the same: 10 million corners were compared. |
 | The compiler did not count on a C library, and called functions to copy four bytes or for a square root | It is told what the console has |
 
+**Third round, not measured on a console yet.** The first three measurements drew everything in a place, also what is behind the camera. Now the game leaves out what lies outside the view: every mesh of the place on its own, every person and animal before their mesh is put onto the bones, and every shadow. The bones still move, because taps and collisions need them. Textures are loaded as early as before, so nothing stops when the camera turns.
+
+| While the camera turns and Kit walks about | Before | Now |
+|---|---|---|
+| Draw calls per frame, front yard | 220 | 99 |
+| Draw calls per frame, dining room | 270 | 94 |
+| Draw calls, all 22 places of the story together | 100 % | 39 % |
+| People and animals drawn, all places together | 100 % | 64 % |
+| Drawing the front yard in Vita3K, mean of four directions | 1.0 ms | 0.5 ms |
+| Drawing the dining room in Vita3K, mean of four directions | 1.3 ms | 0.8 ms |
+
+Only the ratio counts in the last two lines, a console takes longer. The frame does not get faster where everything is in front of the camera.
+
 Reading in 16 blocks of 8 KB instead of 4 of 32 KB was tried as well. It should have been faster, but took 7 % longer in the five places that were entered both times, so the larger blocks are back.
 
 The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.

@@ -259,7 +259,17 @@ void gfx_camera(Cam *c, const m34 *w, const float p[16], float aspect, float nea
     c->proj = (m44){ { px, 0, 0, 0, 0, py, 0, 0, 0, 0, (zf + zn) / (zn - zf), -1, 0, 0, 2 * zf * zn / (zn - zf), 0 } };
     c->vp = m44_mul(&c->proj, &c->view);
 }
-void gfx_set_camera(const Cam *c) { cam = *c; }
+/* The view ends at six planes: left and right, bottom and top, near and far. Their normals point inwards. */
+static struct { v3 n; float d; } edges[6];
+void gfx_set_camera(const Cam *c) {
+    cam = *c; const float *m = cam.vp.m;
+    for (int i = 0; i < 6; i++) { const int k = i / 2; const float s = i & 1 ? -1.f : 1.f; edges[i].n = V3(m[3] + s * m[k], m[7] + s * m[4 + k], m[11] + s * m[8 + k]); edges[i].d = m[15] + s * m[12 + k]; }
+}
+bool gfx_in_view(const m34 *w, v3 lo, v3 hi) {
+    const v3 c = m_pt(w, mul(add(lo, hi), 0.5f)), h = mul(sub(hi, lo), 0.5f);
+    for (int i = 0; i < 6; i++) { const v3 n = edges[i].n; if (dot(n, c) + edges[i].d + fabsf(dot(n, w->x)) * h.x + fabsf(dot(n, w->y)) * h.y + fabsf(dot(n, w->z)) * h.z < -0.001f) return false; }
+    return true;
+}
 
 static void attrs3(size_t base) {
 #define A(i, n, t, nm, f) VertexAttribPointer(i, n, t, nm, sizeof(Vert), (const void *)(base + offsetof(Vert, f)))
@@ -292,7 +302,8 @@ static void submit(const Draw *d) {
     DrawArrays(GL_TRIANGLES, d->first, d->count); gfx_draws++; gfx_tris += d->count / 3;
 }
 
-/* Draws are queued, so that translucent surfaces can go last, from back to front. */
+/* Draws are queued, so that translucent surfaces can go last, from back to front. What lies outside the view is not drawn, but it does ask for its textures:
+   they should be loaded while a place opens, not when the camera turns to them. */
 void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int nposes, const Col *overlay, float alpha) {
     Model *m = (Model *)s->model;
     if (!m->vbo) upload(m);
@@ -301,14 +312,17 @@ void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int npose
         if (!(s->vis[id] & NF_DRAW)) continue;
         if (sh->type == 0x75) { int f = (int)(s->time * sh->mfps); if (f < 0 || f >= sh->nitem) continue; sh = &m->nodes[sh->item[f]]; }
         if (!sh->nvert) continue;
-        Draw d = { 0 }; m34 w; int base; v3 mid;
+        Draw d = { 0 }; m34 w; int base = ndyn; v3 mid; bool seen;
         if (sh->type == 0x74) {
             const SkinPose *sp = NULL; for (int i = 0; i < nposes; i++) if (poses[i].node == id) sp = &poses[i];
-            if (!sp) continue;
-            more_dyn(sh->ncorner); base = ndyn;
-            for (int i = 0; i < sh->ncorner; i++) { Vert *v = &dyn[ndyn++]; *v = sh->verts[i]; v->p = sp->pos[i]; v->n = sp->nrm[i]; }
+            if (!poses) continue;
+            seen = sp != NULL; if (seen) more_dyn(sh->ncorner);
+            for (int i = 0; seen && i < sh->ncorner; i++) { Vert *v = &dyn[ndyn++]; *v = sh->verts[i]; v->p = sp->pos[i]; v->n = sp->nrm[i]; }
             w = *root; mid = V3(0, 0, 1);
-        } else { d.vbo = m->vbo; base = sh->vbase; w = m_mul(root, &s->world[id]); mid = mul(add(sh->lo, sh->hi), 0.5f); }
+        } else {
+            w = m_mul(root, &s->world[id]); seen = gfx_in_view(&w, sh->lo, sh->hi); d.vbo = m->vbo; base = sh->vbase; mid = mul(add(sh->lo, sh->hi), 0.5f);
+        }
+        if (!seen) { for (int g = 0; g < sh->ngroup; g++) { const Node *mt = dss_material(m, n->mat, sh->groups[g].mat, s->time); if (mt->type == 0x92 && sh->groups[g].count) tex_of(m, &m->nodes[mt - m->nodes]); } continue; }
         d.w = m44_from(&w); d.alpha = alpha; if (overlay) d.over = overlay[id];
         v3 l = V3(dot(w.x, cam.back), dot(w.y, cam.back), dot(w.z, cam.back));
         l = V3(clampf(l.x, -1, 1), clampf(l.y, -1, 1), clampf(l.z, -1, 1));

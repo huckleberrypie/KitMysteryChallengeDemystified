@@ -775,16 +775,20 @@ void area_tick(void) {
 typedef struct { v3 *pos, *nrm; int cap; } PoseBuf;
 static PoseBuf pose_buf[MAX_ACTOR * 2][2];
 
-static int poses_of(Actor *a, int clip, double t, SkinPose *out, PoseBuf (*buf)[2], int side, const m34 *am) {
-    Scene *s = &a->anims[clip].scene; const Model *m = s->model; m34 r = *am; int n = 0; r.t = V3(0, 0, 0); r = m_inv(&r);
+/* First the bones, then the mesh on them, which is by far the larger part of the work */
+static void pose(Actor *a, int clip, double t, const m34 *am) {
+    const int was = prof(P_ANIMATION); Scene *s = &a->anims[clip].scene; m34 r = *am; r.t = V3(0, 0, 0); r = m_inv(&r);
     s->cam_right = m_dir(&r, G.view.right); s->cam_up = m_dir(&r, G.view.up); s->cam_back = m_dir(&r, G.view.back);
-    scene_eval(s, t);
+    scene_eval(s, t); prof(was);
+}
+static int skins(Actor *a, int clip, SkinPose *out, PoseBuf (*buf)[2], int side) {
+    const int was = prof(P_ANIMATION); const Scene *s = &a->anims[clip].scene; const Model *m = s->model; int n = 0;
     for (int i = 0; i < m->nrender && n < 2; i++) {
         const Node *sh = &m->nodes[m->nodes[m->render[i]].shape]; if (sh->type != 0x74 || !(s->vis[m->render[i]] & NF_DRAW)) continue;
         PoseBuf *b = &buf[n][side]; if (sh->ncorner > b->cap) { b->cap = sh->ncorner; b->pos = realloc(b->pos, sizeof(v3) * (size_t)b->cap); b->nrm = realloc(b->nrm, sizeof(v3) * (size_t)b->cap); }
         scene_skin(s, sh, b->pos, b->nrm); out[n++] = (SkinPose){ m->render[i], b->pos, b->nrm };
     }
-    return n;
+    prof(was); return n;
 }
 /* ---- shadows ---- */
 
@@ -808,6 +812,8 @@ static bool outside(v3 lo, v3 hi, v3 a, v3 b, v3 c) {
 static void draw_shadow(const Actor *a, v3 at, float alpha) {
     const Shadow *w = gui_shadow(); const Scene *s = &G.scene; const Model *m = s->model; if (!w || a->breadth <= 0) return;
     enum { MAX = 1536 }; static Vert out[MAX]; int n = 0; float size = a->breadth * w->size, r = size / 2; const float above = 0.25f, below = 0.5f, lift = 0.005f;
+    const float rise = 7.6f * r; /* how far the steepest floor that is taken below, 0.35, goes up or down from one corner of the square to the other */
+    const Tex spot = ui_image(w->src); m34 feet = m_id(); feet.t = at; if (!gfx_in_view(&feet, V3(-r, -r, -below - rise), V3(r, r, above + lift + rise))) return;
     for (int k = 0; k < m->nrender; k++) {
         int id = m->render[k]; const Node *nd = &m->nodes[id], *sh = &m->nodes[nd->shape]; if (!(s->vis[id] & NF_DRAW) || !sh->nvert || sh->type == 0x74) continue;
         /* The space around the feet as a box in the space of the mesh: cheaper than moving every triangle into the world */
@@ -829,23 +835,23 @@ static void draw_shadow(const Actor *a, v3 at, float alpha) {
             }
         }
     }
-    if (n) gfx_decal(ui_image(w->src), out, n);
+    if (n) gfx_decal(spot, out, n);
 }
 
 #define FADE_TIME 0.16
-static int poses(Actor *a, int clip, double t, SkinPose *out, PoseBuf (*buf)[2], int side, const m34 *am) { const int was = prof(P_ANIMATION), n = poses_of(a, clip, t, out, buf, side, am); prof(was); return n; }
 static void draw_actor(int i, float alpha) {
     Actor *a = G.actors[i]; SkinPose p[2], q[2]; double rt = G.render_time;
     m34 m = m_lerp_rigid(&a->prev, &a->m, G.alpha), rz = m_rotz(mixf(a->turn_vis_prev, a->turn_vis, G.alpha)); m = m_mul(&m, &rz); draw_shadow(a, m.t, alpha);
-    int n = poses(a, a->cur, clip_time(a, a->cur, a->start, a->once, rt), p, &pose_buf[i * 2], 0, &m); double f = (rt - a->fade_from) / FADE_TIME;
-    if (a->old >= 0 && f >= 0 && f < 1) { /* every clip is its own model with the same mesh, so poses can be blended per vertex */
-        const Model *mo = a->anims[a->old].model, *mn = a->anims[a->cur].model;
-        if (mo != mn) {
-            int k = poses(a, a->old, clip_time(a, a->old, a->old_start, a->old_once, rt), q, &pose_buf[i * 2], 1, &m); float s = (float)(f * f * (3 - 2 * f));
-            for (int j = 0; j < n && j < k; j++) {
-                const Node *x = &mn->nodes[mn->nodes[p[j].node].shape], *y = &mo->nodes[mo->nodes[q[j].node].shape]; if (!dss_same_skin(x, y)) continue;
-                for (int v = 0; v < x->ncorner; v++) { p[j].pos[v] = mix(q[j].pos[v], p[j].pos[v], s); p[j].nrm[v] = norm(mix(q[j].nrm[v], p[j].nrm[v], s)); }
-            }
+    const Model *mn = a->anims[a->cur].model, *mo = a->old >= 0 ? a->anims[a->old].model : mn; const double f = (rt - a->fade_from) / FADE_TIME; const bool fades = f >= 0 && f < 1 && mo != mn;
+    pose(a, a->cur, clip_time(a, a->cur, a->start, a->once, rt), &m); if (fades) pose(a, a->old, clip_time(a, a->old, a->old_start, a->old_once, rt), &m);
+    /* The mesh is left out if it is outside the view. Not the bones: taps and collisions ask for them. */
+    v3 lo = V3(1e9f, 1e9f, 1e9f), hi = V3(-1e9f, -1e9f, -1e9f); scene_skin_box(&a->anims[a->cur].scene, &lo, &hi); if (fades) scene_skin_box(&a->anims[a->old].scene, &lo, &hi);
+    const int n = G.trace || gfx_in_view(&m, lo, hi) ? skins(a, a->cur, p, &pose_buf[i * 2], 0) : 0;
+    if (n && fades) { /* every clip is its own model with the same mesh, so poses can be blended per vertex */
+        const int k = skins(a, a->old, q, &pose_buf[i * 2], 1); const float s = (float)(f * f * (3 - 2 * f));
+        for (int j = 0; j < n && j < k; j++) {
+            const Node *x = &mn->nodes[mn->nodes[p[j].node].shape], *y = &mo->nodes[mo->nodes[q[j].node].shape]; if (!dss_same_skin(x, y)) continue;
+            for (int v = 0; v < x->ncorner; v++) { p[j].pos[v] = mix(q[j].pos[v], p[j].pos[v], s); p[j].nrm[v] = norm(mix(q[j].nrm[v], p[j].nrm[v], s)); }
         }
     }
     if (G.trace && a == cam_actor && n) { v3 v = p[0].pos[G.trace], c = G.view.eye; printf("frame %.5f %d  %.5f %.5f %.5f  %.5f %.5f %.5f  %.5f %.5f %.5f %s\n", rt, G.tick, m.t.x, m.t.y, m.t.z, c.x, c.y, c.z, v.x, v.y, v.z, a->anims[a->cur].name); }
@@ -870,7 +876,7 @@ bool figure_draw(const char *type, const char *clip, float turn, float x0, float
         for (int i = 0; i < 6; i++) v[i] = (Vert){ .p = V3((float)at[i][0] * r, (float)at[i][1] * r, 0), .u = (float)at[i][0] * 0.5f + 0.5f, .v = 0.5f - (float)at[i][1] * 0.5f, .c = { 255, 255, 255, (u8)(255 * w->strength) } };
         gfx_decal(ui_image(w->src), v, 6);
     }
-    static PoseBuf buf[COUNT(figs)][2][2]; SkinPose p[2]; m34 m = m_rotz(turn); int np = poses(a, 0, figs[k].t, p, buf[k], 0, &m); gfx_scene(&a->anims[0].scene, &m, p, np, NULL, 1); gfx_flush3d();
+    static PoseBuf buf[COUNT(figs)][2][2]; SkinPose p[2]; const m34 m = m_rotz(turn); pose(a, 0, figs[k].t, &m); const int np = skins(a, 0, p, buf[k], 0); gfx_scene(&a->anims[0].scene, &m, p, np, NULL, 1); gfx_flush3d();
     gfx_view_end(); G.view = view; return true;
 }
 void figures_sweep(float dt) { /* once after each frame */

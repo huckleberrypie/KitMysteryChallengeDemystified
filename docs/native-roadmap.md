@@ -157,7 +157,6 @@ Built, and played to the end in the emulator Vita3K. On a real console, the menu
 | Task | Size | Note |
 |---|---|---|
 | Trying the rest on a real console | S | A mystery to its end, sound, typing and the corners of the rear touch pad |
-| Shipping the compiled shader for people | S | Sony's compiler accepts `skin_v.cg`. When the corrected version has been seen on a console, its result could go into the package, and nobody would need `libshacccg.suprx`. |
 | Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 
 Left out on purpose: the wireless multiplayer screens and the DS firmware features.

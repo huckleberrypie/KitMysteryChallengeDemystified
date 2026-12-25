@@ -1,5 +1,7 @@
-The shaders in this folder are from ClassiCube, https://github.com/ClassiCube/ClassiCube, folder misc/vita: the sources (.cg) and the same
-compiled for the PS Vita (.gxp). They are unchanged.
+skin_v.cg and skin_v.gxp belong to this project and have its licence, see LICENSE in the main folder.
+
+The shaders textured_... are from ClassiCube, https://github.com/ClassiCube/ClassiCube, folder misc/vita: the sources (.cg) and the same
+compiled for the PS Vita (.gxp). They are unchanged, and the following is their licence.
 
 Copyright (c) 2014 - 2024, UnknownShadow200
 All rights reserved.

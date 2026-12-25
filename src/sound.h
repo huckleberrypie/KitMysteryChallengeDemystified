@@ -13,6 +13,7 @@ void sound_run(double seconds);                   /* without a loudspeaker nobod
 
 void music_play(int id);                          /* nothing happens if it is being played already */
 void music_stop(void);
+void music_ready(const int *id, int n);           /* songs that may begin while Kit is in this place, up to 4: they are loaded now, and stay until the next call */
 void sound_load(int id); void sound_free(int id); /* free also stops it */
 void sound_play(int id);                          /* loads it if need be */
 void sound_cue(int id);                           /* the same, but not worth a line in the log */

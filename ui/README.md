@@ -151,6 +151,7 @@ To test a screen, start the game with `--size 1280x720 --ui-scale 150` and use t
 | `disabled`, `autofocus`, `id` | `item` | Cannot be chosen; has the focus at first; name for `ui.focus` |
 | `on-open`, `on-back` | `screen` | When it opens; for Esc and `ui.back()` |
 | `ready-in="BackYard"` | `screen` | The places, with spaces between them, where Kit can open this screen. While one of them loads, the screen is built once without being shown, so that its pictures and letters are there and nothing stops when it opens. Its `<script>` runs for this too, but `on-open` does not. So whatever changes the game belongs into `on-open`, as in `chicken-coop.xml`. |
+| `ready-music="0"` | `screen` | Together with `ready-in`: the number of the song that begins when this screen opens. It is loaded with the place as well. |
 | `on-tick` | `screen` | Runs 30 times a second, before keys and clicks are handled. For small games, see `chicken-coop.xml`. |
 | `on-type` | `screen` | A letter was typed. It is in `char`, Backspace is `"\b"`. Runs once for each letter. Letters then no longer move the focus. |
 | `typing` | `screen` | Condition for `on-type`: whether the screen takes text at the moment. A console opens its keyboard with it. Without this attribute, a screen with `on-type` always takes text. |

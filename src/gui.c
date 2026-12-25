@@ -8,6 +8,7 @@
 #include "ui.h"
 #include "xml.h"
 #include "mods.h"
+#include "sound.h"
 #include <SDL3/SDL.h>
 
 /* ---- names of the format ---- */
@@ -18,7 +19,7 @@ static const char *const ELEMS[] = { "box", "item", "zone", "column", "row", "gr
 
 enum { A_X = 1, A_Y, A_RIGHT, A_BOTTOM, A_WIDTH, A_HEIGHT, A_MINW, A_MINH, A_MAXW, A_MAXH, A_ALIGN, A_VALIGN, A_PADDING, A_GAP, A_COLUMNS, A_GROW, A_PIVOT, A_KEEP,
     A_COLOR, A_FROM, A_TO, A_DIRECTION, A_THICKNESS, A_FONT, A_SIZE, A_SHADOW, A_WRAP, A_TEXT, A_REVEAL, A_SRC, A_SCALE, A_SKIN, A_OPACITY, A_POINT, A_BAR, A_TRACK, A_START,
-    A_ID, A_DISABLED, A_AUTOFOCUS, A_TABS, A_IF, A_EACH, A_CLICK, A_LEFT, A_RIGHTKEY, A_DRAG, A_BACK, A_OPEN, A_TYPE, A_TYPING, A_TICK, A_DO, A_KEY, A_MOVIE, A_READY,
+    A_ID, A_DISABLED, A_AUTOFOCUS, A_TABS, A_IF, A_EACH, A_CLICK, A_LEFT, A_RIGHTKEY, A_DRAG, A_BACK, A_OPEN, A_TYPE, A_TYPING, A_TICK, A_DO, A_KEY, A_MOVIE, A_READY, A_READYMUSIC,
     A_MODEL, A_CAMERA, A_HIDE, A_EYE, A_AT, A_ENTER_EYE, A_ENTER_AT, A_BLUR, A_ACTOR, A_CLIP, A_TURN, A_LEVELS, A_PARAM };
 enum { LUA_NEVER, LUA_VALUE, LUA_CONDITION, LUA_CODE }; /* plain text; text with {expressions}; an expression; statements */
 static const struct { const char *name; int id, lua; } ATTRS[] = {
@@ -27,7 +28,7 @@ static const struct { const char *name; int id, lua; } ATTRS[] = {
     { "pivot", A_PIVOT, 1 }, { "keep", A_KEEP, 1 }, { "color", A_COLOR, 1 }, { "from", A_FROM, 1 }, { "to", A_TO, 1 }, { "direction", A_DIRECTION, 1 }, { "thickness", A_THICKNESS, 1 }, { "font", A_FONT, 1 }, { "size", A_SIZE, 1 },
     { "shadow", A_SHADOW, 1 }, { "wrap", A_WRAP, 1 }, { "text", A_TEXT, 1 }, { "reveal", A_REVEAL, 1 }, { "src", A_SRC, 1 }, { "scale", A_SCALE, 1 }, { "skin", A_SKIN, 1 }, { "opacity", A_OPACITY, 1 }, { "point", A_POINT, 1 }, { "bar", A_BAR, 1 }, { "track", A_TRACK, 1 },
     { "start", A_START, 1 }, { "id", A_ID, 1 }, { "disabled", A_DISABLED, 1 }, { "autofocus", A_AUTOFOCUS, 1 }, { "tabs", A_TABS, 1 }, { "if", A_IF, 2 }, { "each", A_EACH, 2 }, { "on-click", A_CLICK, 3 }, { "on-left", A_LEFT, 3 },
-    { "on-right", A_RIGHTKEY, 3 }, { "on-drag", A_DRAG, 3 }, { "on-back", A_BACK, 3 }, { "on-open", A_OPEN, 3 }, { "on-type", A_TYPE, 3 }, { "typing", A_TYPING, 2 }, { "on-tick", A_TICK, 3 }, { "do", A_DO, 3 }, { "key", A_KEY, 0 }, { "movie", A_MOVIE, 0 }, { "ready-in", A_READY, 0 },
+    { "on-right", A_RIGHTKEY, 3 }, { "on-drag", A_DRAG, 3 }, { "on-back", A_BACK, 3 }, { "on-open", A_OPEN, 3 }, { "on-type", A_TYPE, 3 }, { "typing", A_TYPING, 2 }, { "on-tick", A_TICK, 3 }, { "do", A_DO, 3 }, { "key", A_KEY, 0 }, { "movie", A_MOVIE, 0 }, { "ready-in", A_READY, 0 }, { "ready-music", A_READYMUSIC, 0 },
     { "model", A_MODEL, 0 }, { "camera", A_CAMERA, 0 }, { "hide", A_HIDE, 0 }, { "eye", A_EYE, 0 }, { "at", A_AT, 0 }, { "enter-eye", A_ENTER_EYE, 0 }, { "enter-at", A_ENTER_AT, 0 }, { "blur", A_BLUR, 0 },
     { "type", A_ACTOR, 1 }, { "clip", A_CLIP, 1 }, { "turn", A_TURN, 1 }, { "levels", A_LEVELS, 1 } };
 static const struct { const char *name; size_t off; } KEYS[] = { { "menu", offsetof(Input, menu) }, { "back", offsetof(Input, back) }, { "journal", offsetof(Input, journal) }, { "inventory", offsetof(Input, inventory) }, { "log", offsetof(Input, log) },
@@ -444,7 +445,7 @@ static void apply(View *v, Box *b, const XmlNode *n, int scope) {
     for (int i = 0; i < n->nattr; i++) {
         XmlAttr *a = &n->attr[i]; if (a->id == A_IF || a->id == A_EACH || a->id == A_PARAM) continue;
         Handler h = { a, scope }; Val x = { 0 };
-        switch (a->id) { case A_CLICK: b->on[H_CLICK] = h; continue; case A_LEFT: b->on[H_LEFT] = h; continue; case A_RIGHTKEY: b->on[H_RIGHT] = h; continue; case A_DRAG: b->on[H_DRAG] = h; continue; case A_BACK: case A_OPEN: case A_TYPE: case A_TYPING: case A_TICK: case A_MOVIE: case A_READY: continue; default: break; }
+        switch (a->id) { case A_CLICK: b->on[H_CLICK] = h; continue; case A_LEFT: b->on[H_LEFT] = h; continue; case A_RIGHTKEY: b->on[H_RIGHT] = h; continue; case A_DRAG: b->on[H_DRAG] = h; continue; case A_BACK: case A_OPEN: case A_TYPE: case A_TYPING: case A_TICK: case A_MOVIE: case A_READY: case A_READYMUSIC: continue; default: break; }
         x = value(v, a, scope); float f = plain(a->id) ? number_of(x) : 0;
         switch (a->id) {
         case A_X: b->x = len_of(x); break; case A_Y: b->y = len_of(x); break; case A_RIGHT: b->right = len_of(x); break; case A_BOTTOM: b->bottom = len_of(x); break;
@@ -527,6 +528,7 @@ static void build_all(View *v, const XmlNode *n, int scope, const Slot *slot, in
 static float of(Len l, float total) { return !l.on ? 0 : l.pct ? total * l.v / 100 : l.v; }
 static float limit(float x, Len lo, Len hi, float total) { if (hi.on) x = fminf(x, of(hi, total)); if (lo.on) x = fmaxf(x, of(lo, total)); return x; }
 static float text_w(Box *b) { if (b->tw < 0) b->tw = text_width(b->font, b->size, b->text) * ui_unit(); return b->tw; }
+#undef EACH
 #define EACH(c, b) for (int c = (b)->child; c >= 0; c = v->b[c].next)
 
 static float width_of(View *v, Box *b, float room);
@@ -765,15 +767,18 @@ View *gui_open(const char *id) {
     if (!s || k == COUNT(views)) return NULL;
     View *v = views[k] = calloc(1, sizeof *v); start(v, s); root_handler(v, "on-open"); return v;
 }
-/* Builds the screens with ready-in="place" once without showing them. Their pictures and letters are there then, and opening one does not stop the game. */
+/* Builds the screens with ready-in="place" once without showing them, and loads the songs they name in ready-music. Their pictures and letters are there then,
+   and opening one does not stop the game. */
 void gui_ready(const char *place) {
-    const size_t l = strlen(place);
+    const size_t l = strlen(place); int songs[4], nsong = 0;
     for (int i = 0; l && set && i < set->nscreen; i++) for (const char *p = xml_get(set->screens[i].root, "ready-in", ""); *p;) {
         const size_t k = strcspn(p, " "); const bool here = k == l && !SDL_strncasecmp(p, place, l); p += k + (p[k] == ' '); if (!here) continue;
         View v = { 0 }; start(&v, &set->screens[i]); prepare(&v);
         for (int n = 0; n < v.nb; n++) { const Box *b = &v.b[n]; if (b->kind != E_TEXT) continue; if (b->wrap) text_block(b->font, b->size, 0, 0, S(b->W), b->text, b->color, 0, true); else text_width(b->font, b->size, b->text); }
-        stop(&v); free(v.b); ui_fit(0); break;
+        stop(&v); free(v.b); ui_fit(0); const char *song = xml_get(set->screens[i].root, "ready-music", ""); if (*song && nsong < COUNT(songs)) songs[nsong++] = atoi(song);
+        break;
     }
+    music_ready(songs, nsong);
 }
 void gui_close(View *v) { if (!v) return; for (int i = 0; i < COUNT(views); i++) if (views[i] == v) views[i] = NULL; stop(v); free(v->b); free(v); }
 const char *gui_id(const View *v) { return v->id; }

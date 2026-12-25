@@ -2,7 +2,7 @@
 <!-- ChickenCoop: collecting eggs. Kit drags them from the nests into the basket; an egg that is moved too fast breaks.
      Eggs that are left stay in their nests until the next visit: LuaVar.Number_EggSlotsFull has one bit for each nest.
      How many new eggs there are and what they can take is set in the game's balance.lua. -->
-<screen min-height="720" movie="ChickenCoop" ready-in="BackYard" on-open="lay_eggs()" on-back="leave()" on-tick="tick()">
+<screen min-height="720" movie="ChickenCoop" ready-in="BackYard" ready-music="0" on-open="lay_eggs()" on-back="leave()" on-tick="tick()">
   <script><![CDATA[
     -- Places are in pixels of the original picture of the nests, those of an egg mean the upper left corner of its picture
     WIDTH, HEIGHT = 256, 192

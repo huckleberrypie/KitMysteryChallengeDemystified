@@ -271,12 +271,30 @@ static void music_drop(void) { /* the song ends. Its instruments stay, because t
     u8 *d = mu.data; lock(); for (int i = 0; i < CHANNELS; i++) cut(&mu.ch[i].v);
     mu.data = NULL; mu.song = NULL; mu.id = -1; mu.at = mu.row = 0; mu.left = 0; unlock(); sound_bytes -= d ? mu.size : 0; SDL_free(d);
 }
-static void ins_sweep(const bool used[IDS]) { for (int i = 0; i < IDS; i++) if (!used[i]) sample_free(&tab->ins[i]); }
-void music_stop(void) { if (mu.id < 0 || !tab) return; wf_log("music off"); music_drop(); ins_sweep((bool[IDS]){ 0 }); }
+static bool in_use[IDS], kept[IDS]; /* the instruments of the song that is played, and of those that may come next */
+static struct { int id; u8 *d; size_t n; } next[4]; static int nnext; /* the files of the latter */
+static void ins_sweep(void) { for (int i = 0; i < IDS; i++) if (!in_use[i] && !kept[i]) sample_free(&tab->ins[i]); }
+static u8 *song_load(const Song *s, size_t *n, bool used[IDS]) { /* the file, and which instruments it needs */
+    u8 *d = vfs_read(s->file, n); if (d && song_read(s, d, *n, used)) return d;
+    wf_log("warning: %s is %s", s->file, d ? "damaged" : "missing"); SDL_free(d); memset(used, 0, sizeof *used * IDS); return NULL;
+}
+static void ins_load(const Song *s, const bool used[IDS]) { for (int i = 0; i < IDS; i++) if (used[i] && !sample_load(&tab->ins[i]) && !tab->ins[i].there) wf_log("warning: %s needs instrument %d, which sounds.xml does not have", s->file, i); }
+static void next_forget(void) { while (nnext) { nnext--; if (next[nnext].d) sound_bytes -= next[nnext].n; SDL_free(next[nnext].d); } memset(kept, 0, sizeof kept); }
+void music_ready(const int *id, int n) {
+    if (!tab) return;
+    next_forget(); for (int i = 0; i < n && nnext < COUNT(next); i++) {
+        if (id[i] < 0 || id[i] >= IDS || !tab->songs[id[i]].there) { wf_log("warning: there is no music %d", id[i]); continue; }
+        const Song *s = &tab->songs[id[i]]; size_t size = 0; bool used[IDS] = { 0 }; u8 *d = song_load(s, &size, used); if (!d) continue;
+        next[nnext].id = id[i]; next[nnext].d = d; next[nnext++].n = size; sound_bytes += size; ins_load(s, used); for (int k = 0; k < IDS; k++) kept[k] |= used[k];
+    }
+    ins_sweep();
+}
+void music_stop(void) { if (mu.id < 0 || !tab) return; wf_log("music off"); music_drop(); memset(in_use, 0, sizeof in_use); ins_sweep(); }
 static void music_begin(int id) {
-    const Song *s = &tab->songs[id]; size_t n = 0; u8 *d = vfs_read(s->file, &n); bool used[IDS] = { 0 };
-    if (!d || !song_read(s, d, n, used)) { wf_log("warning: %s is %s", s->file, d ? "damaged" : "missing"); SDL_free(d); d = NULL; memset(used, 0, sizeof used); }
-    music_drop(); ins_sweep(used); for (int i = 0; i < IDS; i++) if (used[i] && !sample_load(&tab->ins[i]) && !tab->ins[i].there) wf_log("warning: %s needs instrument %d, which sounds.xml does not have", s->file, i);
+    const Song *s = &tab->songs[id]; size_t n = 0; u8 *d = NULL; bool used[IDS] = { 0 };
+    for (int i = 0; i < nnext; i++) if (next[i].id == id && next[i].d) { d = next[i].d; n = next[i].n; next[i].d = NULL; sound_bytes -= n; song_read(s, d, n, used); break; }
+    if (!d) d = song_load(s, &n, used);
+    music_drop(); memcpy(in_use, used, sizeof in_use); ins_sweep(); ins_load(s, used);
     lock(); memset(mu.ch, 0, sizeof mu.ch); for (int i = 0; i < CHANNELS; i++) { mu.ch[i].pan = 64; mu.ch[i].pitch = mu.ch[i].heard = 1; }
     mu.song = s; mu.size = n; mu.at = -1; mu.row = mu.rows = mu.rounds = 0; mu.tick = 1; mu.tempo = s->tempo; mu.speed = s->speed; mu.left = 0; mu.id = id; mu.data = d; unlock(); if (d) sound_bytes += n;
 }
@@ -313,7 +331,7 @@ const char *sound_text(void) {
 
 /* ---- begin and end ---- */
 
-static void drop_all(void) { if (!tab) return; music_drop(); ins_sweep((bool[IDS]){ 0 }); for (int i = 0; i < IDS; i++) tab->sounds[i].held = false; sound_leave(); }
+static void drop_all(void) { if (!tab) return; music_drop(); next_forget(); memset(in_use, 0, sizeof in_use); ins_sweep(); for (int i = 0; i < IDS; i++) tab->sounds[i].held = false; sound_leave(); }
 bool sound_init(const char *table, bool device) {
     snprintf(table_file, sizeof table_file, "%s", table); tab = table_read();
     if (device) { want_out = SDL_InitSubSystem(SDL_INIT_AUDIO); if (want_out) sound_device(); else wf_log("sound: %s", SDL_GetError()); }

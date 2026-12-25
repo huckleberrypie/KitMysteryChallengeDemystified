@@ -21,7 +21,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 | The plan said | Now |
 |---|---|
 | VitaSDK's GCC compiles the game | Zig compiles and links it. VitaSDK gives the C library, SDL, vitaGL and the packing tools. |
-| Players need `libshacccg.suprx` | The game runs without it, with three compiled shaders in the package. With it, the graphics chip moves people and animals, which is faster, see the [sixth round](#measured-on-a-real-console). |
+| Players need `libshacccg.suprx` | They do not. The package has four compiled shaders: three simple ones, and one that moves people and animals, see the [sixth round](#measured-on-a-real-console). |
 | Solve Mode and the closer look need other places, because L2 and L3 are missing. The rear touch pad stays unused. | The corners of the rear touch pad are L2, R2, L3 and R3. R3 has no function yet, as on a PC. |
 | Button pictures from a folder `ui/buttons/vita` | The PlayStation pictures that were there already |
 | A scale of about 1.3 for text | The whole interface grows, to 150 % at first. It is an option on every system, see [Interface size](../ui/README.md#interface-size). |
@@ -106,7 +106,7 @@ The console confirmed it, with the plaza in wide view, 80 draw calls or more:
 
 Reading in 16 blocks of 8 KB instead of 4 of 32 KB was tried as well. It should have been faster, but took 7 % longer in the five places that were entered both times, so the larger blocks are back.
 
-**Fifth round, the coop not measured on a console yet.** The chicken coop was in none of the recordings, but playing showed that it was heavy. The interface was the reason: with 20 eggs it took more than six times as long as in the backyard, and every second frame took twice as long as the others. The 3D picture behind it is cheap.
+**Fifth round.** The chicken coop was in none of the recordings, but playing showed that it was heavy. The interface was the reason: with 20 eggs it took more than six times as long as in the backyard, and every second frame took twice as long as the others. The 3D picture behind it is cheap.
 
 | Reason | Change |
 |---|---|
@@ -127,13 +127,22 @@ The time of the interface for one frame. Only the ratio counts here, a console t
 
 Opening the coop also made one frame longer, 35 ms in Vita3K: its picture, the eggs, three pictures of buttons and 59 letters were needed all at once. Now the coop is got ready while the backyard loads, behind the black picture. The longest frame when it opens is an ordinary one, and nothing is read. Loading the backyard takes 35 ms longer for that in Vita3K the first time, and 2 ms after that. Other screens can do the same with `ready-in`, see the [interface files](../ui/README.md#behaviour).
 
+The console confirmed the first part, but not the second. Means of all seconds in the coop:
+
+| | Before | Now |
+|---|---|---|
+| Processor | 12.0 ms | 6.1 ms |
+| of that, the interface | 9.0 ms | 3.2 ms |
+
+Opening it still took 58 ms once. The coop has a song of its own, and the song with its instruments was read and unpacked at that moment. The test had opened the screen without the song. A screen now names its song in `ready-music`, and it is loaded with the place too. In Vita3K, opening the coop reads nothing any more. The backyard needs 0.3 MB more memory for it.
+
 The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.
 
 **Sixth round.** Other games with vitaGL show far more triangles at the same speed. The difference: their graphics chip moves the figures, and here the processor did. It put every point onto its bones, lit it, and copied it, in every frame. About half the time for the plaza went into that. It had been a decision, so that nobody needs `libshacccg.suprx`.
 
 | Reason | Change |
 |---|---|
-| The processor moved and lit every point of a person | The points stay in the memory of the graphics chip, and a shader moves and lights them. The processor only works out the bones. On the Vita this needs `libshacccg.suprx` once, see [vita/README.md](../vita/README.md#playing). Without it, everything goes the old way. |
+| The processor moved and lit every point of a person | The points stay in the memory of the graphics chip, and a shader moves and lights them. The processor only works out the bones. On the Vita, the shader was compiled once on a console and comes with the package, so nobody needs `libshacccg.suprx` for it. |
 | The shadow of each person was cut out of the floor again in every frame | It is kept until the person or the floor moves |
 | Each shadow was a draw call | Shadows that follow each other are one |
 
@@ -155,7 +164,7 @@ The points take 0.5 MB more memory there. A clip is prepared when it is first sh
 
 **The shades differ a little.** The positions are exact in all 157 skins of the game and the sample packages. The light is not: the processor took the direction of a surface from the triangles as they lie in that moment, and the shader turns directions that were worked out before. They are 1.2 degrees off on average. A fold of a long skirt can look darker or lighter while somebody walks. This is the same on a PC, where the shader is used as well.
 
-**The first version tore the figures apart on the console**, but not in Vita3K. The shader makes a whole number out of the number of a bone, and had added a half to it first. A PC and Vita3K cut off what follows the point. The chip of the Vita rounds to the nearest number, and took the next bone for every odd one. Now a quarter is added, which is right both ways. With rounding built into the emulator's translation of the shader, Vita3K showed the same torn figures as the console, and whole ones after the change. The corrected version has not run on a console yet.
+**The first version tore the figures apart on the console**, but not in Vita3K. The shader makes a whole number out of the number of a bone, and had added a half to it first. A PC and Vita3K cut off what follows the point. The chip of the Vita rounds to the nearest number, and took the next bone for every odd one. Now a quarter is added, which is right both ways. With rounding built into the emulator's translation of the shader, Vita3K showed the same torn figures as the console, and whole ones after the change. The console compiled the corrected version as well, and what it made is now in the package.
 
 ### The blur behind the title
 

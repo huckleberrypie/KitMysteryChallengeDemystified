@@ -129,7 +129,7 @@ Opening the coop also made one frame longer, 35 ms in Vita3K: its picture, the e
 
 The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.
 
-**Sixth round, not measured on a console yet.** Other games with vitaGL show far more triangles at the same speed. The difference: their graphics chip moves the figures, and here the processor did. It put every point onto its bones, lit it, and copied it, in every frame. About half the time for the plaza went into that. It had been a decision, so that nobody needs `libshacccg.suprx`.
+**Sixth round.** Other games with vitaGL show far more triangles at the same speed. The difference: their graphics chip moves the figures, and here the processor did. It put every point onto its bones, lit it, and copied it, in every frame. About half the time for the plaza went into that. It had been a decision, so that nobody needs `libshacccg.suprx`.
 
 | Reason | Change |
 |---|---|
@@ -143,11 +143,19 @@ The first test also showed dark squares around the pictures of the buttons at an
 | Drawing the place and the people | 0.62 ms | 0.41 ms |
 | Draw calls | 60 | 52 |
 
-Only the ratio counts here too. The points take 0.5 MB more memory there. A clip is prepared when it is first shown, which takes 0.2 to 0.7 ms in Vita3K.
+Only the ratio counts here too. On the console it helped even more. The plaza in wide view, with about 9,000 triangles both times:
+
+| | Before | Now |
+|---|---|---|
+| Processor | 10.2 ms | 4.7 ms |
+| of that, bones and points | 3.0 ms | 0.6 ms |
+| of that, drawing the place and the people | 4.7 ms | 1.7 ms |
+
+The points take 0.5 MB more memory there. A clip is prepared when it is first shown, which takes 0.2 to 0.7 ms in Vita3K.
 
 **The shades differ a little.** The positions are exact in all 157 skins of the game and the sample packages. The light is not: the processor took the direction of a surface from the triangles as they lie in that moment, and the shader turns directions that were worked out before. They are 1.2 degrees off on average. A fold of a long skirt can look darker or lighter while somebody walks. This is the same on a PC, where the shader is used as well.
 
-**What could not be tested here:** Sony's compiler itself. In Vita3K, a stand-in took the place of the compiled shader. It showed that the points, the bones and the lists arrive as they should.
+**The first version tore the figures apart on the console**, but not in Vita3K. The shader makes a whole number out of the number of a bone, and had added a half to it first. A PC and Vita3K cut off what follows the point. The chip of the Vita rounds to the nearest number, and took the next bone for every odd one. Now a quarter is added, which is right both ways. With rounding built into the emulator's translation of the shader, Vita3K showed the same torn figures as the console, and whole ones after the change. The corrected version has not run on a console yet.
 
 ### The blur behind the title
 

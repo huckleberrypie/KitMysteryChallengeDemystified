@@ -1,6 +1,8 @@
 // People and animals: VS_SKIN of src/gfx.c for the PS Vita. This one is compiled on the console, see ../src/compile.c.
 // A point hangs on up to four bones. in_at0 to in_at3: its place in the space of each, times the weight, and the weight.
 // in_n0 to in_n3: what each of them adds to its normal.
+// in_bone: numbers of the bones, as 0 to 1. The chip rounds to the nearest number where a PC and Vita3K cut off what follows the point. With a quarter more, both
+// give the right one. With a half more, the console took the next bone for every odd number.
 // bones: three rows of the matrix for each bone. dif.w: the most light there can be, amb.w: how opaque everything is.
 void main(
 	float4 in_at0,
@@ -22,7 +24,7 @@ void main(
 	out float4 out_col : COLOR,
 	out float2 out_tex : TEXCOORD0)
 {
-	int4 b = int4(in_bone * 255.0f + 0.5f) * 3;
+	int4 b = int4(in_bone * 255.0f + 0.25f) * 3;
 	float3 p, n;
 	float4 r0, r1, r2, r3;
 

@@ -95,5 +95,6 @@ What the numbers mean is in [docs/profiling.md](../docs/profiling.md). For the g
 - Choose **OpenGL** as the renderer. With Vulkan, version 0.2.1 (build 4739) crashed before it reached the game.
 - `ux0:` is the folder `ux0` in the emulator's own folder for files.
 - The left mouse button is a finger on the screen, the right one a finger on the rear touch pad.
-- The compiler of Sony cannot be used there without its file. The game then moves people and animals with the processor.
+- The compiler of Sony cannot be used there without its file. The game then moves people and animals with the processor. A compiled shader from a console works: copy it to `ux0:data/kit-mystery/shaders`.
+- Shaders that make whole numbers out of others can look right there and wrong on a console. The chip of the Vita rounds to the nearest number, the emulator cuts off.
 - The picture and the logic can be judged there, the speed cannot. Errors of vitaGL with textures may not show there either.

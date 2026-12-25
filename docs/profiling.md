@@ -41,7 +41,7 @@ The numbers are means of the last second. They change about three times a second
 | Disk | Waiting for files |
 | Profiler | What the profiler itself needs |
 | Other | Everything else |
-| Waiting | For the graphics chip and the screen. With vertical sync, this is the time that is left over. |
+| Waiting | The processor is done with this frame and does nothing until the screen shows the next one. **More is better**: it is the reserve that is left. At 60 frames per second, the work and the waiting together are about 16.7 ms. Only when frames are late can a long wait mean something bad: then the graphics chip is not ready in time. |
 
 "Load, one core" is what all threads of the game use together. 100 % is one core that is always busy, so it can be more.
 

@@ -29,24 +29,35 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 
 ### Measured on a real console
 
-The [profiler](profiling.md) ran four times on 2026-12-25, for 26 minutes in all: with the first version, and after each of the first three rounds of changes below. The table shows the second and the third time. **Every place of the story runs at 60 frames per second now.** At that rate, a frame has 16.7 ms. The numbers include about 1 ms for the profiler itself.
+The [profiler](profiling.md) ran nine times on 2026-12-25, for 57 minutes in all: with the first version, and after the rounds of changes below. The table shows the second, the third and the last time. **Every place of the story runs at 60 frames per second now.** At that rate, a frame has 16.7 ms. The numbers include about 1 ms for the profiler itself.
 
-| Place | Processor, second time | Processor, third time | of that, drawing the place | Graphics chip |
-|---|---|---|---|---|
-| Main menu | 9.6 ms | 6.8 ms | 2.0 ms | 13.3 ms |
-| **Front Yard** | **17.6 ms, 56 frames per second** | **11.9 ms** | 6.2 ms | 8.0 ms |
-| **Dining Room** | **17.8 ms, 56 frames per second** | **11.6 ms** | 6.3 ms | 6.8 ms |
-| Backyard | 12.9 ms | 8.3 ms | 4.0 ms | 11.6 ms |
-| Hallway | 12.1 ms | 7.7 ms | 3.4 ms | 11.2 ms |
-| Sleeping Porch | 7.9 ms | 5.7 ms | 1.6 ms | 12.4 ms |
-| Roger's street, Downtown | | 9.5 and 9.7 ms | 4.5 and 4.6 ms | 10 ms |
-| The four places of the school | | 6.5 to 7.5 ms | 2.6 to 3.3 ms | 10.8 to 12.9 ms |
-| The two shops, Ruthie's street, Mr. Hugo's block, the hobo jungle | | 6.0 to 8.4 ms | 2.1 to 3.9 ms | 10.5 to 13.6 ms |
-| Living Room, attic, four bedrooms | 7.5 to 13.5 ms | | | 5.8 to 10.9 ms |
+| Place | Processor, second time | Processor, third time | of that, drawing the place | Graphics chip | Processor, last time |
+|---|---|---|---|---|---|
+| Main menu | 9.6 ms | 6.8 ms | 2.0 ms | 13.3 ms | 4.3 ms |
+| **Front Yard** | **17.6 ms, 56 frames per second** | **11.9 ms** | 6.2 ms | 8.0 ms | **5.0 ms** |
+| **Dining Room** | **17.8 ms, 56 frames per second** | **11.6 ms** | 6.3 ms | 6.8 ms | **5.6 ms** |
+| Backyard | 12.9 ms | 8.3 ms | 4.0 ms | 11.6 ms | 5.3 ms |
+| Hallway | 12.1 ms | 7.7 ms | 3.4 ms | 11.2 ms | 5.3 ms |
+| Sleeping Porch | 7.9 ms | 5.7 ms | 1.6 ms | 12.4 ms | |
+| Roger's street, Downtown | | 9.5 and 9.7 ms | 4.5 and 4.6 ms | 10 ms | |
+| The four places of the school | | 6.5 to 7.5 ms | 2.6 to 3.3 ms | 10.8 to 12.9 ms | |
+| The two shops, Ruthie's street, Mr. Hugo's block, the hobo jungle | | 6.0 to 8.4 ms | 2.1 to 3.9 ms | 10.5 to 13.6 ms | |
+| Living Room, attic, four bedrooms | 7.5 to 13.5 ms | | | 5.8 to 10.9 ms | attic 4.4 ms |
+| Chicken coop | | | | | 5.4 ms |
+| Meme Plaza, a sample package | | | | | 4.8 ms |
 
 The time of the graphics chip contains waiting for the screen, see [profiling.md](profiling.md#what-to-keep-in-mind). It gets longer when the processor is ready earlier.
 
-The longest stops left were those when Kit enters another place. The [seventh round](#entering-a-place) is about them.
+**The last recording** is 9 minutes long, with the packages Meme Plaza and Detective Kit in use. All its places ran at 59.9 to 60 frames per second, and 51 of 32,273 frames were late, nearly all of them while something was loading. The log had no warnings. At the end, the program used 36 of 128 MB, and the graphics chip 30 MB.
+
+The longest stops used to be those when Kit enters another place. The [seventh round](#entering-a-place) is about them. What is left:
+
+| Stop | How long |
+|---|---|
+| Start of the game, before and at the beginning of the logos | 1.0 and 0.55 s |
+| First visit to a place, behind the black picture | 0.13 to 0.3 s |
+| Showing a notebook in Load Game | 35 to 75 ms |
+| The profiler itself, now and then | up to 108 ms, only while it is on |
 
 **First round.** The steady work was fine then, except for the credits. What disturbed were single long frames:
 
@@ -134,7 +145,7 @@ The console confirmed the first part, but not the second. Means of all seconds i
 | Processor | 12.0 ms | 6.1 ms |
 | of that, the interface | 9.0 ms | 3.2 ms |
 
-Opening it still took 58 ms once. The coop has a song of its own, and the song with its instruments was read and unpacked at that moment. The test had opened the screen without the song. A screen now names its song in `ready-music`, and it is loaded with the place too. In Vita3K, opening the coop reads nothing any more. The backyard needs 0.3 MB more memory for it.
+Opening it still took 58 ms once. The coop has a song of its own, and the song with its instruments was read and unpacked at that moment. The test had opened the screen without the song. A screen now names its song in `ready-music`, and it is loaded with the place too. In Vita3K, opening the coop reads nothing any more. The backyard needs 0.3 MB more memory for it. The console confirmed this: the first time the coop opened, the longest frame had 53 ms, but 42 of them were the profiler. The second time it was an ordinary one.
 
 The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.
 
@@ -168,15 +179,7 @@ The points take 0.5 MB more memory there. A clip is prepared when it is first sh
 
 ### Entering a place
 
-**Seventh round.** On the console, the game stood still for 0.2 to 0.75 seconds whenever Kit entered a place. This is the longest frame each time, from the sixth and seventh recording:
-
-| Place | First visit | of that, reading | Later visits |
-|---|---|---|---|
-| Meme Plaza, a sample package | 759 ms | 431 ms | 509 ms |
-| Front Yard | 640 ms | 354 ms | 318 to 466 ms |
-| Backyard | 458 ms | 168 ms | 329 ms |
-| Attic | 223 to 254 ms | 70 to 92 ms | the same |
-| Hallway | 206 to 238 ms | 64 to 87 ms | the same |
+**Seventh round.** On the console, the game stood still for 0.2 to 0.75 seconds whenever Kit entered a place. In the two longest stops, more than half of that was reading.
 
 | Reason | Change |
 |---|---|
@@ -186,6 +189,20 @@ The points take 0.5 MB more memory there. A clip is prepared when it is first sh
 | The format of a texture was looked up again for every pixel | Once for each texture. Decoding takes about a quarter of the time. |
 | The search for ceilings put every triangle into its place before it looked which way it faces | It looks first |
 | The memory of the scripts was cleared up all at once | A little in every tick |
+
+The longest frame each time, on the console:
+
+| Place | First visit, before | of that, reading | First visit, now | Later visits, before | Later visits, now |
+|---|---|---|---|---|---|
+| Meme Plaza, a sample package | 759 ms | 431 ms | 294 ms | 509 ms | 35 ms |
+| Front Yard | 640 ms | 354 ms | 170 ms | 318 to 466 ms | 31 to 45 ms |
+| Backyard | 458 ms | 168 ms | 261 ms | 329 ms | 63 ms |
+| Backyard, out of the chicken coop | | | | 160 to 177 ms | 71 to 88 ms |
+| Hallway | 206 to 238 ms | 64 to 87 ms | 126 ms | the same | 26 to 42 ms |
+| Attic | 223 to 254 ms | 70 to 92 ms | there already, from the title | the same | 20 to 51 ms |
+| Dining Room | not recorded | | 180 ms | not recorded | 27 ms |
+
+Entering a place reads next to nothing from the card any more, 4 KB at most. The log says `read ahead: 32 files, 11.2 MB in 1.2 s`, that is the archive and the two packages, and it is done while the logos are showing. After six places, their models, textures and vertices took 27 of the 48 MB. What is left of a first visit is preparing textures and models.
 
 The emulator reads from the disk of a PC, so it shows only what the processor does. The longest frame in Vita3K:
 
@@ -197,7 +214,7 @@ The emulator reads from the disk of a PC, so it shows only what the processor do
 | Attic | 27 ms | 19 ms | 26 to 32 ms | the same |
 | Living Room | 25 ms | 24 ms | 25 ms | the same |
 
-The first visit to the Backyard also prepares the chicken coop, see the fifth round. **None of this has been measured on a console yet.** When all is read, the next file that the game asks for adds a line to the log: `read ahead: 1 files, 9.7 MB in … s`. How long that takes on a memory card is not known yet.
+The first visit to the Backyard also prepares the chicken coop, see the fifth round. It is the longest one on the console too, after the plaza.
 
 `start.c` switches both on with `sys.keep`. On a PC they are off, because files are fast there; `--keep 48` switches them on for tests.
 

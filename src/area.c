@@ -781,12 +781,18 @@ static void pose(Actor *a, int clip, double t, const m34 *am) {
     s->cam_right = m_dir(&r, G.view.right); s->cam_up = m_dir(&r, G.view.up); s->cam_back = m_dir(&r, G.view.back);
     scene_eval(s, t); prof(was);
 }
+/* The points of a skin, if the processor has to work them out */
+static void skin_points(const Scene *s, SkinPose *p, PoseBuf *b) {
+    if (p->pos) return;
+    const Node *sh = &s->model->nodes[s->model->nodes[p->node].shape]; if (sh->nskin > b->cap) { b->cap = sh->nskin; b->pos = realloc(b->pos, sizeof(v3) * (size_t)b->cap); b->nrm = realloc(b->nrm, sizeof(v3) * (size_t)b->cap); }
+    scene_skin(s, sh, b->pos, b->nrm); p->pos = b->pos; p->nrm = b->nrm;
+}
 static int skins(Actor *a, int clip, SkinPose *out, PoseBuf (*buf)[2], int side) {
     const int was = prof(P_ANIMATION); const Scene *s = &a->anims[clip].scene; const Model *m = s->model; int n = 0;
     for (int i = 0; i < m->nrender && n < 2; i++) {
         const Node *sh = &m->nodes[m->nodes[m->render[i]].shape]; if (sh->type != 0x74 || !(s->vis[m->render[i]] & NF_DRAW)) continue;
-        PoseBuf *b = &buf[n][side]; if (sh->nskin > b->cap) { b->cap = sh->nskin; b->pos = realloc(b->pos, sizeof(v3) * (size_t)b->cap); b->nrm = realloc(b->nrm, sizeof(v3) * (size_t)b->cap); }
-        scene_skin(s, sh, b->pos, b->nrm); out[n++] = (SkinPose){ m->render[i], b->pos, b->nrm };
+        out[n] = (SkinPose){ .node = m->render[i] }; if (G.trace || !gfx_moves(m, sh)) skin_points(s, &out[n], &buf[n][side]);
+        n++;
     }
     prof(was); return n;
 }
@@ -808,15 +814,47 @@ static bool outside(v3 lo, v3 hi, v3 a, v3 b, v3 c) {
     return (a.x < lo.x && b.x < lo.x && c.x < lo.x) || (a.y < lo.y && b.y < lo.y && c.y < lo.y) || (a.z < lo.z && b.z < lo.z && c.z < lo.z)
         || (a.x > hi.x && b.x > hi.x && c.x > hi.x) || (a.y > hi.y && b.y > hi.y && c.y > hi.y) || (a.z > hi.z && b.z > hi.z && c.z > hi.z);
 }
+/* The meshes that shadows can fall on, with their boxes in the world: found once for each frame, and not again for every character */
+typedef struct { v3 lo, hi; int node; } Floor;
+static Floor *floors; static int nfloor, *under; /* under: the nodes below the character in question */
+static void find_floors(void) {
+    static int cap; const Scene *s = &G.scene; const Model *m = s->model; nfloor = 0;
+    if (m->nrender > cap) { cap = m->nrender; floors = realloc(floors, sizeof *floors * (size_t)cap); under = realloc(under, sizeof *under * (size_t)cap); }
+    for (int k = 0; k < m->nrender; k++) {
+        const int id = m->render[k]; const Node *sh = &m->nodes[m->nodes[id].shape]; if (!(s->vis[id] & NF_DRAW) || !sh->nvert || sh->type == 0x74) continue;
+        const m34 *o = &s->world[id]; const v3 c = m_pt(o, mul(add(sh->lo, sh->hi), 0.5f)), h = mul(sub(sh->hi, sh->lo), 0.5f);
+        const v3 r = V3(fabsf(o->x.x) * h.x + fabsf(o->y.x) * h.y + fabsf(o->z.x) * h.z + 0.01f, fabsf(o->x.y) * h.x + fabsf(o->y.y) * h.y + fabsf(o->z.y) * h.z + 0.01f, fabsf(o->x.z) * h.x + fabsf(o->y.z) * h.y + fabsf(o->z.z) * h.z + 0.01f);
+        floors[nfloor++] = (Floor){ sub(c, r), add(c, r), id };
+    }
+}
+/* Most characters stand still, so a shadow is kept until its character or a floor below it moves. It is made anew each second all the same, because the
+   picture of a floor can change, and nothing falls on a translucent one. */
+enum { SPOT_FLOORS = 8, SPOT_FRAMES = 60 };
+typedef struct { const Model *m; v3 at; float size, strong; int n, cap, left, nfloor; Vert *v; struct { int node; m34 w; } floor[SPOT_FLOORS]; } Spot;
+static bool spot_fits(Spot *p, const Scene *s, v3 at, float size, float strong, int nunder) {
+    const v3 d = sub(at, p->at); if (p->m != s->model || --p->left <= 0 || p->nfloor != nunder || p->size != size || p->strong != strong || dot(d, d) > 1e-8f) return false;
+    for (int i = 0; i < nunder; i++) if (p->floor[i].node != under[i] || memcmp(&p->floor[i].w, &s->world[under[i]], sizeof(m34))) return false;
+    return true;
+}
+static void spot_keep(Spot *p, const Scene *s, v3 at, float size, float strong, int nunder, const Vert *v, int n) {
+    p->m = nunder > SPOT_FLOORS ? NULL : s->model; if (!p->m) return;
+    p->at = at; p->size = size; p->strong = strong; p->left = SPOT_FRAMES; p->nfloor = nunder; for (int i = 0; i < nunder; i++) { p->floor[i].node = under[i]; p->floor[i].w = s->world[under[i]]; }
+    if (n > p->cap) { p->cap = n; p->v = realloc(p->v, sizeof *v * (size_t)n); }
+    p->n = n; if (n) memcpy(p->v, v, sizeof *v * (size_t)n);
+}
 /* A soft spot under a character: one picture, laid onto the floor as it is drawn. The triangles around the feet are cut to a
    square, so the spot follows steps and slopes and ends where the floor ends. It gets weaker towards what lies deeper. */
-static void draw_shadow(const Actor *a, v3 at, float alpha) {
+static void draw_shadow(int i_actor, v3 at, float alpha) {
+    static Spot spots[MAX_ACTOR]; Spot *kept = &spots[i_actor]; const Actor *a = G.actors[i_actor];
     const Shadow *w = gui_shadow(); const Scene *s = &G.scene; const Model *m = s->model; if (!w || a->breadth <= 0) return;
     enum { MAX = 1536 }; static Vert out[MAX]; int n = 0; float size = a->breadth * w->size, r = size / 2; const float above = 0.25f, below = 0.5f, lift = 0.005f;
     const float rise = 7.6f * r; /* how far the steepest floor that is taken below, 0.35, goes up or down from one corner of the square to the other */
     const Tex spot = ui_image(w->src); m34 feet = m_id(); feet.t = at; if (!gfx_in_view(&feet, V3(-r, -r, -below - rise), V3(r, r, above + lift + rise))) return;
-    for (int k = 0; k < m->nrender; k++) {
-        int id = m->render[k]; const Node *nd = &m->nodes[id], *sh = &m->nodes[nd->shape]; if (!(s->vis[id] & NF_DRAW) || !sh->nvert || sh->type == 0x74) continue;
+    const v3 from = V3(at.x - r, at.y - r, at.z - below), to = V3(at.x + r, at.y + r, at.z + above);
+    int nunder = 0; for (int k = 0; k < nfloor; k++) if (!apart(from, to, floors[k].lo, floors[k].hi)) under[nunder++] = floors[k].node;
+    if (spot_fits(kept, s, at, size, w->strength * alpha, nunder)) { if (kept->n) gfx_decal(spot, kept->v, kept->n); return; }
+    for (int k = 0; k < nunder; k++) {
+        const int id = under[k]; const Node *nd = &m->nodes[id], *sh = &m->nodes[nd->shape];
         /* The space around the feet as a box in the space of the mesh: cheaper than moving every triangle into the world */
         const m34 *o = &s->world[id], b = m_inv(o); const float z = (above + below) / 2; v3 c = m_pt(&b, V3(at.x, at.y, at.z + above - z));
         v3 h = V3(r * (fabsf(b.x.x) + fabsf(b.y.x)) + z * fabsf(b.z.x), r * (fabsf(b.x.y) + fabsf(b.y.y)) + z * fabsf(b.z.y), r * (fabsf(b.x.z) + fabsf(b.y.z)) + z * fabsf(b.z.z)), lo = sub(c, h), hi = add(c, h);
@@ -837,22 +875,27 @@ static void draw_shadow(const Actor *a, v3 at, float alpha) {
             }
         }
     }
-    if (n) gfx_decal(spot, out, n);
+    spot_keep(kept, s, at, size, w->strength * alpha, nunder, out, n); if (n) gfx_decal(spot, out, n);
 }
 
 #define FADE_TIME 0.16
 static void draw_actor(int i, float alpha) {
     Actor *a = G.actors[i]; SkinPose p[2], q[2]; double rt = G.render_time;
-    m34 m = m_lerp_rigid(&a->prev, &a->m, G.alpha), rz = m_rotz(mixf(a->turn_vis_prev, a->turn_vis, G.alpha)); m = m_mul(&m, &rz); draw_shadow(a, m.t, alpha);
+    m34 m = m_lerp_rigid(&a->prev, &a->m, G.alpha), rz = m_rotz(mixf(a->turn_vis_prev, a->turn_vis, G.alpha)); m = m_mul(&m, &rz); draw_shadow(i, m.t, alpha);
     const Model *mn = a->anims[a->cur].model, *mo = a->old >= 0 ? a->anims[a->old].model : mn; const double f = (rt - a->fade_from) / FADE_TIME; const bool fades = f >= 0 && f < 1 && mo != mn;
     pose(a, a->cur, clip_time(a, a->cur, a->start, a->once, rt), &m); if (fades) pose(a, a->old, clip_time(a, a->old, a->old_start, a->old_once, rt), &m);
     /* The mesh is left out if it is outside the view. Not the bones: taps and collisions ask for them. */
     v3 lo = V3(1e9f, 1e9f, 1e9f), hi = V3(-1e9f, -1e9f, -1e9f); scene_skin_box(&a->anims[a->cur].scene, &lo, &hi); if (fades) scene_skin_box(&a->anims[a->old].scene, &lo, &hi);
     const int n = G.trace || gfx_in_view(&m, lo, hi) ? skins(a, a->cur, p, &pose_buf[i * 2], 0) : 0;
-    if (n && fades) { /* every clip is its own model with the same mesh, so poses can be blended per vertex */
-        const int k = skins(a, a->old, q, &pose_buf[i * 2], 1); const float s = (float)(f * f * (3 - 2 * f));
+    if (n && fades) { /* every clip is its own model with the same mesh, so poses can be blended: bone by bone if both hang the points on them in the same way, and otherwise point by point */
+        const int k = skins(a, a->old, q, &pose_buf[i * 2], 1); const float s = (float)(f * f * (3 - 2 * f)); const Scene *now = &a->anims[a->cur].scene, *was = &a->anims[a->old].scene; static m34 bones[2][SKIN_BONES];
         for (int j = 0; j < n && j < k; j++) {
             const Node *x = &mn->nodes[mn->nodes[p[j].node].shape], *y = &mo->nodes[mo->nodes[q[j].node].shape]; if (!dss_same_skin(x, y)) continue;
+            if (!p[j].pos && !q[j].pos && dss_same_points(x, y)) {
+                for (int b = 0; b < x->nbone; b++) { const m34 *o = &was->world[y->bones[b].bone], *w = &now->world[x->bones[b].bone]; bones[j][b] = (m34){ mix(o->x, w->x, s), mix(o->y, w->y, s), mix(o->z, w->z, s), mix(o->t, w->t, s) }; }
+                p[j].bones = bones[j]; continue;
+            }
+            skin_points(now, &p[j], &pose_buf[i * 2 + j][0]); skin_points(was, &q[j], &pose_buf[i * 2 + j][1]);
             for (int v = 0; v < x->nskin; v++) { p[j].pos[v] = mix(q[j].pos[v], p[j].pos[v], s); p[j].nrm[v] = norm(mix(q[j].nrm[v], p[j].nrm[v], s)); }
         }
     }
@@ -901,7 +944,7 @@ void area_render(int w, int h, float alpha, float turn, float tilt) {
     double t = G.render_time; float tri = 1 - fabsf((float)(fmod(t, 2.0) - 1)); bool second = fmod(t, 4.0) >= 2;
     for (int r = 0; r < G.model->nrender; r++) { int n = G.model->render[r]; if (is_item(G.model->nodes[n].name)) over[n] = second ? (Col){ 1, 1, 0.8f, tri * 0.5f } : (Col){ 1, 0.8f, 0.25f, tri * 0.5f }; }
     if (G.hover >= 0 && G.hover < G.ntarget && G.targets[G.hover].actor < 0 && opt.highlight) { Col *o = &over[G.targets[G.hover].node]; if (o->a < 0.22f) *o = (Col){ 1, 0.9f, 0.6f, 0.22f }; }
-    gfx_scene(&G.scene, &id, NULL, 0, over, 1);
+    gfx_scene(&G.scene, &id, NULL, 0, over, 1); find_floors();
     for (int i = 0; i < G.nactor; i++) { /* the followed actor fades when a wall pushes the camera up to it */
         float a = G.actors[i] == cam_actor && !G.cam.attached ? clampf((len(sub(G.view.eye, add(G.actors[i]->m.t, V3(0, 0, G.actors[i]->height + 0.25f)))) - 0.9f) / 0.7f, 0, 1) : 1;
         if (a > 0) draw_actor(i, a);

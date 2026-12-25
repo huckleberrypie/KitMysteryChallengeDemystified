@@ -11,8 +11,9 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 | `src/window.c` | The screen, and the start of vitaGL |
 | `src/gl.c` | The part of OpenGL that `src/gfx.c` uses |
 | `src/input.c` | The corners of the rear touch pad as L2, R2, L3 and R3 |
+| `src/compile.c` | Has the shader for people and animals compiled on the console, once |
 | `src/measure.c` | What the profiler asks: graphics chip, processor and memory |
-| `shaders` | Three compiled shaders from [ClassiCube](https://github.com/ClassiCube/ClassiCube) |
+| `shaders` | Three compiled shaders from [ClassiCube](https://github.com/ClassiCube/ClassiCube), and the source of our own, `skin_v.cg` |
 | `sce_sys` | Icon and pictures for the home screen of the Vita |
 
 ## Playing
@@ -21,7 +22,19 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 2. Copy `FileSystem.pak` to `ux0:data/kit-mystery/gamedata`. On a PC, `kit-extract` takes it out of your ROM. Starting the game once creates the folders. If the file is missing, a message says so.
 3. Packages go into `ux0:data/kit-mystery/mods`.
 
-`libshacccg.suprx` is not needed. The logo of vitaGL, the graphics library, appears for a moment at the start.
+4. Recommended: put `libshacccg.suprx` into `ur0:data`. If you play other games that use vitaGL, it is there already.
+
+The logo of vitaGL, the graphics library, appears for a moment at the start.
+
+**What `libshacccg.suprx` is for.** It is Sony's shader compiler. With it, the graphics chip moves people and animals. Without it the processor does that: the game looks the same, but crowded places and detailed characters from packages are slower. The file belongs to Sony, so it is not in the package. [ShaRKBR33D](https://github.com/Rinnegatamante/ShaRKBR33D) installs it with one press.
+
+The game needs the compiler only once and keeps the result in `ux0:data/kit-mystery/shaders`. The log, `ux0:data/kit-mystery/log.txt`, says how it went:
+
+| Line in the log | Meaning |
+|---|---|
+| `people and animals are moved by the graphics chip` | Everything works |
+| `ur0:data/libshacccg.suprx is not there`, then `people and animals are moved by the processor` | The file is missing |
+| `skin_v.cg, line …` or `could not compile it` | The compiler did not accept the shader. Please report these lines. |
 
 | Buttons | |
 |---|---|
@@ -51,7 +64,8 @@ FOLDER is the one with `bin` and `arm-vita-eabi` in it. Without `-Dvitasdk`, the
 - **Holes in textures are made a little smaller.** The shader for them leaves out what is less than 50 % opaque, and the PC draws the line at 40 %. Without a correction, thin things such as the wire of the chicken coop disappear from a distance. `gl.c` makes the smaller versions of such textures itself for this reason.
 - **New letters go straight into their texture.** `glTexSubImage2D` of vitaGL copies the whole texture if the chip has used it lately. For the 4 MB with the letters that takes 60 ms. A new letter is written where nothing has been drawn from yet, so `gl.c` does without the copy.
 - **Some smaller versions of textures are made here.** If a width is a multiple of 8 plus 1, such as 25, vitaGL takes the rows for shorter than they are, and its smaller version is slanted. On the console this showed as dark squares around small pictures, but not in Vita3K.
-- **The shaders are compiled already.** The Vita cannot compile shaders without a file by Sony, and those of `src/gfx.c` would need it. The three here can only move a corner and multiply a texture by a colour. `gl.c` does the rest: it works out the light on the processor, eight corners at once, and draws tints and the blur in several passes. Corners with fixed colours need no light and stay in the memory of the graphics chip.
+- **Most shaders are compiled already.** The Vita cannot compile shaders without a file by Sony, and those of `src/gfx.c` would need it. The three here can only move a corner and multiply a texture by a colour. `gl.c` does the rest: it works out the light on the processor, eight corners at once, and draws tints and the blur in several passes. Corners with fixed colours need no light and stay in the memory of the graphics chip.
+- **One shader is compiled on the console.** `skin_v.cg` does what `VS_SKIN` in `src/gfx.c` does on the PC: it puts people and animals onto their bones and lights them. If one of the two changes, the other has to follow. The name of the kept result contains a checksum of the source, so a new version is compiled by itself. The option `--cpu-skins` switches the shader off, to compare the two ways.
 - **`glDrawArrays` starts at 0 if the colours are new.** For another first corner, this version of vitaGL takes the wrong ones if a part of them is not in a buffer. `attributes()` in `gl.c` moves the addresses instead.
 
 A new function of OpenGL in `src/gfx.c` has to be added to the list at the end of `gl.c`. If it is missing, the log says so and the game does not start.
@@ -81,4 +95,5 @@ What the numbers mean is in [docs/profiling.md](../docs/profiling.md). For the g
 - Choose **OpenGL** as the renderer. With Vulkan, version 0.2.1 (build 4739) crashed before it reached the game.
 - `ux0:` is the folder `ux0` in the emulator's own folder for files.
 - The left mouse button is a finger on the screen, the right one a finger on the rear touch pad.
+- The compiler of Sony cannot be used there without its file. The game then moves people and animals with the processor.
 - The picture and the logic can be judged there, the speed cannot. Errors of vitaGL with textures may not show there either.

@@ -4,7 +4,7 @@
 #include "dss.h"
 
 typedef struct { m44 proj, view, vp; v3 eye, right, up, back; float px, py, znear, zfar; } Cam;
-typedef struct { int node; v3 *pos, *nrm; } SkinPose; /* of every skin vertex, scene space */
+typedef struct { int node; v3 *pos, *nrm; const m34 *bones; } SkinPose; /* of every skin vertex, scene space. pos NULL: the graphics chip moves them, with these bones, or with those of the scene if they are NULL too */
 typedef struct { float r, g, b, a; } Col;
 typedef struct { u32 id; int w, h; bool exact; } Tex; /* exact: see gfx_texture_exact */
 
@@ -17,6 +17,8 @@ void gfx_set_camera(const Cam *c);
 bool gfx_in_view(const m34 *w, v3 lo, v3 hi); /* false if the box, placed by w, is completely outside of what the camera shows */
 /* overlay: one colour per node (alpha = strength), or NULL. The translucent parts are queued for gfx_flush3d. */
 void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int nposes, const Col *overlay, float alpha);
+bool gfx_moves(const Model *m, const Node *skin); /* whether the graphics chip can move this one, so that nobody has to work out its points */
+extern bool gfx_cpu_skins;                       /* set before gfx_init: it is never asked to */
 void gfx_decal(Tex t, const Vert *v, int n);     /* a picture on the ground; queued as well */
 bool gfx_see_through(const Model *m, const Node *mat);
 bool gfx_solid(const Model *m, const Node *mat); /* neither translucent nor full of holes, such as leaves */

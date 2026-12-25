@@ -12,7 +12,7 @@
     X(PFNGLATTACHSHADERPROC, AttachShader) X(PFNGLLINKPROGRAMPROC, LinkProgram) X(PFNGLGETPROGRAMIVPROC, GetProgramiv) \
     X(PFNGLGETPROGRAMINFOLOGPROC, GetProgramInfoLog) X(PFNGLUSEPROGRAMPROC, UseProgram) X(PFNGLBINDATTRIBLOCATIONPROC, BindAttribLocation) \
     X(PFNGLGETUNIFORMLOCATIONPROC, GetUniformLocation) X(PFNGLUNIFORM1IPROC, Uniform1i) X(PFNGLUNIFORM1FPROC, Uniform1f) X(PFNGLDISABLEVERTEXATTRIBARRAYPROC, DisableVertexAttribArray) X(PFNGLUNIFORM2FPROC, Uniform2f) \
-    X(PFNGLUNIFORM3FPROC, Uniform3f) X(PFNGLUNIFORM4FPROC, Uniform4f) X(PFNGLUNIFORMMATRIX4FVPROC, UniformMatrix4fv) \
+    X(PFNGLUNIFORM3FPROC, Uniform3f) X(PFNGLUNIFORM4FPROC, Uniform4f) X(PFNGLUNIFORM4FVPROC, Uniform4fv) X(PFNGLUNIFORMMATRIX4FVPROC, UniformMatrix4fv) \
     X(PFNGLGENBUFFERSPROC, GenBuffers) X(PFNGLBINDBUFFERPROC, BindBuffer) X(PFNGLBUFFERDATAPROC, BufferData) \
     X(PFNGLGENVERTEXARRAYSPROC, GenVertexArrays) X(PFNGLBINDVERTEXARRAYPROC, BindVertexArray) \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, EnableVertexAttribArray) X(PFNGLVERTEXATTRIBPOINTERPROC, VertexAttribPointer) \
@@ -37,9 +37,12 @@ GLS(X)
 GL1(X)
 #undef X
 
-int gfx_draws, gfx_tris, gfx_ntex; size_t gfx_tex_bytes, gfx_buf_bytes;
-static GLuint prog, prog2, prog_blur, prog_fxaa, vao, vbo_dyn, vbo_2d, white, atlas;
-static GLint uVP, uW, uL, uDif, uAmb, uMode, uOver, uCut, uAlpha, uScreen, uAtlas, uBlurScreen, uStep, uSigma, uFxaaScreen, uFxaaStep;
+int gfx_draws, gfx_tris, gfx_ntex; size_t gfx_tex_bytes, gfx_buf_bytes; bool gfx_cpu_skins;
+static GLuint prog2, prog_blur, prog_fxaa, vao, vbo_dyn, vbo_2d, white, atlas;
+static GLint uScreen, uAtlas, uBlurScreen, uStep, uSigma, uFxaaScreen, uFxaaStep;
+/* The programs for 3D: one for everything that comes with its points, and one that moves the points of a skin by itself. */
+enum { PLAIN, SKINS }; enum { uVP, uW, uL, uDif, uAmb, uMode, uOver, uCut, uAlpha, uBones, NVALUES };
+static struct { GLuint id; GLint at[NVALUES]; } prog[2];
 static bool smooth_filter;
 static Cam cam;
 
@@ -50,6 +53,20 @@ static const char *VS3 = "#version 330 core\n"
     "void main() {\n"
     "  gl_Position = uVP * (uW * vec4(aP, 1.0)); vT = aT;\n"
     "  if (uMode == 1) vC = aC; else vC = vec4(clamp(uDif * max(0.0, dot(aN, uL)) + uAmb, 0.0, 1.0), 1.0);\n"
+    "}\n";
+/* What scene_skin() does. uBones: three rows of the matrix for each bone. A point is the sum of what its bones make of it, and so is its normal. */
+static const char *VS_SKIN = "#version 330 core\n"
+    "in vec4 aP0, aP1, aP2, aP3, aN0, aN1, aN2, aN3, aB; in vec2 aT;\n"
+    "uniform mat4 uVP, uW; uniform vec3 uL, uDif, uAmb; uniform vec4 uBones[120];\n"
+    "out vec4 vC; out vec2 vT;\n"
+    "vec2 row(ivec4 b) {\n" /* one coordinate of the point and of its normal */
+    "  vec4 r0 = uBones[b.x], r1 = uBones[b.y], r2 = uBones[b.z], r3 = uBones[b.w];\n"
+    "  return vec2(dot(r0, aP0) + dot(r1, aP1) + dot(r2, aP2) + dot(r3, aP3), dot(r0.xyz, aN0.xyz) + dot(r1.xyz, aN1.xyz) + dot(r2.xyz, aN2.xyz) + dot(r3.xyz, aN3.xyz));\n"
+    "}\n"
+    "void main() {\n"
+    "  ivec4 b = ivec4(aB * 255.0 + 0.5) * 3; vec2 x = row(b), y = row(b + 1), z = row(b + 2); vec3 n = vec3(x.y, y.y, z.y);\n"
+    "  gl_Position = uVP * (uW * vec4(x.x, y.x, z.x, 1.0)); vT = aT;\n"
+    "  vC = vec4(clamp(uDif * max(0.0, dot(n, uL)) / max(length(n), 0.000001) + uAmb, 0.0, 1.0), 1.0);\n"
     "}\n";
 static const char *FS3 = "#version 330 core\n"
     "in vec4 vC; in vec2 vT; uniform sampler2D uT; uniform vec4 uOver; uniform float uCut, uAlpha; out vec4 o;\n"
@@ -106,20 +123,20 @@ static const char *FS_FXAA = "#version 330 core\n"
     "  o = vec4(textureLod(uT, vT + (h ? vec2(0.0, across) : vec2(across, 0.0)) * shift, 0.0).rgb, 1.0);\n"
     "}\n";
 
-static GLuint shader(GLenum type, const char *src) {
-    GLuint s = CreateShader(type); GLint ok; char log[1024];
+static GLuint shader(GLenum type, const char *src, bool must) {
+    GLuint s = CreateShader(type); GLint ok; char log[1024] = "";
     ShaderSource(s, 1, &src, NULL); CompileShader(s); GetShaderiv(s, GL_COMPILE_STATUS, &ok);
-    if (!ok) { GetShaderInfoLog(s, sizeof log, NULL, log); wf_fatal("shader: %s", log); }
+    if (!ok) { GetShaderInfoLog(s, sizeof log, NULL, log); if (must) wf_fatal("shader: %s", log); wf_log("shader: %s", log); return 0; }
     return s;
 }
-static GLuint program(const char *vs, const char *fs, const char **attr, int n) {
-    GLuint p = CreateProgram(); GLint ok; char log[1024];
-    AttachShader(p, shader(GL_VERTEX_SHADER, vs)); AttachShader(p, shader(GL_FRAGMENT_SHADER, fs));
+static GLuint program_of(GLuint vs, GLuint fs, const char **attr, int n) {
+    GLuint p = CreateProgram(); GLint ok; char log[1024]; AttachShader(p, vs); AttachShader(p, fs);
     for (int i = 0; i < n; i++) BindAttribLocation(p, (GLuint)i, attr[i]);
     LinkProgram(p); GetProgramiv(p, GL_LINK_STATUS, &ok);
     if (!ok) { GetProgramInfoLog(p, sizeof log, NULL, log); wf_fatal("program: %s", log); }
     return p;
 }
+static GLuint program(const char *vs, const char *fs, const char **attr, int n) { return program_of(shader(GL_VERTEX_SHADER, vs, true), shader(GL_FRAGMENT_SHADER, fs, true), attr, n); }
 
 bool gfx_init(void *(*gp)(const char *)) {
 #define X(t, n) if (!(n = (t)gp("gl" #n))) return false;
@@ -129,12 +146,15 @@ bool gfx_init(void *(*gp)(const char *)) {
     GL1(X)
 #undef X
     wf_log("renderer: %s, OpenGL %s", (const char *)GetString(GL_RENDERER), (const char *)GetString(GL_VERSION));
-    prog = program(VS3, FS3, (const char *[]){ "aP", "aN", "aT", "aC" }, 4);
+    prog[PLAIN].id = program(VS3, FS3, (const char *[]){ "aP", "aN", "aT", "aC" }, 4); const GLuint moves = gfx_cpu_skins ? 0 : shader(GL_VERTEX_SHADER, VS_SKIN, false);
+    if (moves) prog[SKINS].id = program_of(moves, shader(GL_FRAGMENT_SHADER, FS3, true), (const char *[]){ "aP0", "aP1", "aP2", "aP3", "aN0", "aN1", "aN2", "aN3", "aB", "aT" }, 10);
+    wf_log("people and animals are moved by the %s", moves ? "graphics chip" : "processor");
     prog2 = program(VS2, FS2, (const char *[]){ "aP", "aT", "aC" }, 3);
     prog_blur = program(VS2, FS_BLUR, (const char *[]){ "aP", "aT", "aC" }, 3); prog_fxaa = program(VS2, FS_FXAA, (const char *[]){ "aP", "aT", "aC" }, 3);
 #define U(v, p, n) v = GetUniformLocation(p, n)
-    U(uVP, prog, "uVP"); U(uW, prog, "uW"); U(uL, prog, "uL"); U(uDif, prog, "uDif"); U(uAmb, prog, "uAmb"); U(uMode, prog, "uMode");
-    U(uOver, prog, "uOver"); U(uCut, prog, "uCut"); U(uAlpha, prog, "uAlpha"); U(uScreen, prog2, "uScreen"); U(uAtlas, prog2, "uAtlas"); U(uBlurScreen, prog_blur, "uScreen"); U(uStep, prog_blur, "uStep"); U(uSigma, prog_blur, "uSigma"); U(uFxaaScreen, prog_fxaa, "uScreen"); U(uFxaaStep, prog_fxaa, "uStep");
+    static const char *const VALUES[] = { "uVP", "uW", "uL", "uDif", "uAmb", "uMode", "uOver", "uCut", "uAlpha", "uBones" };
+    for (int k = 0; k < 2; k++) for (int i = 0; i < NVALUES; i++) prog[k].at[i] = prog[k].id ? GetUniformLocation(prog[k].id, VALUES[i]) : -1;
+    U(uScreen, prog2, "uScreen"); U(uAtlas, prog2, "uAtlas"); U(uBlurScreen, prog_blur, "uScreen"); U(uStep, prog_blur, "uStep"); U(uSigma, prog_blur, "uSigma"); U(uFxaaScreen, prog_fxaa, "uScreen"); U(uFxaaStep, prog_fxaa, "uStep");
     GenVertexArrays(1, &vao); BindVertexArray(vao);
     for (GLuint i = 0; i < 4; i++) EnableVertexAttribArray(i);
     GenBuffers(1, &vbo_dyn); GenBuffers(1, &vbo_2d);
@@ -202,9 +222,11 @@ static const TexEnt *tex_of(const Model *m, Node *mat) {
     else { wf_log("warning: texture %s not found or damaged", key); u8 m[4] = { 255, 0, 255, 255 }; e->t = gfx_texture(m, 1, 1, false); }
     return e;
 }
+static size_t index_bytes(const Model *m) { return sizeof(u16) * (size_t)m->nindex * (m->nchip ? 2 : 1); }
 static void model_gone(Model *m) {
     if (m->vbo) { DeleteBuffers(1, &m->vbo); gfx_buf_bytes -= sizeof(Vert) * (size_t)m->nstatic; }
-    if (m->ibo) { DeleteBuffers(1, &m->ibo); gfx_buf_bytes -= sizeof(u16) * (size_t)m->nindex; }
+    if (m->ibo) { DeleteBuffers(1, &m->ibo); gfx_buf_bytes -= index_bytes(m); }
+    if (m->sbo) { DeleteBuffers(1, &m->sbo); gfx_buf_bytes -= sizeof(SkinVert) * (size_t)m->nchip; }
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].texid) { TexEnt *e = &tex[m->nodes[i].texid - 1]; if (!--e->users) gfx_texture_free(e->t); }
 }
 void gfx_sweep(void) { dss_sweep(model_gone); }
@@ -277,6 +299,24 @@ static void attrs3(size_t base) {
     A(0, 3, GL_FLOAT, GL_FALSE, p); A(1, 3, GL_FLOAT, GL_FALSE, n); A(2, 2, GL_FLOAT, GL_FALSE, u); A(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, c);
 #undef A
 }
+static void attrs_skin(void) {
+#define A(i, n, t, nm, f) VertexAttribPointer(i, n, t, nm, sizeof(SkinVert), (const void *)offsetof(SkinVert, f))
+    for (GLuint i = 0; i < SKIN_HOLDS; i++) { A(i, 4, GL_FLOAT, GL_FALSE, at[i]); A(SKIN_HOLDS + i, 4, GL_SHORT, GL_TRUE, n[i]); }
+    A(8, 4, GL_UNSIGNED_BYTE, GL_TRUE, bone); A(9, 2, GL_FLOAT, GL_FALSE, u);
+#undef A
+}
+/* The skins that the graphics chip can move by itself: their points go to it once. After the index lists that count from the first point of each group, as
+   those want them that the processor moves, there are the same lists again, and they count from the first point of all. */
+static void upload_skins(Model *m) {
+    int n = 0; if (!prog[SKINS].id) return;
+    for (int i = 1; i <= m->n; i++) { Node *k = &m->nodes[i]; if (k->ncorner && n + k->nvert <= 65535 && dss_chip_skin(k)) { k->chip = n + 1; n += k->nvert; } }
+    if (!n) return;
+    SkinVert *v = malloc(sizeof *v * (size_t)n); Scene s; scene_init(&s, m);
+    for (int i = 1; i <= m->n; i++) if (m->nodes[i].chip) scene_skin_points(&s, &m->nodes[i], v + m->nodes[i].chip - 1);
+    /* Not as GL_ARRAY_BUFFER, where Verts go: to a place that says nothing about what they are */
+    GenBuffers(1, &m->sbo); BindBuffer(GL_COPY_WRITE_BUFFER, m->sbo); BufferData(GL_COPY_WRITE_BUFFER, (GLsizeiptr)(sizeof *v * (size_t)n), v, GL_STATIC_DRAW); BindBuffer(GL_COPY_WRITE_BUFFER, 0);
+    scene_free(&s); free(v); m->nchip = n; gfx_buf_bytes += sizeof *v * (size_t)n;
+}
 static void upload(Model *m) {
     int n = 0; Vert *v = NULL;
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].nvert && m->nodes[i].type != 0x74) { m->nodes[i].vbase = n; n += m->nodes[i].nvert; }
@@ -287,25 +327,39 @@ static void upload(Model *m) {
 
     u16 *x = NULL; n = 0; for (int i = 1; i <= m->n; i++) n += m->nodes[i].ncorner;
     if (!n) return;
-    x = malloc(sizeof *x * (size_t)n); m->nindex = n; n = 0; gfx_buf_bytes += sizeof *x * (size_t)m->nindex;
-    for (int i = 1; i <= m->n; i++) { Node *k = &m->nodes[i]; if (k->ncorner) { k->vbase = n; memcpy(x + n, k->index, sizeof *x * (size_t)k->ncorner); n += k->ncorner; } }
-    BindVertexArray(vao); GenBuffers(1, &m->ibo); BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m->ibo); BufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(sizeof *x * (size_t)n), x, GL_STATIC_DRAW); free(x);
+    m->nindex = n; upload_skins(m); x = malloc(index_bytes(m)); n = 0; gfx_buf_bytes += index_bytes(m);
+    for (int i = 1; i <= m->n; i++) {
+        Node *k = &m->nodes[i]; if (!k->ncorner) continue;
+        k->vbase = n; memcpy(x + n, k->index, sizeof *x * (size_t)k->ncorner); n += k->ncorner; if (!m->nchip) continue;
+        u16 *y = x + m->nindex + k->vbase; for (int g = 0; g < k->ngroup; g++) { const Group *gr = &k->groups[g]; for (int c = gr->first; c < gr->first + gr->count; c++) y[c] = (u16)(k->chip ? k->index[c] + gr->at + k->chip - 1 : 0); }
+    }
+    BindVertexArray(vao); GenBuffers(1, &m->ibo); BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m->ibo); BufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)index_bytes(m), x, GL_STATIC_DRAW); free(x);
 }
+bool gfx_moves(const Model *m, const Node *skin) { if (!m->vbo) upload((Model *)m); return skin->chip; }
 
-typedef struct { u32 vbo, ibo; int first, count, at, points; GLuint tex; m44 w; v3 light, dif, amb; int mode; Col over; float alpha, depth; bool decal; } Draw;
+typedef struct { u32 vbo, ibo; int first, count, at, points, bones, nbones; GLuint tex; m44 w; v3 light, dif, amb; int mode; Col over; float alpha, depth; bool decal; } Draw; /* bones: the first one in "rows"; nbones 0: not a skin that the chip moves */
 static Draw *queue; static int nqueue, capqueue;
 static Vert *dyn; static int ndyn, capdyn;
 static Draw *queued(const Draw *d) { if (nqueue == capqueue) { capqueue = capqueue ? capqueue * 2 : 1024; queue = realloc(queue, sizeof *queue * (size_t)capqueue); } queue[nqueue] = *d; return &queue[nqueue++]; }
+static float (*rows)[3][4]; static int nrows, caprows; /* the bones of all skins of this frame, as the shader wants them */
 static void more_dyn(int n) { if (ndyn + n > capdyn) { capdyn = (ndyn + n) * 2; dyn = realloc(dyn, sizeof *dyn * (size_t)capdyn); } }
 
 static v3 bgr(u32 c) { return V3((float)(c & 31) / 31.f, (float)((c >> 5) & 31) / 31.f, (float)((c >> 10) & 31) / 31.f); }
 
-static GLuint bound_vbo, bound_ibo;
+static GLuint bound_vbo, bound_ibo; static int bound_bones; static const GLint *at3; static float cut3, alpha3; /* at3: where the program in use has its values */
+static void use3(int which) {
+    if (at3 == prog[which].at) return;
+    at3 = prog[which].at; UseProgram(prog[which].id); bound_vbo = 0; bound_bones = -1; UniformMatrix4fv(at3[uVP], 1, GL_FALSE, cam.vp.m); Uniform1f(at3[uCut], cut3); Uniform1f(at3[uAlpha], alpha3);
+    for (GLuint i = 4; i < 10; i++) if (which == SKINS) EnableVertexAttribArray(i); else DisableVertexAttribArray(i);
+}
+static void cut_alpha(float cut, float alpha) { if (cut != cut3) Uniform1f(at3[uCut], cut3 = cut); if (alpha != alpha3) Uniform1f(at3[uAlpha], alpha3 = alpha); }
 static void submit(const Draw *d) {
-    GLuint b = d->vbo ? d->vbo : vbo_dyn; if (b != bound_vbo) { BindBuffer(GL_ARRAY_BUFFER, b); attrs3(0); bound_vbo = b; }
-    BindTexture(GL_TEXTURE_2D, d->tex); UniformMatrix4fv(uW, 1, GL_FALSE, d->w.m); Uniform3f(uL, d->light.x, d->light.y, d->light.z);
-    Uniform3f(uDif, d->dif.x, d->dif.y, d->dif.z); Uniform3f(uAmb, d->amb.x, d->amb.y, d->amb.z); Uniform1i(uMode, d->mode);
-    Uniform4f(uOver, d->over.r, d->over.g, d->over.b, d->over.a);
+    use3(d->nbones ? SKINS : PLAIN);
+    GLuint b = d->vbo ? d->vbo : vbo_dyn; if (b != bound_vbo) { BindBuffer(GL_ARRAY_BUFFER, b); if (d->nbones) attrs_skin(); else attrs3(0); bound_vbo = b; }
+    if (d->nbones && d->bones != bound_bones) { Uniform4fv(at3[uBones], d->nbones * 3, rows[d->bones][0]); bound_bones = d->bones; }
+    BindTexture(GL_TEXTURE_2D, d->tex); UniformMatrix4fv(at3[uW], 1, GL_FALSE, d->w.m); Uniform3f(at3[uL], d->light.x, d->light.y, d->light.z);
+    Uniform3f(at3[uDif], d->dif.x, d->dif.y, d->dif.z); Uniform3f(at3[uAmb], d->amb.x, d->amb.y, d->amb.z); Uniform1i(at3[uMode], d->mode);
+    Uniform4f(at3[uOver], d->over.r, d->over.g, d->over.b, d->over.a);
     if (d->ibo) { /* first is a place in the index list, and at the first of the points that it counts from */
         if (d->ibo != bound_ibo) { BindBuffer(GL_ELEMENT_ARRAY_BUFFER, d->ibo); bound_ibo = d->ibo; }
         DrawRangeElementsBaseVertex(GL_TRIANGLES, 0, (GLuint)d->points - 1, d->count, GL_UNSIGNED_SHORT, (void *)(sizeof(u16) * (size_t)d->first), d->at);
@@ -327,8 +381,12 @@ void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int npose
         if (sh->type == 0x74) {
             const SkinPose *sp = NULL; for (int i = 0; i < nposes; i++) if (poses[i].node == id) sp = &poses[i];
             if (!poses) continue;
-            seen = sp != NULL; if (seen) more_dyn(sh->nvert);
-            for (int i = 0; seen && i < sh->nvert; i++) { Vert *v = &dyn[ndyn++]; const int k = sh->point[i]; *v = sh->verts[i]; v->p = sp->pos[k]; v->n = sp->nrm[k]; }
+            seen = sp != NULL; const bool moves = seen && !sp->pos; if (seen && !moves) more_dyn(sh->nvert);
+            if (moves) {
+                if (nrows + sh->nbone > caprows) { caprows = (nrows + sh->nbone) * 2; rows = realloc(rows, sizeof *rows * (size_t)caprows); }
+                d.vbo = m->sbo; d.bones = nrows; d.nbones = sh->nbone;
+                for (int i = 0; i < sh->nbone; i++) { const m34 *o = sp->bones ? &sp->bones[i] : &s->world[sh->bones[i].bone]; const float r[3][4] = { { o->x.x, o->y.x, o->z.x, o->t.x }, { o->x.y, o->y.y, o->z.y, o->t.y }, { o->x.z, o->y.z, o->z.z, o->t.z } }; memcpy(rows[nrows++], r, sizeof r); }
+            } else for (int i = 0; seen && i < sh->nvert; i++) { Vert *v = &dyn[ndyn++]; const int k = sh->point[i]; *v = sh->verts[i]; v->p = sp->pos[k]; v->n = sp->nrm[k]; }
             w = *root; mid = V3(0, 0, 1); d.ibo = m->ibo;
         } else {
             w = m_mul(root, &s->world[id]); seen = gfx_in_view(&w, sh->lo, sh->hi); d.vbo = m->vbo; base = sh->vbase; mid = mul(add(sh->lo, sh->hi), 0.5f);
@@ -342,7 +400,7 @@ void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int npose
         for (int g = 0; g < sh->ngroup; g++) {
             const Group *gr = &sh->groups[g]; const Node *mt = dss_material(m, n->mat, gr->mat, s->time); bool trans = alpha < 1;
             if (!gr->count) continue;
-            d.first = base + gr->first; d.count = gr->count; d.mode = 0; if (d.ibo) { d.first = sh->vbase + gr->first; d.at = base + gr->at; d.points = gr->points; }
+            d.first = base + gr->first; d.count = gr->count; d.mode = 0; if (d.nbones) { d.first = m->nindex + sh->vbase + gr->first; d.at = 0; d.points = m->nchip; } else if (d.ibo) { d.first = sh->vbase + gr->first; d.at = base + gr->at; d.points = gr->points; }
             if (mt->type == 0x92) {
                 const TexEnt *e = tex_of(m, &m->nodes[mt - m->nodes]); d.tex = e->t.id; trans |= e->trans;
                 d.dif = bgr(mt->difamb); d.amb = bgr(mt->difamb >> 16); if (sh->type == 0x70) d.mode = 1;
@@ -355,9 +413,12 @@ void gfx_scene(const Scene *s, const m34 *root, const SkinPose *poses, int npose
     }
 }
 /* A flat picture on the ground, such as a shadow: triangles in world space that lie on surfaces of the scene. Their colours tint it. */
+static int last_decal = -1; /* its place in the queue */
 void gfx_decal(Tex t, const Vert *v, int n) {
     if (!t.id || n < 3) return;
-    m34 id = m_id(); more_dyn(n); memcpy(dyn + ndyn, v, sizeof *v * (size_t)n); queued(&(Draw){ .first = ndyn, .count = n, .tex = t.id, .w = m44_from(&id), .mode = 1, .alpha = 1, .decal = true }); ndyn += n;
+    m34 id = m_id(); more_dyn(n); memcpy(dyn + ndyn, v, sizeof *v * (size_t)n);
+    if (last_decal >= 0 && queue[last_decal].tex == t.id && queue[last_decal].first + queue[last_decal].count == ndyn) { queue[last_decal].count += n; ndyn += n; return; } /* the same picture again: one draw for both */
+    last_decal = nqueue; queued(&(Draw){ .first = ndyn, .count = n, .tex = t.id, .w = m44_from(&id), .mode = 1, .alpha = 1, .decal = true }); ndyn += n;
 }
 bool gfx_see_through(const Model *m, const Node *mat) { Model *x = (Model *)m; return mat->type == 0x92 && tex_of(m, &x->nodes[mat - m->nodes])->trans; }
 bool gfx_solid(const Model *m, const Node *mat) { Model *x = (Model *)m; if (mat->type != 0x92) return true; const TexEnt *e = tex_of(m, &x->nodes[mat - m->nodes]); return !e->trans && !e->holes; }
@@ -368,30 +429,30 @@ static int by_depth(const void *a, const void *b) {
 void gfx_flush3d(void) {
     static Draw **ord; static int cap; int nt = 0, nd = 0;
     if (nqueue > cap) { cap = capqueue; ord = realloc(ord, sizeof *ord * (size_t)cap); }
-    BindVertexArray(vao); UseProgram(prog); EnableVertexAttribArray(3); UniformMatrix4fv(uVP, 1, GL_FALSE, cam.vp.m);
+    BindVertexArray(vao); EnableVertexAttribArray(3); at3 = NULL; cut3 = 0.4f; alpha3 = 1; use3(PLAIN);
     Enable(GL_DEPTH_TEST); DepthFunc(GL_LEQUAL); Enable(GL_CULL_FACE); CullFace(GL_BACK); Disable(GL_BLEND); DepthMask(GL_TRUE);
     BindBuffer(GL_ARRAY_BUFFER, vbo_dyn); BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sizeof *dyn * (size_t)ndyn), dyn, GL_STREAM_DRAW);
-    bound_vbo = bound_ibo = 0; Uniform1f(uCut, 0.4f); Uniform1f(uAlpha, 1);
+    bound_vbo = bound_ibo = 0;
     for (int i = 0; i < nqueue; i++) { if (queue[i].decal) nd++; else if (queue[i].depth == -1e9f) submit(&queue[i]); else ord[nt++] = &queue[i]; }
     if (nd) { /* after everything solid and before everything translucent; they hide nothing themselves */
-        Enable(GL_BLEND); BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); Uniform1f(uCut, 0); DepthMask(GL_FALSE); Disable(GL_CULL_FACE); Enable(GL_POLYGON_OFFSET_FILL); PolygonOffset(-1, -2);
+        Enable(GL_BLEND); BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); cut_alpha(0, 1); DepthMask(GL_FALSE); Disable(GL_CULL_FACE); Enable(GL_POLYGON_OFFSET_FILL); PolygonOffset(-1, -2);
         for (int i = 0; i < nqueue; i++) if (queue[i].decal) { BindTexture(GL_TEXTURE_2D, queue[i].tex); TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); submit(&queue[i]); }
         Disable(GL_POLYGON_OFFSET_FILL); Enable(GL_CULL_FACE); DepthMask(GL_TRUE);
     }
     if (nt) {
-        qsort(ord, (size_t)nt, sizeof *ord, by_depth); Enable(GL_BLEND); BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); Uniform1f(uCut, 0.01f);
-        for (int i = 0; i < nt; i++) { Uniform1f(uAlpha, ord[i]->alpha); submit(ord[i]); }
+        qsort(ord, (size_t)nt, sizeof *ord, by_depth); Enable(GL_BLEND); BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        for (int i = 0; i < nt; i++) { cut_alpha(0.01f, ord[i]->alpha); submit(ord[i]); }
     }
-    nqueue = ndyn = 0;
+    use3(PLAIN); nqueue = ndyn = nrows = 0; last_decal = -1;
 }
 
 void gfx_line(v3 a, v3 b, Col c) {
     Vert v[2]; memset(v, 0, sizeof v); v[0].p = a; v[1].p = b;
     for (int i = 0; i < 2; i++) { v[i].c[0] = (u8)(c.r * 255); v[i].c[1] = (u8)(c.g * 255); v[i].c[2] = (u8)(c.b * 255); v[i].c[3] = 255; }
     m34 id = m_id(); m44 w = m44_from(&id);
-    BindVertexArray(vao); UseProgram(prog); EnableVertexAttribArray(3); BindBuffer(GL_ARRAY_BUFFER, vbo_dyn); BufferData(GL_ARRAY_BUFFER, sizeof v, v, GL_STREAM_DRAW); attrs3(0);
-    Disable(GL_BLEND); BindTexture(GL_TEXTURE_2D, white); UniformMatrix4fv(uVP, 1, GL_FALSE, cam.vp.m); UniformMatrix4fv(uW, 1, GL_FALSE, w.m);
-    Uniform1i(uMode, 1); Uniform4f(uOver, 0, 0, 0, 0); DrawArrays(GL_LINES, 0, 2);
+    BindVertexArray(vao); at3 = NULL; cut3 = 0.01f; alpha3 = 1; use3(PLAIN); EnableVertexAttribArray(3); BindBuffer(GL_ARRAY_BUFFER, vbo_dyn); BufferData(GL_ARRAY_BUFFER, sizeof v, v, GL_STREAM_DRAW); attrs3(0);
+    Disable(GL_BLEND); BindTexture(GL_TEXTURE_2D, white); UniformMatrix4fv(at3[uW], 1, GL_FALSE, w.m);
+    Uniform1i(at3[uMode], 1); Uniform4f(at3[uOver], 0, 0, 0, 0); DrawArrays(GL_LINES, 0, 2);
 }
 void gfx_wire_box(const m34 *m, v3 lo, v3 hi, Col c) {
     v3 p[8]; for (int i = 0; i < 8; i++) p[i] = m_pt(m, V3(i & 1 ? hi.x : lo.x, i & 2 ? hi.y : lo.y, i & 4 ? hi.z : lo.z));

@@ -34,6 +34,7 @@ static const char USAGE[] =
     "  --controls KIND  with --play and --auto: buttons, clicks or classic\n"
     "  --hidden         no visible window          --fast   do not wait for real time\n"
     "  --quiet          no log; if something goes wrong, the last lines of it\n"
+    "  --cpu-skins      the processor moves people and animals, not the graphics chip: slower, for comparisons\n"
     "  --ui DIR         the interface files (default: ui beside the program)\n"
     "  --mod PATH       use this package too, a folder or a zip file; can be given several times\n"
     "  --no-mods        use no package\n"
@@ -47,7 +48,7 @@ static void args(int c, char **v) {
         if (ARG("--data")) a_data = n; else if (ARG("--ui")) a_ui = n; else if (ARG("--area")) a_area = n; else if (ARG("--entry")) a_entry = n; else if (ARG("--player")) a_player = n;
         else if (ARG("--mystery")) a_mystery = n; else if (ARG("--size")) SDL_sscanf(n, "%dx%d", &a_w, &a_h); else if (ARG("--ui-scale")) a_scale = SDL_atoi(n); else if (ARG("--profiler")) opt.given_profiler = 1 + (!strcmp(n, "screen") ? PROF_SCREEN : !strcmp(n, "file") ? PROF_FILE : !strcmp(n, "both") ? PROF_BOTH : PROF_OFF); else if (ARG("--auto")) a_auto = n; else if (ARG("--play")) play_load(n); else if (ARG("--saves")) opt.save_dir = n; else if (ARG("--mods")) a_mods = n; else if (ARG("--mod")) { if (a_nmod < COUNT(a_mod)) a_mod[a_nmod++] = n; }
         else if (ARG("--seed")) a_seed = SDL_atoi(n); else if (ARG("--controls")) a_controls = !strcmp(n, "buttons") ? MODERN_BUTTONS : !strcmp(n, "clicks") ? MODERN_CLICKS : !strcmp(n, "classic") ? CLASSIC : -1;
-        else if (!strcmp(a, "--hidden")) a_hidden = true; else if (!strcmp(a, "--fast")) a_fast = true; else if (!strcmp(a, "--check")) a_check = true; else if (!strcmp(a, "--menu")) a_menu = true; else if (!strcmp(a, "--intro")) a_intro = true; else if (!strcmp(a, "--no-mods")) a_nomods = true; else if (!strcmp(a, "--dev")) a_dev = true; else if (!strcmp(a, "--devtilde")) console_allow(); else if (!strcmp(a, "--quiet")) wf_quiet(true);
+        else if (!strcmp(a, "--hidden")) a_hidden = true; else if (!strcmp(a, "--fast")) a_fast = true; else if (!strcmp(a, "--check")) a_check = true; else if (!strcmp(a, "--menu")) a_menu = true; else if (!strcmp(a, "--intro")) a_intro = true; else if (!strcmp(a, "--no-mods")) a_nomods = true; else if (!strcmp(a, "--dev")) a_dev = true; else if (!strcmp(a, "--devtilde")) console_allow(); else if (!strcmp(a, "--quiet")) wf_quiet(true); else if (!strcmp(a, "--cpu-skins")) gfx_cpu_skins = true;
         else { console_terminal(); fputs(USAGE, stdout); exit(strcmp(a, "--help") ? 2 : 0); }
     }
 }

@@ -41,14 +41,18 @@ From here on, export again and press F5 to see a change.
 | Ankles | 0.08 | |
 | Hips when sitting | 0.50 | |
 
-**Skeleton.** Bones can have any names and any number. The one in the sample has 17 and fits the measures above, so you can start with it. All clips of a character have to share one skeleton and one mesh.
+**Skeleton.** Bones can have any names. Use 40 at most, see [below](#fast-on-every-system). The one in the sample has 17 and fits the measures above, so you can start with it. All clips of a character have to share one skeleton and one mesh.
 
 **Mesh.**
 
-- One mesh with an Armature modifier, and vertex groups with the names of the bones. Up to six bones for each vertex.
+- One mesh with an Armature modifier, and vertex groups with the names of the bones. Up to four bones for each vertex.
 - The original Kit has 409 triangles, Detective Kit 1,858. A PC can take many more. For the PS Vita, 2,000 is a sensible limit.
 - Back faces are not drawn. Hair, collars and coat tails that can be seen from both sides need faces on both sides.
 - The game works out the light from the shape. Your own normals and sharp edges have no effect, but separate vertices along an edge make it look sharp.
+
+### Fast on every system
+
+The graphics chip moves a character by itself if the mesh hangs on at most **40 bones**, and each vertex on at most **four**. With more, up to six for a vertex, the character looks right too, but the processor has to move it. A PC does not notice that. A PS Vita does.
 
 ## Clips
 
@@ -93,7 +97,7 @@ File > Export > Webfoot DS Model (.dss):
 |---|---|
 | Export | *Active Collection*, with nothing in it but the character, and its [box](#the-box-around-a-person) if it is not Kit |
 | Animation | *All Actions*: one file for each action, named after it |
-| Bones per Vertex | 6 |
+| Bones per Vertex | 4 |
 | Write Textures | On |
 | Largest Texture | 256, or more if your picture is larger |
 

@@ -11,7 +11,7 @@ const wrapped = [_][]const u8{
     "SDL_PollEvent",           "SDL_GetGamepadAxis",  "SDL_GetGamepadType", // input.c
     "sceGxmEndScene", // measure.c; this one is called by vitaGL
 };
-const own_files = [_][]const u8{ "start.c", "window.c", "gl.c", "input.c", "measure.c" };
+const own_files = [_][]const u8{ "start.c", "window.c", "gl.c", "compile.c", "input.c", "measure.c" };
 const libraries = [_][]const u8{
     // From "vdpm sdl3 vitaGL", with what they need
     "SDL3",             "vitaGL",            "vitashark",         "SceShaccCgExt",         "taihen_stub",        "mathneon",

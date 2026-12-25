@@ -21,7 +21,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 | The plan said | Now |
 |---|---|
 | VitaSDK's GCC compiles the game | Zig compiles and links it. VitaSDK gives the C library, SDL, vitaGL and the packing tools. |
-| Players need `libshacccg.suprx` | They do not. The package has three compiled shaders, and the processor works out the light. |
+| Players need `libshacccg.suprx` | The game runs without it, with three compiled shaders in the package. With it, the graphics chip moves people and animals, which is faster, see the [sixth round](#measured-on-a-real-console). |
 | Solve Mode and the closer look need other places, because L2 and L3 are missing. The rear touch pad stays unused. | The corners of the rear touch pad are L2, R2, L3 and R3. R3 has no function yet, as on a PC. |
 | Button pictures from a folder `ui/buttons/vita` | The PlayStation pictures that were there already |
 | A scale of about 1.3 for text | The whole interface grows, to 150 % at first. It is an option on every system, see [Interface size](../ui/README.md#interface-size). |
@@ -86,7 +86,7 @@ The console confirmed it. Means of all seconds in a place without loading, third
 | Hallway | 7.2 ms | 6.0 ms | 3.3, now 2.2 ms | 260, now 109 |
 | Main menu | 6.9 ms | 5.6 ms | 2.3, now 0.9 ms | 175, now 56 |
 
-**Fourth round, not measured on a console yet.** The fourth measurement also had two sample packages as a worst case: Meme Plaza, an open place where Kit and ten others can be in view at once, and the detective outfit, which has 4.5 times as many triangles as Kit's own. With a view over the whole plaza it was too much: 18.6 ms and 53 frames per second, and with the outfit 25 ms and 40 frames. There were only about 85 draw calls. The time went elsewhere:
+**Fourth round.** The fourth measurement also had two sample packages as a worst case: Meme Plaza, an open place where Kit and ten others can be in view at once, and the detective outfit, which has 4.5 times as many triangles as Kit's own. With a view over the whole plaza it was too much: 18.6 ms and 53 frames per second, and with the outfit 25 ms and 40 frames. There were only about 85 draw calls. The time went elsewhere:
 
 | Reason | Change | Count in the plaza, one frame |
 |---|---|---|
@@ -95,9 +95,18 @@ The console confirmed it. Means of all seconds in a place without loading, third
 
 Both help every place with people in it, on every system. In Vita3K, moving and drawing the plaza takes 0.8 instead of 1.1 ms, and the game needs 8.8 instead of 11.1 MB there. The pictures are the same.
 
+The console confirmed it, with the plaza in wide view, 80 draw calls or more:
+
+| | Before | Now |
+|---|---|---|
+| Frames per second | 50.4 | 59.9 |
+| Processor | 19.9 ms | 10.2 ms |
+| of that, bones and points | 4.0 ms | 3.0 ms |
+| of that, drawing the place and the people | 12.9 ms | 4.7 ms |
+
 Reading in 16 blocks of 8 KB instead of 4 of 32 KB was tried as well. It should have been faster, but took 7 % longer in the five places that were entered both times, so the larger blocks are back.
 
-**Fifth round, not measured on a console yet.** The chicken coop was in none of the recordings, but playing showed that it was heavy. The interface was the reason: with 20 eggs it took more than six times as long as in the backyard, and every second frame took twice as long as the others. The 3D picture behind it is cheap.
+**Fifth round, the coop not measured on a console yet.** The chicken coop was in none of the recordings, but playing showed that it was heavy. The interface was the reason: with 20 eggs it took more than six times as long as in the backyard, and every second frame took twice as long as the others. The 3D picture behind it is cheap.
 
 | Reason | Change |
 |---|---|
@@ -119,6 +128,26 @@ The time of the interface for one frame. Only the ratio counts here, a console t
 Opening the coop also made one frame longer, 35 ms in Vita3K: its picture, the eggs, three pictures of buttons and 59 letters were needed all at once. Now the coop is got ready while the backyard loads, behind the black picture. The longest frame when it opens is an ordinary one, and nothing is read. Loading the backyard takes 35 ms longer for that in Vita3K the first time, and 2 ms after that. Other screens can do the same with `ready-in`, see the [interface files](../ui/README.md#behaviour).
 
 The first test also showed dark squares around the pictures of the buttons at an interface size of 100 %. vitaGL makes the smaller versions of a texture wrongly if its width is a multiple of 8 plus 1, and those pictures were 17 and 25 pixels wide. Pictures among letters have no smaller versions any more, and for other textures of such a width the game makes them itself. This error does not show in Vita3K. On the console it is gone.
+
+**Sixth round, not measured on a console yet.** Other games with vitaGL show far more triangles at the same speed. The difference: their graphics chip moves the figures, and here the processor did. It put every point onto its bones, lit it, and copied it, in every frame. About half the time for the plaza went into that. It had been a decision, so that nobody needs `libshacccg.suprx`.
+
+| Reason | Change |
+|---|---|
+| The processor moved and lit every point of a person | The points stay in the memory of the graphics chip, and a shader moves and lights them. The processor only works out the bones. On the Vita this needs `libshacccg.suprx` once, see [vita/README.md](../vita/README.md#playing). Without it, everything goes the old way. |
+| The shadow of each person was cut out of the floor again in every frame | It is kept until the person or the floor moves |
+| Each shadow was a draw call | Shadows that follow each other are one |
+
+| Meme Plaza with the detective outfit, in Vita3K | Before | Now |
+|---|---|---|
+| Bones and points | 0.27 ms | 0.13 ms |
+| Drawing the place and the people | 0.62 ms | 0.41 ms |
+| Draw calls | 60 | 52 |
+
+Only the ratio counts here too. The points take 0.5 MB more memory there. A clip is prepared when it is first shown, which takes 0.2 to 0.7 ms in Vita3K.
+
+**The shades differ a little.** The positions are exact in all 157 skins of the game and the sample packages. The light is not: the processor took the direction of a surface from the triangles as they lie in that moment, and the shader turns directions that were worked out before. They are 1.2 degrees off on average. A fold of a long skirt can look darker or lighter while somebody walks. This is the same on a PC, where the shader is used as well.
+
+**What could not be tested here:** Sony's compiler itself. In Vita3K, a stand-in took the place of the compiled shader. It showed that the points, the bones and the lists arrive as they should.
 
 ### The blur behind the title
 

@@ -1,9 +1,11 @@
 /* The part of OpenGL that src/gfx.c uses, for the PS Vita.
 
-   The Vita has no shader compiler of its own. Sony's is a separate file, libshacccg.suprx, which every player would have to get out of a console first.
-   This file does without it: it draws with three shaders that are compiled already (../shaders), and those can only move a corner by a matrix and
+   The Vita has no shader compiler of its own. Sony's is a separate file, libshacccg.suprx, which players have to get out of their console first. Places and the
+   interface do without it: they are drawn with three shaders that are compiled already (../shaders), and those can only move a corner by a matrix and
    multiply a texture by a colour. What the shaders of gfx.c do beyond that happens here: the light is worked out for each corner by the processor, and a
    tint or a blur is drawn in several passes. Everything else goes on to vitaGL as it is.
+   People and animals are too much work for the processor: every point moves with several bones and needs its light anew in each frame. For them there is a
+   fourth shader, see compile.c. If the console has no compiler, gfx.c is told so and brings their points like those of a place.
 
    FXAA is not here. start.c switches anti-aliasing off, and the options do not offer it. */
 #include "gfx.h"
@@ -22,38 +24,55 @@ SHADER(CUT_OUT, "textured_alpha_none_f") /* the same, but it leaves out what is 
 #embed "../shaders/textured_alpha_none_f.gxp"
 };
 
-typedef struct { GLuint id; GLint matrix; } Program;
-static Program paint, cut_out;
-enum { POS, COL, TEX }; /* what a corner consists of, in the order of the shader */
+typedef struct { GLuint id; GLint matrix, bones, light, dif, amb; u32 has; } Program; /* from "bones" on only for skins; has: which bones it got last */
+static Program paint, cut_out, skin_paint, skin_cut_out;
+enum { POS, COL, TEX, SKIN_AT }; /* what a corner consists of, in the order of the shader. Those of a skin come after these, so both can stay where they are. */
+static const char *const CORNER[] = { "in_pos", "in_col", "in_tex" }, *const SKIN_CORNER[] = { "in_at0", "in_at1", "in_at2", "in_at3", "in_n0", "in_n1", "in_n2", "in_n3", "in_bone", "in_tex" };
 
-static Program link_program(const u8 *fragment, GLsizei n) {
+static Program link_program(const void *vertex, int nv, const u8 *fragment, int nf, int first, const char *const *part, int parts) {
     const GLuint v = glCreateShader(GL_VERTEX_SHADER), f = glCreateShader(GL_FRAGMENT_SHADER); Program p = { glCreateProgram() };
-    vglShaderGxpBinary(1, &v, MOVE, sizeof MOVE); vglShaderGxpBinary(1, &f, fragment, n); glAttachShader(p.id, v); glAttachShader(p.id, f);
-    glBindAttribLocation(p.id, POS, "in_pos"); glBindAttribLocation(p.id, COL, "in_col"); glBindAttribLocation(p.id, TEX, "in_tex");
-    glLinkProgram(p.id); p.matrix = glGetUniformLocation(p.id, "mvp_matrix"); return p;
+    vglShaderGxpBinary(1, &v, vertex, nv); vglShaderGxpBinary(1, &f, fragment, nf); glAttachShader(p.id, v); glAttachShader(p.id, f);
+    for (int i = 0; i < parts; i++) glBindAttribLocation(p.id, (GLuint)(first + i), part[i]);
+    glLinkProgram(p.id);
+#define U(name, in) p.name = glGetUniformLocation(p.id, in)
+    U(matrix, "mvp_matrix"); if (part == SKIN_CORNER) { U(bones, "bones"); U(light, "light"); U(dif, "dif"); U(amb, "amb"); }
+#undef U
+    return p;
+}
+static const char *no_skins; /* why not */
+static void make_skins(void) {
+    int n; void *gxp = skin_shader(&n, &no_skins); if (!gxp) return;
+    static const char *const VALUES[] = { "mvp_matrix", "bones", "light", "dif", "amb" }; bool all = true;
+    for (int i = 0; i < COUNT(SKIN_CORNER); i++) all &= sceGxmProgramFindParameterByName(gxp, SKIN_CORNER[i]) != NULL;
+    for (int i = 0; i < COUNT(VALUES); i++) all &= sceGxmProgramFindParameterByName(gxp, VALUES[i]) != NULL;
+    if (all) { skin_paint = link_program(gxp, n, PAINT, sizeof PAINT, SKIN_AT, SKIN_CORNER, COUNT(SKIN_CORNER)); skin_cut_out = link_program(gxp, n, CUT_OUT, sizeof CUT_OUT, SKIN_AT, SKIN_CORNER, COUNT(SKIN_CORNER)); }
+    else no_skins = "the compiled shader lacks a part";
+    free(gxp);
 }
 
 /* ---- the programs of gfx.c and their values ---- */
 
 /* gfx.c hands over GLSL. Here it only shows which program is meant: each of these names is in one of the sources. */
-typedef enum { UNKNOWN, SCENE, FLAT, BLUR } Kind;
-static const struct { const char *name; Kind kind; } MARKS[] = { { "uOver", SCENE }, { "uAtlas", FLAT }, { "uSigma", BLUR } };
+typedef enum { UNKNOWN, SCENE, FLAT, BLUR, SKIN } Kind;
+static const struct { const char *name; Kind kind; } MARKS[] = { { "uOver", SCENE }, { "uAtlas", FLAT }, { "uSigma", BLUR }, { "uBones", SKIN } };
 static Kind shader_kind[32], program_kind[16], in_use; static GLuint nshader, nprogram;
 
 static GLuint create_shader(GLenum type) { (void)type; return nshader + 1 < COUNT(shader_kind) ? ++nshader : 0; }
 static void shader_source(GLuint s, GLsizei n, const GLchar *const *src, const GLint *len) {
     (void)n; (void)len; for (int i = 0; i < COUNT(MARKS); i++) if (strstr(*src, MARKS[i].name)) shader_kind[s] = MARKS[i].kind;
 }
-static void compile_shader(GLuint s) { (void)s; }
+static void compile_shader(GLuint s) { if (shader_kind[s] == SKIN) make_skins(); }
 static GLuint create_program(void) { return nprogram + 1 < COUNT(program_kind) ? ++nprogram : 0; }
-static void attach_shader(GLuint p, GLuint s) { if (shader_kind[s]) program_kind[p] = shader_kind[s]; }
+static void attach_shader(GLuint p, GLuint s) { if (shader_kind[s] && program_kind[p] != SKIN) program_kind[p] = shader_kind[s]; }
 static void link_nothing(GLuint p) { (void)p; }
 static void it_worked(GLuint o, GLenum what, GLint *v) { (void)o; (void)what; *v = 1; }
+static void compiled(GLuint s, GLenum what, GLint *v) { (void)what; *v = shader_kind[s] != SKIN || skin_paint.id; }
+static void compile_log(GLuint s, GLsizei cap, GLsizei *n, GLchar *log) { (void)s; if (n) *n = 0; snprintf(log, (size_t)cap, "%s", no_skins ? no_skins : ""); }
 static void no_log(GLuint o, GLsizei cap, GLsizei *n, GLchar *log) { (void)o; if (n) *n = 0; if (cap) *log = 0; }
 static void bind_attribute(GLuint p, GLuint i, const GLchar *name) { (void)p; (void)i; (void)name; }
 static void use_program(GLuint p) { in_use = program_kind[p]; }
 
-#define VALUES(X) X(uVP) X(uW) X(uL) X(uDif) X(uAmb) X(uMode) X(uOver) X(uCut) X(uAlpha) X(uScreen) X(uStep) X(uSigma)
+#define VALUES(X) X(uVP) X(uW) X(uL) X(uDif) X(uAmb) X(uMode) X(uOver) X(uCut) X(uAlpha) X(uScreen) X(uStep) X(uSigma) X(uBones)
 #define X(name) name,
 enum { VALUES(X) NVALUES };
 #undef X
@@ -71,6 +90,8 @@ static void set_1f(GLint i, GLfloat a) { set(i, 1, (float[]){ a }); }
 static void set_2f(GLint i, GLfloat a, GLfloat b) { set(i, 2, (float[]){ a, b }); }
 static void set_3f(GLint i, GLfloat a, GLfloat b, GLfloat c) { set(i, 3, (float[]){ a, b, c }); }
 static void set_4f(GLint i, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { set(i, 4, (float[]){ a, b, c, d }); }
+static const float *bones; static int nrows; static u32 which_bones; /* gfx.c leaves them alone until it has drawn everything */
+static void set_4fv(GLint i, GLsizei n, const GLfloat *v) { (void)i; bones = v; nrows = n; which_bones++; }
 static void set_matrix(GLint i, GLsizei n, GLboolean turned, const GLfloat *m) { (void)n; (void)turned; set(i, 16, m); }
 
 /* ---- corners ---- */
@@ -78,24 +99,26 @@ static void set_matrix(GLint i, GLsizei n, GLboolean turned, const GLfloat *m) {
 /* A buffer that stays (a model) goes to the graphics chip once, with the colours that its corners bring. Most of a place is drawn like that, without any work
    for the processor. What the light needs stays here: the normals, the same colours again, and room for those that come out.
    A buffer for one frame is only remembered. gfx.c leaves the data alone until it has drawn it.
-   An index list, which people and animals have, always stays, and the chip reads it from there. */
+   An index list, which people and animals have, always stays, and the chip reads it from there. So do SkinVerts: gfx.c sends them to a place of their own. */
 typedef struct { float x, y, z, u, v; } Place;
 typedef struct { Place p; u8 c[4]; } Corner;
 typedef struct { GLuint gl; s16 (*normal)[4]; u8 (*own)[4], (*lit)[4]; const void *data; bool used; } Buf; /* own and lit are in the same block as normal */
+enum { COPY_WRITE_BUFFER = 0x8f37 }; /* vitaGL does not know it */
 static Buf *bufs; static int nbuf; static Buf *bound; static GLuint bound_index;
-static const void *streams; /* where the chip gets its corners at the moment, see attributes() */
+static const void *streams, *skin_streams; /* where the chip gets its corners at the moment, see attributes(), and those of skins */
 
 static void gen_buffers(GLsizei n, GLuint *id) {
-    streams = NULL;
+    streams = skin_streams = NULL;
     while (n--) {
         int i = 0; while (i < nbuf && bufs[i].used) i++;
         if (i == nbuf) { const ptrdiff_t at = bound ? bound - bufs : -1; bufs = realloc(bufs, sizeof *bufs * (size_t)++nbuf); if (at >= 0) bound = bufs + at; }
         bufs[i] = (Buf){ .used = true }; *id++ = (GLuint)i + 1;
     }
 }
-static void delete_buffers(GLsizei n, const GLuint *id) { streams = NULL; for (; n--; id++) if (*id) { Buf *b = &bufs[*id - 1]; if (b->gl) glDeleteBuffers(1, &b->gl); free(b->normal); *b = (Buf){ 0 }; if (bound == b) bound = NULL; } }
+static void delete_buffers(GLsizei n, const GLuint *id) { streams = skin_streams = NULL; for (; n--; id++) if (*id) { Buf *b = &bufs[*id - 1]; if (b->gl) glDeleteBuffers(1, &b->gl); free(b->normal); *b = (Buf){ 0 }; if (bound == b) bound = NULL; } }
 static void bind_buffer(GLenum target, GLuint id) { if (target == GL_ELEMENT_ARRAY_BUFFER) bound_index = id; else bound = id ? &bufs[id - 1] : NULL; }
 static void buffer_data(GLenum target, GLsizeiptr size, const void *data, GLenum usage) {
+    if (target == COPY_WRITE_BUFFER) { if (!bound->gl) glGenBuffers(1, &bound->gl); glBindBuffer(GL_ARRAY_BUFFER, bound->gl); glBufferData(GL_ARRAY_BUFFER, size, data, usage); glBindBuffer(GL_ARRAY_BUFFER, 0); return; }
     if (target == GL_ELEMENT_ARRAY_BUFFER) { GLuint *gl = &bufs[bound_index - 1].gl; if (!*gl) glGenBuffers(1, gl); glBindBuffer(target, *gl); glBufferData(target, size, data, usage); return; }
     if (usage != GL_STATIC_DRAW) { bound->data = data; return; }
     const Vert *v = data; const int n = (int)((size_t)size / sizeof *v), room = n + 8; Corner *p = malloc(sizeof *p * (size_t)(n + 1)); /* + 8: light_static() works on 8 at once */
@@ -180,11 +203,24 @@ static int attributes(const Buf *b, bool own, int first) {
     glBindBuffer(GL_ARRAY_BUFFER, 0); if (!stays) glVertexAttribPointer(COL, 4, GL_UNSIGNED_BYTE, GL_TRUE, 4, b->lit + first);
     return stays ? first : 0;
 }
+/* The same for the points of a skin. The numbers in their index list count from the first point of the model. */
+static void skin_attributes(const Buf *b) {
+    if (skin_streams == b) return;
+    skin_streams = b; glBindBuffer(GL_ARRAY_BUFFER, b->gl); const SkinVert *at = NULL; const GLsizei step = sizeof *at;
+    for (GLuint i = 0; i < SKIN_HOLDS; i++) { glVertexAttribPointer(SKIN_AT + i, 4, GL_FLOAT, GL_FALSE, step, &at->at[i]); glVertexAttribPointer(SKIN_AT + SKIN_HOLDS + i, 4, GL_SHORT, GL_TRUE, step, at->n[i]); }
+    glVertexAttribPointer(SKIN_AT + 8, 4, GL_UNSIGNED_BYTE, GL_TRUE, step, at->bone); glVertexAttribPointer(SKIN_AT + 9, 2, GL_FLOAT, GL_FALSE, step, &at->u);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+static struct { float light[4], dif[4], amb[4]; } shade; /* of a skin. dif[3]: no more light than that; amb[3]: how opaque it is */
 static GLsizei elements; static const void *element; /* how many numbers of the index list the drawing takes, and from where; 0: it goes without one */
 /* These shaders want the matrix by rows, and gfx.c has it by columns. */
-static void draw(const Program *p, const float matrix[16], GLenum mode, int first, int n) {
+static void draw(Program *p, const float matrix[16], GLenum mode, int first, int n) {
     float rows[16]; for (int i = 0; i < 16; i++) rows[i] = matrix[i % 4 * 4 + i / 4];
     glUseProgram(p->id); glUniformMatrix4fv(p->matrix, 1, GL_FALSE, rows);
+    if (p == &skin_paint || p == &skin_cut_out) {
+        if (p->has != which_bones) { p->has = which_bones; glUniform4fv(p->bones, nrows, bones); }
+        glUniform4fv(p->light, 1, shade.light); glUniform4fv(p->dif, 1, shade.dif); glUniform4fv(p->amb, 1, shade.amb);
+    }
     if (elements) { glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, bufs[bound_index - 1].gl); glDrawRangeElements(mode, 0, (GLuint)n - 1, elements, GL_UNSIGNED_SHORT, element); } else glDrawArrays(mode, first, n);
     measure_drawn();
 }
@@ -222,29 +258,38 @@ static void light_moving(const Light *k, const Vert *from, Corner *to, int n) {
     }
 }
 
-/* The program for scenes. uMode 1: the corners bring their colours, 0: the light gives them. uOver tints everything. */
-static void draw_scene(GLenum mode, int first, int n) {
+/* What is drawn next has one colour. Returns the number of the first corner. */
+typedef struct { const Buf *b; u8 *to; int step, first, n; bool skin; } Drawn;
+static int one_tone(const Drawn *d, const float rgb[3], float a) {
+    if (d->skin) { for (int i = 0; i < 3; i++) { shade.dif[i] = 0; shade.amb[i] = rgb[i]; } shade.dif[3] = 1; shade.amb[3] = a; return 0; }
+    one_colour(d->to, d->step, d->n, rgb, a); return attributes(d->b, false, d->first);
+}
+/* The programs for scenes and skins. uMode 1: the corners bring their colours, 0: the light gives them. uOver tints everything. */
+static void draw_scene(GLenum mode, int first, int n, bool skin) {
     const Buf *b = bound->gl ? bound : NULL; const Vert *vert = b ? NULL : (const Vert *)bound->data + first; const float *l = value[uL], *dif = value[uDif], *amb = value[uAmb], *over = value[uOver];
     const float alpha = value[uAlpha][0], cut = value[uCut][0], own = 1 - over[3]; const bool lit = value[uMode][0] == 0, as_is = b && !lit && own == 1 && alpha == 1;
+    Program *const solid = skin ? &skin_paint : &paint, *const holes = skin ? &skin_cut_out : &cut_out;
     if (!b) { room(n); for (int i = 0; i < n; i++) corners[i].p = (Place){ vert[i].p.x, vert[i].p.y, vert[i].p.z, vert[i].u, vert[i].v }; }
-    const int step = b ? 4 : sizeof(Corner); u8 *to = b ? b->lit[first] : corners->c;
-    if (lit) {
+    const int step = b ? 4 : sizeof(Corner); u8 *to = skin ? NULL : b ? b->lit[first] : corners->c; const Drawn all = { b, to, step, first, n, skin };
+    if (skin) { for (int i = 0; i < 3; i++) { shade.light[i] = l[i]; shade.dif[i] = dif[i] * own; shade.amb[i] = amb[i] * own; } shade.dif[3] = own; shade.amb[3] = alpha; }
+    else if (lit) {
         const float k = own * 255, unit = b ? 1.f / 32767 : 1; const Light with = { V3(l[0] * unit, l[1] * unit, l[2] * unit), V3(dif[0] * k, dif[1] * k, dif[2] * k), V3(amb[0] * k + 0.5f, amb[1] * k + 0.5f, amb[2] * k + 0.5f), k + 0.5f, byte(alpha) };
         if (b) light_static(&with, b->normal + first, b->lit + first, n); else light_moving(&with, vert, corners, n);
     } else if (!as_is) for (int i = 0; i < n; i++) { const u8 *s = b ? b->own[first + i] : vert[i].c; u8 *c = to + i * step; for (int j = 0; j < 3; j++) c[j] = (u8)((float)s[j] * own + 0.5f); c[3] = (u8)((float)s[3] * alpha + 0.5f); }
     static m44 matrix; static float was[32]; float is[32]; memcpy(is, value[uVP], sizeof(m44)); memcpy(is + 16, value[uW], sizeof(m44));
     if (memcmp(was, is, sizeof is)) { memcpy(was, is, sizeof is); matrix = m44_mul((const m44 *)is, (const m44 *)(is + 16)); }
 
-    int at = attributes(b, as_is, first); const u8 look = LOOK(texture);
-    if (cut >= 0.1f) draw(look & HOLES ? &cut_out : &paint, matrix.m, mode, at, n); /* solid things. Without holes the chip can sort them before it paints. */
+    if (skin) skin_attributes(b);
+    int at = skin ? 0 : attributes(b, as_is, first); const u8 look = LOOK(texture);
+    if (cut >= 0.1f) draw(look & HOLES ? holes : solid, matrix.m, mode, at, n); /* solid things. Without holes the chip can sort them before it paints. */
     else if (cut > 0 && look & CLEAR) { /* translucent, with parts that are not there: those must not hide anything. First the picture, then the depth of what is opaque enough. */
-        glDepthMask(GL_FALSE); draw(&paint, matrix.m, mode, at, n);
-        if (depth_kept) { glDepthMask(GL_TRUE); one_colour(to, step, n, (float[]){ 1, 1, 1 }, 1); at = attributes(b, false, first); glBlendFunc(GL_ZERO, GL_ONE); draw(&cut_out, matrix.m, mode, at, n); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
-    } else draw(&paint, matrix.m, mode, at, n);
+        glDepthMask(GL_FALSE); draw(solid, matrix.m, mode, at, n);
+        if (depth_kept) { glDepthMask(GL_TRUE); at = one_tone(&all, (float[]){ 1, 1, 1 }, 1); glBlendFunc(GL_ZERO, GL_ONE); draw(holes, matrix.m, mode, at, n); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
+    } else draw(solid, matrix.m, mode, at, n);
     if (over[3] > 0) { /* the tint is added where the pixels of this very thing are in front */
-        const bool blended = cut < 0.1f; one_colour(to, step, n, over, over[3] * alpha); at = attributes(b, false, first);
+        const bool blended = cut < 0.1f; at = one_tone(&all, over, over[3] * alpha);
         glBindTexture(GL_TEXTURE_2D, white); glDepthFunc(GL_EQUAL); if (!blended) glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-        draw(&paint, matrix.m, mode, at, n);
+        draw(solid, matrix.m, mode, at, n);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); if (!blended) glDisable(GL_BLEND); glDepthFunc(GL_LEQUAL); glBindTexture(GL_TEXTURE_2D, texture);
     }
 }
@@ -274,11 +319,11 @@ static void draw_blur(GLenum mode, int first, int n) {
 }
 static void draw_arrays(GLenum mode, GLint first, GLsizei n) {
     if (n < 1) return;
-    switch (in_use) { case SCENE: draw_scene(mode, first, n); break; case FLAT: draw_flat(mode, first, n); break; case BLUR: draw_blur(mode, first, n); break; default: break; }
+    switch (in_use) { case SCENE: draw_scene(mode, first, n, false); break; case FLAT: draw_flat(mode, first, n); break; case BLUR: draw_blur(mode, first, n); break; default: break; }
 }
-static void draw_elements(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *at, GLint base) { /* the n points from "base" on; only scenes draw like this */
-    (void)start; (void)type; if (count < 1 || in_use != SCENE) return;
-    elements = count; element = at; draw_scene(mode, base, (int)end + 1); elements = 0;
+static void draw_elements(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *at, GLint base) { /* the n points from "base" on; only scenes and skins draw like this */
+    (void)start; (void)type; if (count < 1 || (in_use != SCENE && in_use != SKIN)) return;
+    elements = count; element = at; draw_scene(mode, base, (int)end + 1, in_use == SKIN); elements = 0;
 }
 
 /* ---- the rest ---- */
@@ -296,9 +341,9 @@ static void read_pixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, G
 }
 
 static const struct { const char *name; void *f; } FUNCTIONS[] = {
-    { "glCreateShader", create_shader }, { "glShaderSource", shader_source }, { "glCompileShader", compile_shader }, { "glGetShaderiv", it_worked }, { "glGetShaderInfoLog", no_log }, { "glCreateProgram", create_program },
+    { "glCreateShader", create_shader }, { "glShaderSource", shader_source }, { "glCompileShader", compile_shader }, { "glGetShaderiv", compiled }, { "glGetShaderInfoLog", compile_log }, { "glCreateProgram", create_program },
     { "glAttachShader", attach_shader }, { "glLinkProgram", link_nothing }, { "glGetProgramiv", it_worked }, { "glGetProgramInfoLog", no_log }, { "glUseProgram", use_program }, { "glBindAttribLocation", bind_attribute },
-    { "glGetUniformLocation", value_place }, { "glUniform1i", set_1i }, { "glUniform1f", set_1f }, { "glUniform2f", set_2f }, { "glUniform3f", set_3f }, { "glUniform4f", set_4f }, { "glUniformMatrix4fv", set_matrix },
+    { "glGetUniformLocation", value_place }, { "glUniform1i", set_1i }, { "glUniform1f", set_1f }, { "glUniform2f", set_2f }, { "glUniform3f", set_3f }, { "glUniform4f", set_4f }, { "glUniform4fv", set_4fv }, { "glUniformMatrix4fv", set_matrix },
     { "glGenBuffers", gen_buffers }, { "glDeleteBuffers", delete_buffers }, { "glBindBuffer", bind_buffer }, { "glBufferData", buffer_data }, { "glBufferSubData", glBufferSubData }, { "glGenVertexArrays", gen_arrays }, { "glBindVertexArray", bind_array },
     { "glEnableVertexAttribArray", attribute_switch }, { "glDisableVertexAttribArray", attribute_switch }, { "glVertexAttribPointer", attribute_place }, { "glDrawArrays", draw_arrays }, { "glDrawRangeElementsBaseVertex", draw_elements },
     { "glBindTexture", bind_texture }, { "glTexImage2D", tex_image }, { "glTexSubImage2D", tex_part }, { "glGenerateMipmap", generate_mipmap }, { "glDepthMask", depth_mask }, { "glEnable", enable }, { "glDisable", disable }, { "glReadPixels", read_pixels },
@@ -315,7 +360,7 @@ void *gl_function(const char *name) {
     wf_log("vita: there is no %s", name); return NULL;
 }
 void gl_start(void) {
-    paint = link_program(PAINT, sizeof PAINT); cut_out = link_program(CUT_OUT, sizeof CUT_OUT);
-    glEnableVertexAttribArray(POS); glEnableVertexAttribArray(COL); glEnableVertexAttribArray(TEX);
+    paint = link_program(MOVE, sizeof MOVE, PAINT, sizeof PAINT, POS, CORNER, COUNT(CORNER)); cut_out = link_program(MOVE, sizeof MOVE, CUT_OUT, sizeof CUT_OUT, POS, CORNER, COUNT(CORNER));
+    for (GLuint i = 0; i < SKIN_AT + COUNT(SKIN_CORNER); i++) glEnableVertexAttribArray(i);
     glGenTextures(1, &white); glBindTexture(GL_TEXTURE_2D, white); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, (u8[]){ 255, 255, 255, 255 });
 }

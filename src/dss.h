@@ -11,6 +11,10 @@ typedef struct { v3 lo, hi; } Bounds;                          /* around every B
 enum { BOX_CORNERS = 24 };
 typedef struct { int bone, first, count; v3 mid, half; } SkinBone; /* mid, half: the box around what it holds, in its own space */
 typedef struct { int vert; v3 p; float w; } SkinRec;           /* p already includes weight * scale */
+/* A point of a skin for the graphics chip, which moves it by itself. It hangs on up to SKIN_HOLDS bones: at[] has its place in the space of each, times the
+   weight, and the weight. n[]: what the bone adds to its normal, up to 32767. */
+enum { SKIN_BONES = 40, SKIN_HOLDS = 4 };
+typedef struct { struct { v3 p; float w; } at[SKIN_HOLDS]; s16 n[SKIN_HOLDS][4]; float u, v; u8 bone[SKIN_HOLDS]; } SkinVert;
 
 typedef struct {
     u8 type;
@@ -30,6 +34,7 @@ typedef struct {
     /* 0x74. A corner of a triangle is a skin vertex with a place in the texture. Corners that have both in common are one point, so that it is moved and
        lit once: people have three times as many corners as points. index: the point of each corner, counted from the first of its group. */
     int nbone; SkinBone *bones; SkinRec *recs; int nskin, ncorner; u16 *corner, *index, *point; /* corner, point: their skin vertex */
+    int chip;                                /* belongs to gfx.c: its first point among the SkinVerts of the model, counted from 1; 0: the processor moves it */
     int nitem, *item; float mfps, mofs;      /* 0x75, 0x90, 0x94 */
     u16 colour; u32 difamb; const char *tex; int texid; /* 0x91-0x93; texid belongs to gfx.c */
     float proj[16];                          /* 0xA0 */
@@ -40,7 +45,7 @@ typedef struct Model {
     char dir[96], file[96];
     int n; Node *nodes;                      /* index 0 unused, 1 is the root */
     int nrender, *render;                    /* 0x12 nodes in draw order */
-    u32 vbo, ibo; int nstatic, nindex;       /* static vertices and the index lists of skins, uploaded by gfx.c */
+    u32 vbo, ibo, sbo; int nstatic, nindex, nchip; /* static vertices, the index lists of skins and their SkinVerts, uploaded by gfx.c */
     u8 *arena; size_t bytes;
     int users;                               /* scenes that show this model */
     bool has_mesh;
@@ -80,6 +85,9 @@ bool scene_bounds(const Scene *s, v3 *lo, v3 *hi);
 void scene_skin(const Scene *s, const Node *mesh, v3 *pos, v3 *nrm);
 void scene_skin_box(const Scene *s, v3 *lo, v3 *hi); /* makes the box larger until all skinned meshes are in it */
 bool dss_same_skin(const Node *a, const Node *b);
+bool dss_same_points(const Node *a, const Node *b); /* two such skins whose points also hang on the same bones in the same places */
+bool dss_chip_skin(const Node *mesh);               /* whether SkinVerts can hold it: not too many bones, in all and for each point */
+void scene_skin_points(Scene *s, const Node *mesh, SkinVert *out); /* changes the pose of s */
 
 /* Material of a group: resolves composites and animated materials. */
 const Node *dss_material(const Model *m, int mat, int index, double time);

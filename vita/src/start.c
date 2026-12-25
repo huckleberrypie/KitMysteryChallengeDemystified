@@ -24,7 +24,7 @@ static int more_options(char **v, int n, int max) {
 
 int main(void) {
     scePowerSetArmClockFrequency(444); scePowerSetBusClockFrequency(222); scePowerSetGpuClockFrequency(222); scePowerSetGpuXbarClockFrequency(166);
-    static const char *const folders[] = { "ux0:data", "ux0:data/kit-mystery", ROOT "gamedata", ROOT "mods", ROOT "saves" }; for (int i = 0; i < COUNT(folders); i++) sceIoMkdir(folders[i], 0777);
+    static const char *const folders[] = { "ux0:data", "ux0:data/kit-mystery", ROOT "gamedata", ROOT "mods", ROOT "saves", ROOT "shaders" }; for (int i = 0; i < COUNT(folders); i++) sceIoMkdir(folders[i], 0777);
     if (!freopen(ROOT "log.txt", "w", stderr)) return 1;
 
     /* One screen of one size, touched with a finger, and buttons. The interface leaves out the rest. */

@@ -178,9 +178,9 @@ There is no limit for the total size of models and textures. The client releases
 | Kit with 3,500 triangles instead of 350 | 0.42 ms | About the limit, for one person |
 | Kit with 14,000 triangles | 19 MB more, 1.8 ms | Too slow |
 
-The triangles were multiplied while loading. A real model file of this size has not been tried.
+The triangles were multiplied while loading. A real model file of this size has not been tried. The two lines for Kit are from the time when the processor moved every point of a person. The graphics chip does that now, so they are too strict, but they have not been measured again.
 
-- **Rooms can be detailed, people less so.** The processor moves every point of a person in each frame. The points of a room stay on the graphics card.
+- **Give people at most 40 bones, and four for each vertex.** Then the graphics chip moves them, see [making-characters.md](making-characters.md#fast-on-every-system). Otherwise the processor moves every point in each frame.
 - **Each clip of a person contains the whole mesh.** Memory grows with triangles times clips.
 - **Split detailed objects into several meshes.** The 1,024 positions are spread over the size of one mesh. In a mesh 10 units wide, points lie on a grid of about 0.01 units.
 - **Give detailed objects a simple solid shape.** Put `-` in front of the detailed mesh and add a plain one with `?`. Walking tests every triangle of a solid mesh nearby.

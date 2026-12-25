@@ -1,0 +1,43 @@
+// People and animals: VS_SKIN of src/gfx.c for the PS Vita. This one is compiled on the console, see ../src/compile.c.
+// A point hangs on up to four bones. in_at0 to in_at3: its place in the space of each, times the weight, and the weight.
+// in_n0 to in_n3: what each of them adds to its normal.
+// bones: three rows of the matrix for each bone. dif.w: the most light there can be, amb.w: how opaque everything is.
+void main(
+	float4 in_at0,
+	float4 in_at1,
+	float4 in_at2,
+	float4 in_at3,
+	float4 in_n0,
+	float4 in_n1,
+	float4 in_n2,
+	float4 in_n3,
+	float4 in_bone,
+	float2 in_tex,
+	uniform float4x4 mvp_matrix,
+	uniform float4 bones[120],
+	uniform float4 light,
+	uniform float4 dif,
+	uniform float4 amb,
+	out float4 out_pos : POSITION,
+	out float4 out_col : COLOR,
+	out float2 out_tex : TEXCOORD0)
+{
+	int4 b = int4(in_bone * 255.0f + 0.5f) * 3;
+	float3 p, n;
+	float4 r0, r1, r2, r3;
+
+	r0 = bones[b.x]; r1 = bones[b.y]; r2 = bones[b.z]; r3 = bones[b.w];
+	p.x = dot(r0, in_at0) + dot(r1, in_at1) + dot(r2, in_at2) + dot(r3, in_at3);
+	n.x = dot(r0.xyz, in_n0.xyz) + dot(r1.xyz, in_n1.xyz) + dot(r2.xyz, in_n2.xyz) + dot(r3.xyz, in_n3.xyz);
+	r0 = bones[b.x + 1]; r1 = bones[b.y + 1]; r2 = bones[b.z + 1]; r3 = bones[b.w + 1];
+	p.y = dot(r0, in_at0) + dot(r1, in_at1) + dot(r2, in_at2) + dot(r3, in_at3);
+	n.y = dot(r0.xyz, in_n0.xyz) + dot(r1.xyz, in_n1.xyz) + dot(r2.xyz, in_n2.xyz) + dot(r3.xyz, in_n3.xyz);
+	r0 = bones[b.x + 2]; r1 = bones[b.y + 2]; r2 = bones[b.z + 2]; r3 = bones[b.w + 2];
+	p.z = dot(r0, in_at0) + dot(r1, in_at1) + dot(r2, in_at2) + dot(r3, in_at3);
+	n.z = dot(r0.xyz, in_n0.xyz) + dot(r1.xyz, in_n1.xyz) + dot(r2.xyz, in_n2.xyz) + dot(r3.xyz, in_n3.xyz);
+
+	float f = max(dot(n, light.xyz), 0.0f) / max(length(n), 0.000001f);
+	out_pos = mul(mvp_matrix, float4(p, 1.0f));
+	out_col = float4(min(dif.xyz * f + amb.xyz, dif.www), amb.w);
+	out_tex = in_tex;
+}

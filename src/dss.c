@@ -461,6 +461,44 @@ bool dss_same_skin(const Node *a, const Node *b) {
     return a->type == 0x74 && b->type == 0x74 && a->ncorner == b->ncorner && a->nskin == b->nskin
         && !memcmp(a->corner, b->corner, sizeof(u16) * (size_t)a->ncorner);
 }
+/* The clips of a character are files of their own, with their own rounding. */
+bool dss_same_points(const Node *a, const Node *b) {
+    if (!dss_same_skin(a, b) || a->nbone != b->nbone) return false;
+    for (int i = 0, k = 0; i < a->nbone; i++) {
+        if (a->bones[i].count != b->bones[i].count) return false;
+        for (const int end = k + a->bones[i].count; k < end; k++) { const v3 e = sub(a->recs[k].p, b->recs[k].p); if (a->recs[k].vert != b->recs[k].vert || dot(e, e) > 0.005f * 0.005f) return false; }
+    }
+    return true;
+}
+/* Which bones hold a point: "holds" gets their number, and "of" the bones. A bone can have several records for the same point. */
+static bool skin_holds(const Node *n, u8 *holds, u8 (*of)[SKIN_HOLDS]) {
+    if (n->nbone > SKIN_BONES) return false;
+    for (int b = 0; b < n->nbone; b++) for (int i = n->bones[b].first; i < n->bones[b].first + n->bones[b].count; i++) {
+        const int v = n->recs[i].vert; int k = 0; while (k < holds[v] && of[v][k] != b) k++;
+        if (k == SKIN_HOLDS) return false;
+        if (k == holds[v]) of[v][holds[v]++] = (u8)b;
+    }
+    return true;
+}
+bool dss_chip_skin(const Node *n) { u8 *t = calloc((size_t)n->nskin + 1, 1 + SKIN_HOLDS); const bool fits = skin_holds(n, t, (u8 (*)[SKIN_HOLDS])(t + n->nskin)); free(t); return fits; }
+/* The processor works out the normals anew in every pose. On the chip they go along with the bones: each bone adds the normal as it is in its own space, times
+   its weight. A skirt between two legs bends more than that, so this is the mean of what it is in POSES moments of the clip. */
+void scene_skin_points(Scene *s, const Node *n, SkinVert *out) {
+    enum { POSES = 4 }; const float length = dss_length(s->model); const size_t all = (size_t)n->nskin + 1;
+    SkinVert *at = calloc(all, sizeof *at); u8 *t = calloc(all, 1 + SKIN_HOLDS), (*of)[SKIN_HOLDS] = (u8 (*)[SKIN_HOLDS])(t + n->nskin); v3 *p = malloc(sizeof *p * 2 * all), *q = p + all, (*sum)[SKIN_HOLDS] = calloc(all, sizeof *sum);
+    skin_holds(n, t, of);
+    for (int b = 0; b < n->nbone; b++) for (int i = n->bones[b].first; i < n->bones[b].first + n->bones[b].count; i++) {
+        const SkinRec *r = &n->recs[i]; int k = 0; while (of[r->vert][k] != b || k >= t[r->vert]) k++;
+        SkinVert *v = &at[r->vert]; v->bone[k] = (u8)b; v->at[k].p = add(v->at[k].p, r->p); v->at[k].w += r->w;
+    }
+    for (int j = 0; j < POSES; j++) {
+        m34 back[SKIN_BONES]; scene_eval(s, length * (float)j / POSES); scene_skin(s, n, p, q); for (int b = 0; b < n->nbone; b++) back[b] = m_inv(&s->world[n->bones[b].bone]);
+        for (int i = 0; i < n->nskin; i++) for (int k = 0; k < t[i]; k++) sum[i][k] = add(sum[i][k], norm(m_dir(&back[at[i].bone[k]], q[i])));
+    }
+    for (int i = 0; i < n->nskin; i++) for (int k = 0; k < t[i]; k++) { const v3 m = mul(norm(sum[i][k]), 32767 * clampf(at[i].at[k].w, 0, 1)); at[i].n[k][0] = (s16)m.x; at[i].n[k][1] = (s16)m.y; at[i].n[k][2] = (s16)m.z; }
+    for (int i = 0; i < n->nvert; i++) { out[i] = at[n->point[i]]; out[i].u = n->verts[i].u; out[i].v = n->verts[i].v; }
+    free(at); free(t); free(p); free(sum);
+}
 
 const Node *dss_material(const Model *m, int mat, int index, double time) {
     for (int guard = 0; guard < 16; guard++) {

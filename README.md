@@ -195,6 +195,7 @@ The icons are `ui/kit-mystery.png`, `ui/kit-extract.png` and `ui/kit-dstex.png`,
 | `--size WxH` | Size of the window for this run. The size in the options stays as it is. |
 | `--ui-scale N` | Size of the interface in percent for this run, from 100. The size in the options stays as it is. |
 | `--profiler WHERE` | Show where the time of a frame goes: `screen`, `file` or `both`, see [Profiler](#profiler). |
+| `--cpu-skins` | The processor moves people and animals, not the graphics chip. Slower, for comparisons. |
 | `--dev` | Open a console window beside the game, see [Console](#console). |
 | `--devtilde` | Let the tilde key open a console in the game, see [Console](#console). |
 | `--check` | Load every model, texture, script and interface file, then quit. With `--mod`, look for mistakes in the package as well. |

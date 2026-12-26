@@ -34,7 +34,7 @@ Three packages show how it is done. They have a repository of their own; [Mods](
 | ![Detective Kit](images/mod-detective-kit.png) | ![Meme Plaza](images/mod-meme-plaza.png) |
 |---|---|
 
-In their repository, each has a folder `source` with the Blender files or drawings. The copies beside `kit-mystery.exe` are without them. The samples contain no files of the game. All three are licensed under GPL-3.0-or-later, so what you build from them has to stay under that licence.
+In their repository, each has a folder `source` with the Blender files or drawings. The copies beside `kit-mystery.exe` are without them. The samples contain no files of the game. All three are in the public domain (CC0 1.0), so you can build on them as you like.
 
 There are two ways to Meme Plaza: talk to the robot in the front yard, or choose **Free Play** in the menu. Free Play is there while a package with a place of its own is switched on, and lists the places of packages then. The places of the game join the list when one notebook has all six mysteries solved.
 

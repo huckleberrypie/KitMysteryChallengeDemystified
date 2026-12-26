@@ -38,14 +38,14 @@ raw 491   -> 0.119873046875   Actor.Run_Acceleration
 raw -245  -> -0.059814453125  Actor.Reverse_Acceleration
 ```
 
-`tools/build_lua_source_tree.py` reads the real integer constants from the
+`wftools/build_lua_source_tree.py` reads the real integer constants from the
 bytecode and writes the fixed decimal values in place. It fixed 1,507
 number literals in total.
 
 ## Rebuild
 
 ```bash
-python tools/build_lua_source_tree.py
+python wftools/build_lua_source_tree.py
 ```
 
 The tool reads `AGWebfoot_unpacked/_manifest.csv`, the Lua bytecode, and

@@ -38,18 +38,17 @@ models/TEST_1661 areas/rogerstreet/rogerstreet.dss             208,761  621
 
 Tools:
 
-- `tools/view_webfoot.py` parses a model and writes an HTML viewer.
-- `tools/parse_webfoot_model.py` checks models and prints or exports the node
+- `wftools/view_webfoot.py` parses a model and writes an HTML viewer.
+- `wftools/parse_webfoot_model.py` checks models and prints or exports the node
   tree.
-- `tools/webfoot_dss.py` writes models and textures.
+- `wftools/webfoot_dss.py` writes models and textures.
 - `kit-dstex` of the native client turns textures into PNG files and back, see
-  `README.md`. `tools/dstex_to_png.py` and `tools/png_to_dstex.py` do the
+  `README.md`. `wftools/dstex_to_png.py` and `wftools/png_to_dstex.py` do the
   same in Python.
-- `tools/blender_import_webfoot.py` is the Blender add-on, see
-  `tools/INSTALL_BLENDER_ADDON.md`.
+- `wftools/blender_import_webfoot.py` is the Blender add-on, see
+  `wftools/INSTALL_BLENDER_ADDON.md`.
 
-The add-on, `view_webfoot.py` and `webfoot_dss.py` are in the repository of the
-[samples](../README.md#mods). The other scripts are not published.
+`wftools` is a repository of its own, see the [README](../README.md#not-in-this-repository).
 
 ## Conventions
 
@@ -527,7 +526,7 @@ which has the same CRC-32. The entry's place in the sorted archive table shows t
 ## Review of the earlier documentation and viewer
 
 These are the errors that this review found. All of them are corrected in this
-file and in `tools/view_webfoot.py`.
+file and in `wftools/view_webfoot.py`.
 
 Wrong or missing in the document:
 
@@ -596,7 +595,7 @@ The picture itself was checked by eye, not against a DS or a DS emulator.
 ## Writing files
 
 What the shipped files have in common, beyond what the loader checks. The writer
-in `tools/webfoot_dss.py` follows these rules.
+in `wftools/webfoot_dss.py` follows these rules.
 
 - **IDs** count up from 1 in the order in which nodes are first used.
 - **Matrix flags**: every flag that applies is set.
@@ -655,17 +654,17 @@ No exported file has been run on a DS or in a DS emulator.
 
 ```bash
 # View a model; the page opens in the browser
-python tools/view_webfoot.py AGWebfoot_unpacked/areas/attic/attic.dss
+python wftools/view_webfoot.py AGWebfoot_unpacked/areas/attic/attic.dss
 
 # One HTML file for each model in a folder
-python tools/view_webfoot.py AGWebfoot_unpacked/Actors/walter -o views --no-open
+python wftools/view_webfoot.py AGWebfoot_unpacked/Actors/walter -o views --no-open
 
 # Check every model
-python tools/parse_webfoot_model.py AGWebfoot_unpacked
+python wftools/parse_webfoot_model.py AGWebfoot_unpacked
 
 # Print the node tree, or export the node tables
-python tools/parse_webfoot_model.py models/TEST_683 --tree
-python tools/parse_webfoot_model.py models/TEST_683 models/TEST_848 -j models_parsed.json
+python wftools/parse_webfoot_model.py models/TEST_683 --tree
+python wftools/parse_webfoot_model.py models/TEST_683 models/TEST_848 -j models_parsed.json
 ```
 
 In the viewer, `C` steps through the scene cameras, `T` shows the hidden nodes and

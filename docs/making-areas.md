@@ -1,6 +1,6 @@
 # Making areas
 
-How to build a place for Kit: the ground, walls, cameras, traps, things to use, and spots for people. You need Blender 5.1 or later with the Webfoot DS add-on (`tools/INSTALL_BLENDER_ADDON.md` in the repository of [the samples](../README.md#mods)), and a package for the result, see the [modding guide](modding-guide.md). What happens in the place is written in Lua, see [lua-scripting.md](lua-scripting.md).
+How to build a place for Kit: the ground, walls, cameras, traps, things to use, and spots for people. You need Blender 5.1 or later with the Webfoot DS add-on (`INSTALL_BLENDER_ADDON.md` in the repository of [the tools](../README.md#not-in-this-repository)), and a package for the result, see the [modding guide](modding-guide.md). What happens in the place is written in Lua, see [lua-scripting.md](lua-scripting.md).
 
 Contents: [How an area is stored](#how-an-area-is-stored) · [A first area](#a-first-area) · [Names decide](#names-decide) · [Ground and walls](#ground-and-walls) · [Spots](#spots) · [Cameras](#cameras) · [Traps](#traps) · [Things to use](#things-to-use) · [Items](#items) · [Light](#light) · [Textures](#textures) · [Flat pictures](#flat-pictures-that-turn) · [Export](#export) · [Connect it to the game](#connect-it-to-the-game) · [The map](#the-picture-for-the-map) · [Test it](#test-it) · [Limits](#limits)
 
@@ -331,7 +331,7 @@ New spots, doors and traps cannot be added to a place of the game yet.
 
 ## The picture for the map
 
-`map="plaza.png"` in `<area>` names a picture in `ui/`. Kit's map shows it while she is in your place. It is shaped 4:3, and 512 × 384 pixels are enough. The one of the plaza is the scene in Blender, seen from above: `map_picture` in `tools/samples/meme_plaza.py`, in the same repository. Without `map`, a general picture is shown.
+`map="plaza.png"` in `<area>` names a picture in `ui/`. Kit's map shows it while she is in your place. It is shaped 4:3, and 512 × 384 pixels are enough. The one of the plaza is the scene in Blender, seen from above: `map_picture` in `samples/meme_plaza.py`, in the repository of the tools. Without `map`, a general picture is shown.
 
 ## Test it
 

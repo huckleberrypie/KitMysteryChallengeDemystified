@@ -11,7 +11,7 @@ Sources used:
 - `AMERICANGRL2_CAME78_00.nds_c/` - 3,551 small Ghidra C files named by address. They contain no string names and are less useful than `ARM9_main.c` unless matched to addresses.
 - `decompiled_lua/` - cleaned Lua source with fixed-point literals converted to decimal numbers.
 - `AGWebfoot_unpacked/` - unpacked areas, actors, scripts, dialogs, menus, and textures.
-- `docs/model-format.md`, `tools/model_list.csv`, and `tools/view_webfoot.py` - model format and parser notes.
+- `docs/model-format.md`, `wftools/model_list.csv`, and `wftools/view_webfoot.py` - model format and parser notes.
 
 The ARM9 pseudo-C uses indirect dispatch tables. Function names below are raw addresses unless a descriptive name comes from a string or RTTI record. Conclusions marked "confirmed" come from code or data inspected in this workspace. Items marked "not fully traced" need more work before implementation.
 
@@ -135,7 +135,7 @@ The player and chickens can be implemented as model-switching actors:
 - Movement code selects `Walk`, `Run`, `Reverse`, and `Turn` states from player input.
 - No skeletal clip blending is required for the Kit and Chicken slice actors.
 
-The `.dss` models are still proprietary scene/model files. `docs/model-format.md` and `tools/view_webfoot.py` show that the project already parses their node trees, geometry, materials, textures, and collision/helper nodes. The parser and renderer need to be checked against Kit's skeletal models before they can be treated as production-ready.
+The `.dss` models are still proprietary scene/model files. `docs/model-format.md` and `wftools/view_webfoot.py` show that the project already parses their node trees, geometry, materials, textures, and collision/helper nodes. The parser and renderer need to be checked against Kit's skeletal models before they can be treated as production-ready.
 
 ## 3. Player movement and physics
 
@@ -499,7 +499,7 @@ The full 102-command registration is useful as an API checklist, but the slice s
    - Need to inspect or test how actors slide against `Collision01`..`05` and furniture geometry.
 
 2. **Skeletal actor models**
-   - Kit's `.dss` files are listed as skeletal models in `tools/model_list.csv`. The player runtime must render their skinned meshes correctly per state model.
+   - Kit's `.dss` files are listed as skeletal models in `wftools/model_list.csv`. The player runtime must render their skinned meshes correctly per state model.
    - Testroom2's chickens also use skeletal models.
 
 3. **Script blocking and timing**

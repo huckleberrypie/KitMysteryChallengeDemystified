@@ -94,7 +94,7 @@ To get them, put that repository beside this folder under the name `mods`, and b
 - A notebook has all six mysteries solved. Then every place is open, with the people of any mystery. The two test rooms that Webfoot left in the game are among them.
 - A package with a place of its own is switched on. Until the six are solved, only such places are in the list.
 
-How to make packages is in the [modding guide](docs/modding-guide.md). The repository of the samples also has the add-on for Blender that you need for models.
+How to make packages is in the [modding guide](docs/modding-guide.md). For models you need the Blender add-on in the [repository of the tools](#not-in-this-repository).
 
 ## Logos at the start
 
@@ -405,8 +405,8 @@ The documents also name folders of the workshop where the port was made:
 | Folder | Contents |
 |---|---|
 | `gamedata`, `AGWebfoot_unpacked`, `AGWebfoot_decomp`, `decompiled_lua`, `models` | Files of the game, and what was made from them. They belong to their owners. `kit-extract` takes the files out of your own copy. |
-| `mods` | The samples, see [Mods](#mods). Its folder `tools` has the Webfoot DS add-on for Blender with `view_webfoot.py` and `webfoot_dss.py`, and the programs that made the models of the samples. |
-| `tools` | More Python scripts for the file formats, not published |
+| `mods` | The samples, see [Mods](#mods). They have a repository of their own and are in the public domain. |
+| `wftools` | The Webfoot DS add-on for Blender, more Python tools for the file formats, and the programs that made the models of the samples. They have a repository of their own, too, under the GNU GPL v3. |
 | `host_c` | The older attempt with Vulkan |
 
 ## Licence

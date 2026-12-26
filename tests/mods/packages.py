@@ -101,6 +101,21 @@ script('h_file', 'dofile("../../../../../../Windows/win.ini") dofile("C:/Windows
 script('h_nil', 'function Area.PostLoad() LuaVar = nil Area = nil Actor = 3 Dialogs = "x" end')
 script('h_err', 'function Area.PostLoad() local x = nil x.y = 1 end')
 script('h_print', 'function Area.PostLoad() for i = 1, 3 do print(("%d"):format(i)) end ui = nil opt = nil hud = 1 toast = 2 end')
+# --- people: clips with the same mesh share it, although each file rounds the points in its own way
+def person(scale, points):
+    """A .dss with one skin on two bones, see docs/model-format.md. points: x, y, z and how much of each hangs on the second bone"""
+    fx = lambda *v: struct.pack('<%di' % len(v), *(round(x * 4096) for x in v)); u16 = lambda *v: struct.pack('<%dH' % len(v), *v); name = lambda s: bytes([len(s)]) + s.encode()
+    bone = lambda i, s: u16(i) + b'\x11' + name(s) + u16(0, 0)
+    held = [[(i, x, y, z, w if b else 1 - w) for i, (x, y, z, w) in enumerate(points)] for b in (0, 1)]; seen = set(); skin = b''
+    for b, recs in enumerate(held):
+        recs = [r for r in recs if r[4] > 0]; skin += bone(4 + b, 'Bone%d' % b) + u16(len(recs))
+        for i, x, y, z, w in recs: skin += struct.pack('<i', ~i if i in seen else i) + fx(*(v * w / scale for v in (x, y, z, 1))); seen.add(i)
+    tris = [(0, 1, 2), (0, 2, 3), (0, 3, 1), (1, 3, 2)]
+    skin = b'\x74' + fx(0, 0, 0) + fx(scale, scale, scale) + b'\2' + skin + u16(len(points), 1) + u16(0, 0) + b'\1' + b'\0' + u16(len(tris)) + b''.join(u16(*t, 0, 0, 0) for t in tris)
+    return u16(6) + u16(1) + b'\x11' + name('Root') + u16(1) + u16(2) + b'\x12' + name('Body') + u16(0, 0) + u16(3) + skin + u16(6) + b'\x91' + u16(0x83ff) + u16(0)
+BODY = [(0, 0, 1.3, 1), (0.31, 0.02, 0.1, 0), (-0.17, 0.27, 0.7, 0.35), (-0.15, -0.26, 0.6, 0.6)]
+pack('p_share', {'mod.xml': xml('p_share'), 'game/Actors/p_share_Clara.lua': 'Actor_Anim_Names = { "Stand", "Walk", "Wave" } Actor_Anim = { Stand_File = "a.dss", Walk_File = "b.dss", Wave_File = "c.dss" }',
+     'game/actors/p_share_Clara/a.dss': person(0.2, BODY), 'game/actors/p_share_Clara/b.dss': person(0.37, BODY), 'game/actors/p_share_Clara/c.dss': person(0.2, BODY[:3] + [(-0.15, -0.26, 0.65, 0.6)])})
 # --- zip files
 def z(name, id, extra=(), prefix='', mod=None, comment=b'', method=zipfile.ZIP_DEFLATED):
     p = os.path.join(out, name + '.zip')
@@ -132,7 +147,7 @@ def run(mods, auto='skip:120 state', extra=()):
     a = [exe, '--hidden', '--fast', '--mods', os.path.join(out, 'nothing'), *extra]
     for m in mods: a += ['--mod', os.path.join(out, m)]
     t = time.time()
-    try: r = subprocess.run(a + ([] if '--mystery' in extra else ['--area', 'Attic']) + ['--auto', auto], capture_output=True, timeout=60, env=env, cwd=out)
+    try: r = subprocess.run(a + ([] if '--check' in extra else ([] if '--mystery' in extra else ['--area', 'Attic']) + ['--auto', auto]), capture_output=True, timeout=60, env=env, cwd=out)
     except subprocess.TimeoutExpired as e: return -99, (e.stderr or b'').decode('utf8', 'replace'), 60
     return r.returncode, r.stderr.decode('utf8', 'replace'), time.time() - t
 def mystery(name): return ('--mystery', name)
@@ -152,6 +167,8 @@ job('c_ok', ['c_ok'], ['CASE c_ok false 0 true', 'ADDON after true', 'LIST', 'TE
 job('c_end', ['c_ok'], ['screen MysteryEndingc_ok', 'screen AccomplishmentScreen'], auto='skip:90 eval:MysteryEndingShow() wait:60 key:Escape wait:60 key:Return wait:60', no=('Mystery1',), code=0, extra=mystery('c_ok'))
 job('c_err', ['c_err'], ['c_err: case/Attic.lua:2:', 'phase=5'], extra=mystery('c_err')); job('c_loop', ['c_loop'], ['runs too long', 'phase=5'], extra=mystery('c_loop'))
 job('c_file2', ['c_file2'], ['STILL HERE', 'phase=5'], extra=mystery('c_file2')); job('c_vars', ['c_vars'], ['phase='], auto='wait:60 key:J wait:30 key:Escape wait:30 key:F5 wait:60 state', extra=mystery('c_vars')); job('c_entry', ['c_entry'], ['has no node "Nothing"', 'phase=5'], extra=mystery('c_entry'))
+job('p_share', ['p_share'], ['p_share_clara: c.dss takes memory for a mesh of its own', 'check: package p_share'], no=('b.dss takes', 'a.dss takes', 'problem:'), code=0, extra=('--check',))
+job('p_play', ['p_share'], ['phase=5'], auto='skip:120 eval:ActorAdd3D("p_share_Clara","Entry01") wait:20 eval:AnimLoop3D("p_share_Clara","Walk") wait:9 eval:AnimLoop3D("p_share_Clara","Wave") wait:9 mem eval:ActorRemove3D("p_share_Clara") wait:5 state', no=('warning: ', 'FAIL'), code=0)
 for n in ('z_ok', 'z_stored', 'z_folder', 'z_back'): job(n, [n + '.zip'], ['ZIPPED ' + n, 'phase=5'], code=0)
 def one(j):
     name, mods, need, auto, no, code, extra = j; c, log, t = run(mods, auto, extra); low = log

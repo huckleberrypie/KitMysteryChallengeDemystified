@@ -18,6 +18,7 @@ static void *grab(Rd *r, size_t n) {
     }
     void *p = r->mem + r->used; r->used += n; return p;
 }
+static void *grab_mesh(Rd *r, size_t n) { u8 *b = take(r->m, n + 16); *(u8 **)b = r->m->mesh; r->m->mesh = b; r->m->mesh_bytes += n + 16; return b + 16; }
 static bool need(Rd *r, size_t n) { if (r->bad || (size_t)(r->end - r->p) < n) { r->bad = true; return false; } return true; }
 static u8 r8(Rd *r) { return need(r, 1) ? *r->p++ : 0; }
 static u16 r16(Rd *r) { if (!need(r, 2)) return 0; u16 v = (u16)(r->p[0] | r->p[1] << 8); r->p += 2; return v; }
@@ -89,7 +90,7 @@ static void skin_mesh(Rd *r, Node *n) {
         }
         if (lo.x <= hi.x) { sb->mid = mul(add(lo, hi), 0.5f); sb->half = mul(sub(hi, lo), 0.5f); } else sb->half.x = -1; /* holds nothing */
     }
-    n->recs = grab(r, sizeof(SkinRec) * (size_t)used + 1); if (used) memcpy(n->recs, recs, sizeof(SkinRec) * (size_t)used);
+    n->recs = grab_mesh(r, sizeof(SkinRec) * (size_t)used + 1); if (used) memcpy(n->recs, recs, sizeof(SkinRec) * (size_t)used);
     free(recs);
     n->nskin = r16(r); int nuv = r16(r);
     if (!need(r, (size_t)nuv * 4)) return;
@@ -99,7 +100,7 @@ static void skin_mesh(Rd *r, Node *n) {
     for (int g = 0; g < ng; g++) { r8(r); int c = r16(r); total += c * 3; if (!need(r, (size_t)c * 12)) return; r->p += c * 12; }
     r->p = save; if (total && !n->nskin) { r->bad = true; return; }
     enum { MOST = 65535 }; /* points of a group: more do not fit into an index */
-    n->groups = grab(r, sizeof(Group) * (size_t)(ng + total / (MOST - 2)) + 1); n->corner = grab(r, sizeof(u16) * (size_t)total + 1); n->index = grab(r, sizeof(u16) * (size_t)total + 1);
+    n->groups = grab_mesh(r, sizeof(Group) * (size_t)(ng + total / (MOST - 2)) + 1); n->corner = grab_mesh(r, sizeof(u16) * (size_t)total + 1); n->index = grab_mesh(r, sizeof(u16) * (size_t)total + 1);
     /* The points of a group are found through their skin vertex: "of" has the last one with it, "before" the one before that. */
     static struct { Vert v; u16 skin; int before; } *made; static int cap_made; static int *of, cap_of; int np = 0;
     if (total > cap_made) { cap_made = total; made = realloc(made, sizeof *made * (size_t)total); }
@@ -120,7 +121,7 @@ static void skin_mesh(Rd *r, Node *n) {
             }
         }
     }
-    n->nvert = np; n->verts = grab(r, sizeof(Vert) * (size_t)np + 1); n->point = grab(r, sizeof(u16) * (size_t)np + 1); for (int i = 0; i < np; i++) { n->verts[i] = made[i].v; n->point[i] = made[i].skin; }
+    n->nvert = np; n->verts = grab_mesh(r, sizeof(Vert) * (size_t)np + 1); n->point = grab_mesh(r, sizeof(u16) * (size_t)np + 1); for (int i = 0; i < np; i++) { n->verts[i] = made[i].v; n->point[i] = made[i].skin; }
 }
 
 static int rref(Rd *r) {
@@ -184,9 +185,35 @@ static void collect(Model *m, int id, int depth) {
 
 static Model **cache; static int ncache;
 
+static void blocks_free(u8 *b) { while (b) { u8 *nx = *(u8 **)b; free(b); b = nx; } }
 static void model_free(Model *m) {
-    for (u8 *b = m->arena; b;) { u8 *nx = *(u8 **)b; free(b); b = nx; }
-    free(m->nodes); free(m->render); free(m);
+    if (m->like) m->like->users--; /* it is still there: users kept it */
+    blocks_free(m->arena); blocks_free(m->mesh); free(m->nodes); free(m->render); free(m);
+}
+
+/* ---- one mesh for all clips of a person ---- */
+
+int dss_next_skin(const Model *m, int i) { while (++i <= m->n) if (m->nodes[i].type == 0x74) return i; return 0; }
+/* Each file rounds in its own way, see dss_same_points. The bones may have other numbers, but they come in the same order. */
+static bool same_mesh(const Node *a, const Node *b) {
+#define SAME(what, n) !memcmp(a->what, b->what, sizeof *a->what * (size_t)(n))
+    if (!dss_same_points(a, b) || a->ngroup != b->ngroup || a->nvert != b->nvert || !SAME(groups, a->ngroup) || !SAME(index, a->ncorner) || !SAME(point, a->nvert) || !SAME(verts, a->nvert)) return false;
+#undef SAME
+    int k = 0; for (int i = 0; i < a->nbone; i++) k += a->bones[i].count;
+    while (k--) if (fabsf(a->recs[k].w - b->recs[k].w) > 0.005f) return false;
+    return true;
+}
+static void share_mesh(Model *m) {
+    for (int c = 0; c < ncache && dss_next_skin(m, 0); c++) {
+        Model *o = cache[c]; if (o->like || !o->from_package || SDL_strcasecmp(o->dir, m->dir)) continue;
+        int i = 0, j = 0; do { i = dss_next_skin(m, i); j = dss_next_skin(o, j); } while (i && j && same_mesh(&m->nodes[i], &o->nodes[j]));
+        if (i || j) continue;
+        while ((i = dss_next_skin(m, i))) {
+            j = dss_next_skin(o, j); Node *a = &m->nodes[i]; const Node *b = &o->nodes[j]; a->groups = b->groups; a->recs = b->recs; a->corner = b->corner; a->index = b->index; a->verts = b->verts; a->point = b->point;
+            for (int k = 0; k < a->nbone; k++) { a->bones[k].mid = b->bones[k].mid; a->bones[k].half = b->bones[k].half; }
+        }
+        blocks_free(m->mesh); m->mesh = NULL; m->bytes -= m->mesh_bytes; m->mesh_bytes = 0; m->like = o; o->users++; return;
+    }
 }
 
 static Model *load(const char *dir, const char *file) {
@@ -205,6 +232,7 @@ static Model *load(const char *dir, const char *file) {
     m->render = malloc(sizeof(int) * ((size_t)m->n * 4 + 1));
     collect(m, 1, 0);
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].nvert) m->has_mesh = true;
+    if ((m->from_package = vfs_owner(path) != 0)) share_mesh(m);
     cache = realloc(cache, sizeof *cache * (size_t)(ncache + 1)); cache[ncache++] = m; dss_count = ncache; dss_bytes += m->bytes;
     return m;
 }
@@ -464,10 +492,11 @@ void scene_skin_box(const Scene *s, v3 *lo, v3 *hi) {
 }
 bool dss_same_skin(const Node *a, const Node *b) {
     return a->type == 0x74 && b->type == 0x74 && a->ncorner == b->ncorner && a->nskin == b->nskin
-        && !memcmp(a->corner, b->corner, sizeof(u16) * (size_t)a->ncorner);
+        && (a->corner == b->corner || !memcmp(a->corner, b->corner, sizeof(u16) * (size_t)a->ncorner));
 }
 /* The clips of a character are files of their own, with their own rounding. */
 bool dss_same_points(const Node *a, const Node *b) {
+    if (a->recs == b->recs) return true; /* they share one mesh */
     if (!dss_same_skin(a, b) || a->nbone != b->nbone) return false;
     for (int i = 0, k = 0; i < a->nbone; i++) {
         if (a->bones[i].count != b->bones[i].count) return false;

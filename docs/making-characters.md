@@ -54,6 +54,8 @@ From here on, export again and press F5 to see a change.
 
 The graphics chip moves a character by itself if the mesh hangs on at most **40 bones**, and each vertex on at most **four**. With more, up to six for a vertex, the character looks right too, but the processor has to move it. A PC does not notice that. A PS Vita does.
 
+**More clips cost hardly any memory.** Each file holds the whole mesh, but the game keeps it once for all clips that have the same one. It finds that out by itself. A clip that was exported before the mesh changed keeps a mesh of its own, and `--check` names it. Only the files get larger with each clip, and loading takes a little longer.
+
 ## Clips
 
 A clip is an action in Blender, at 30 frames per second, with 255 frames at most.
@@ -74,7 +76,7 @@ These are Kit's. The name in the first column is the one that scripts use.
 
 - Move the body in place. The game moves the figure over the floor; if the clip does it too, she jumps back at every repeat.
 - The feet slide a little at three metres per second, because Kit's steps cannot be that long. Short, quick cycles hide it best.
-- The game blends from one clip to the next. That works only if both have the same mesh and skeleton, so export all clips together.
+- The game blends from one clip to the next. That works only if both have the same mesh and skeleton, so export all clips together. Then the game also keeps the mesh in memory only once, see [below](#fast-on-every-system).
 
 Other people need `Stand`. `Walk` is needed as soon as a script lets them walk. Everything else, such as `Wave` or `Dance`, is up to you.
 

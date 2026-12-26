@@ -47,7 +47,11 @@ typedef struct Model {
     int nrender, *render;                    /* 0x12 nodes in draw order */
     u32 vbo, ibo, sbo; int nstatic, nindex, nchip; /* static vertices, the index lists of skins and their SkinVerts, uploaded by gfx.c */
     u8 *arena; size_t bytes;
-    int users;                               /* scenes that show this model */
+    /* Every clip of a person is a file of its own with the whole mesh in it. Clips from packages share it: only the first one keeps it, here and in the memory of
+       the graphics chip. The meshes of the game are small, and stay exactly as their files have them. */
+    bool from_package; struct Model *like;   /* like: the clip that has the mesh for this one, or NULL */
+    u8 *mesh; size_t mesh_bytes;             /* what can be shared, in blocks like those of the arena */
+    int users;                               /* scenes that show this model, and clips that use its mesh */
     u32 left;                                /* a higher number than for all that were left by their last scene before */
     bool has_mesh;
 } Model;
@@ -87,6 +91,7 @@ void scene_skin(const Scene *s, const Node *mesh, v3 *pos, v3 *nrm);
 void scene_skin_box(const Scene *s, v3 *lo, v3 *hi); /* makes the box larger until all skinned meshes are in it */
 bool dss_same_skin(const Node *a, const Node *b);
 bool dss_same_points(const Node *a, const Node *b); /* two such skins whose points also hang on the same bones in the same places */
+int dss_next_skin(const Model *m, int node);        /* the first 0x74 node after this one, 0 = none */
 bool dss_chip_skin(const Node *mesh);               /* whether SkinVerts can hold it: not too many bones, in all and for each point */
 void scene_skin_points(Scene *s, const Node *mesh, SkinVert *out); /* changes the pose of s */
 

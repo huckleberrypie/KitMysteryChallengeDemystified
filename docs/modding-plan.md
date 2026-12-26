@@ -178,10 +178,10 @@ There is no limit for the total size of models and textures. The client releases
 | Kit with 3,500 triangles instead of 350 | 0.42 ms | About the limit, for one person |
 | Kit with 14,000 triangles | 19 MB more, 1.8 ms | Too slow |
 
-The triangles were multiplied while loading. A real model file of this size has not been tried. The two lines for Kit are from the time when the processor moved every point of a person. The graphics chip does that now, so they are too strict, but they have not been measured again.
+The triangles were multiplied while loading. A real model file of this size has not been tried. The two lines for Kit are from the time when the processor moved every point of a person. The graphics chip does that now, and clips of a package share one mesh, so they are too strict, but they have not been measured again.
 
 - **Give people at most 40 bones, and four for each vertex.** Then the graphics chip moves them, see [making-characters.md](making-characters.md#fast-on-every-system). Otherwise the processor moves every point in each frame.
-- **Each clip of a person contains the whole mesh.** Memory grows with triangles times clips.
+- **Each clip of a person contains the whole mesh.** In memory, the clips of a package share it if they were exported together, see [making-characters.md](making-characters.md#fast-on-every-system). A test figure with 2,000 triangles and 10 clips takes 0.3 MB that way instead of 2.3 MB. The files still grow with triangles times clips. The people of the game itself are small, and each of their clips keeps its own.
 - **Split detailed objects into several meshes.** The 1,024 positions are spread over the size of one mesh. In a mesh 10 units wide, points lie on a grid of about 0.01 units.
 - **Give detailed objects a simple solid shape.** Put `-` in front of the detailed mesh and add a plain one with `?`. Walking tests every triangle of a solid mesh nearby.
 - **Large textures take longer to load, on every visit.** With 1024 x 1024, leaving the dining room and coming back took 0.8 seconds instead of 0.4.
@@ -299,14 +299,14 @@ This lowers the risk but is no guarantee. A package can still change the story i
 | Test | Result |
 |---|---|
 | Without a package | The pictures of all screens and the tours of all areas are as before |
-| 83 packages: good, wrong and hostile ones, folders and zip files | Each is used, or refused with the right reason. The game always starts. |
+| 85 packages: good, wrong and hostile ones, folders and zip files | Each is used, or refused with the right reason. The game always starts. |
 | Mysteries of packages | The sample is played automatically from the list to the ending: straight, with Classic Controls, and with every mistake first. A notebook and two mysteries in turn: no money, clue or flag of one appears in the other. Also with the package switched off, a damaged save, and a folder that cannot be written. |
 | The other samples | Everything in the plaza used once, without an error or a warning. Saved there, went on without the package, and with it again: nothing was lost. |
 | F5 with changed, broken and mended files | The change appears, or everything stays as it was and the reason is shown |
 | Switching packages on and off 80 times | The program needs as much memory as after 8 times |
 | The guides | Each block of Lua compiles, each command, sound and song exists, and the packages of the walkthroughs were built and played |
 
-The 83 packages can be tested again at any time with [tests/mods/packages.py](../tests/mods/packages.py), and the samples with `zig build check` and `zig build play`.
+The 85 packages can be tested again at any time with [tests/mods/packages.py](../tests/mods/packages.py), and the samples with `zig build check` and `zig build play`.
 
 ### Left
 

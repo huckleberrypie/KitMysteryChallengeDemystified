@@ -227,8 +227,8 @@ static const TexEnt *tex_of(const Model *m, Node *mat) {
 static size_t index_bytes(const Model *m) { return sizeof(u16) * (size_t)m->nindex * (m->nchip ? 2 : 1); }
 static void model_gone(Model *m) {
     if (m->vbo) { DeleteBuffers(1, &m->vbo); gfx_buf_bytes -= sizeof(Vert) * (size_t)m->nstatic; }
-    if (m->ibo) { DeleteBuffers(1, &m->ibo); gfx_buf_bytes -= index_bytes(m); }
-    if (m->sbo) { DeleteBuffers(1, &m->sbo); gfx_buf_bytes -= sizeof(SkinVert) * (size_t)m->nchip; }
+    if (m->ibo && !m->like) { DeleteBuffers(1, &m->ibo); gfx_buf_bytes -= index_bytes(m); }
+    if (m->sbo && !m->like) { DeleteBuffers(1, &m->sbo); gfx_buf_bytes -= sizeof(SkinVert) * (size_t)m->nchip; }
     for (int i = 1; i <= m->n; i++) if (m->nodes[i].texid) { TexEnt *e = &tex[m->nodes[i].texid - 1]; if (!--e->users) gfx_texture_free(e->t); }
 }
 void gfx_sweep(void) { dss_sweep(model_gone, gfx_keep ? room_left : NULL); }
@@ -328,6 +328,12 @@ static void upload(Model *m) {
     GenBuffers(1, &m->vbo); BindBuffer(GL_ARRAY_BUFFER, m->vbo); BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(sizeof *v * (size_t)n), v, GL_STATIC_DRAW);
     m->nstatic = n; gfx_buf_bytes += sizeof *v * (size_t)n; free(v);
 
+    if (m->like) { /* the clip that has the mesh for this one has it here too */
+        Model *o = m->like; if (!o->vbo) upload(o);
+        m->ibo = o->ibo; m->sbo = o->sbo; m->nindex = o->nindex; m->nchip = o->nchip;
+        for (int i = 0, k = 0; (i = dss_next_skin(m, i)) && (k = dss_next_skin(o, k));) { m->nodes[i].vbase = o->nodes[k].vbase; m->nodes[i].chip = o->nodes[k].chip; }
+        return;
+    }
     u16 *x = NULL; n = 0; for (int i = 1; i <= m->n; i++) n += m->nodes[i].ncorner;
     if (!n) return;
     m->nindex = n; upload_skins(m); x = malloc(index_bytes(m)); n = 0; gfx_buf_bytes += index_bytes(m);

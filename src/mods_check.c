@@ -59,7 +59,7 @@ static void scripts(void) {
 static void actor(const char *type) {
     char p[160], dir[96]; lua_newtable(L0); lua_setglobal(L0, "Actor"); lua_newtable(L0); lua_setglobal(L0, "Actor_Anim"); lua_newtable(L0); lua_setglobal(L0, "Actor_Anim_Names");
     snprintf(p, sizeof p, "Actors/%s.lua", type); snprintf(dir, sizeof dir, "actors/%s", type); if (!script_dofile(L0, p, true)) { problems++; return; }
-    bool stand = false; int n = 0; lua_getglobal(L0, "Actor_Anim_Names"); lua_getglobal(L0, "Actor_Anim"); const Node *first = NULL;
+    bool stand = false; int n = 0; lua_getglobal(L0, "Actor_Anim_Names"); lua_getglobal(L0, "Actor_Anim"); const Node *first = NULL; bool whole = false; /* whole: the first clip is from a package too, so the others could share its mesh */
     for (int i = 1;; i++) {
         lua_rawgeti(L0, -2, i); const char *clip = lua_tostring(L0, -1); if (!clip) { lua_pop(L0, 1); break; }
         n++; stand |= !strcmp(clip, "Stand"); if (strlen(clip) > 23) PROBLEM("%s: the clip name %s is longer than 23 characters.", type, clip);
@@ -67,7 +67,8 @@ static void actor(const char *type) {
         if (!f) PROBLEM("%s: Actor_Anim[\"%s_File\"] is missing.", type, clip); else if (!m) problems++;
         for (int k = 1; m && k <= m->n; k++) if (m->nodes[k].type == 0x74) skin = &m->nodes[k];
         if (m && !m->nrender) PROBLEM("%s: %s shows nothing.", type, f);
-        if (skin && !first) first = skin; else if (skin && first && !dss_same_skin(first, skin)) NOTE("%s: %s has another mesh or skeleton than the first clip. The change from one to the other is not blended.", type, f);
+        if (skin && !first) { first = skin; whole = m->from_package; } else if (skin && first && !dss_same_skin(first, skin)) NOTE("%s: %s has another mesh or skeleton than the first clip. The change from one to the other is not blended, and the mesh takes memory of its own.", type, f);
+        else if (skin && skin != first && whole && m->from_package && skin->recs != first->recs) NOTE("%s: %s takes memory for a mesh of its own, because its points hang on the bones in another way than in the first clip. Export all clips together, and they share one.", type, f);
         lua_pop(L0, 2);
     }
     lua_pop(L0, 2); if (n > MAX_ANIM) PROBLEM("%s has %d clips. Only the first %d are used.", type, n, MAX_ANIM);

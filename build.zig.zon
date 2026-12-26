@@ -1,6 +1,6 @@
 .{
     .name = .kit_native,
-    .version = "0.2.0",
+    .version = "0.2.1",
     .minimum_zig_version = "0.17.0",
     .paths = .{ "build.zig", "build.zig.zon", "src", "vita", "package", "third_party", "tests", "ui", "README.md", "LICENSE", "THIRD-PARTY-LICENSES.txt" },
     .dependencies = .{

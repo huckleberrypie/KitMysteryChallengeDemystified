@@ -1,5 +1,7 @@
 # Kit Mystery Challenge: Demystified
 
+*Some people would like to forget that this game exists. I'd rather it stayed playable.*
+
 Fan-made cross-platform port of *American Girl: Kit Mystery Challenge!*, a Nintendo DS-exclusive game originally released in 2008 by Webfoot Technologies and THQ to tie in with American Girl's [Kit Kittredge doll](https://americangirl.wiki.gg/wiki/Kit_Kittredge) and associated collection.
 
 The engine seeks to reimplement Webfoot's DS game engine and its associated file formats (.dss, .dstex...) and runs natively on the platforms it is built on; no DS hardware emulation is involved. See Docs folder or the sections below for details.

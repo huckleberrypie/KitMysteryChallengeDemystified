@@ -144,6 +144,12 @@
       if not lists[s] then lists[s] = {} for w in s:gmatch("[^|]+") do table.insert(lists[s], w) end end
       return lists[s]
     end
+    -- An Easter egg: cheat codes of other games get an answer, and nothing else happens. The console and question.xml ask for it. Capitals do not matter.
+    CHEATS, CHEAT_REPLY = "iddqd|sv_cheats 1|hesoyam|aezakmi", "Your memory serves you well."
+    function cheat_reply(text)
+      text = text:lower():gsub("%s+", " ")
+      for _, word in ipairs(list(CHEATS)) do if text == word then return CHEAT_REPLY end end
+    end
     -- For <choice>: an option is true/false or counts from 0. of: the table that holds it, if it is not opt
     function chosen(key, of) local v = (of or opt)[key] if type(v) == "boolean" then return v and 2 or 1 end return v + 1 end
     function choose(key, names, step, round, of)

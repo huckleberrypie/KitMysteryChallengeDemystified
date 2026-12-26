@@ -71,7 +71,8 @@ static void lua_line(const char *s) { /* names are those of the screen files and
 static void run(char *s) {
     s += strspn(s, " \t"); for (size_t n = strlen(s); n && strchr(" \t\r\n", s[n - 1]);) s[--n] = 0;
     if (!*s) return;
-    wf_log("> %s", s); size_t l = strcspn(s, " "); const char *rest = s + l + strspn(s + l, " ");
+    wf_log("> %s", s); const char *reply = gui_cheat_reply(s); if (reply) { wf_log("%s", reply); return; }
+    size_t l = strcspn(s, " "); const char *rest = s + l + strspn(s + l, " ");
     if (*rest != '=' && *rest != '(') for (int i = 0; i < COUNT(CMDS); i++) if (strlen(CMDS[i].name) == l && !strncmp(s, CMDS[i].name, l)) { char a[LINE]; snprintf(a, sizeof a, "%s", rest); CMDS[i].run(a); return; }
     lua_line(s);
 }

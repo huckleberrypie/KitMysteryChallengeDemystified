@@ -792,4 +792,10 @@ bool gui_reload(void) {
     set_free(old); return true;
 }
 void gui_eval(const char *s) { if (luaL_loadstring(L0, s)) { lua_problem(); return; } push_env(set); lua_setfenv(L0, -2); if (lua_pcall(L0, 0, 0, 0)) lua_problem(); }
+const char *gui_cheat_reply(const char *line) {
+    static char b[256]; if (!set) return NULL;
+    push_env(set); lua_getfield(L0, -1, "cheat_reply"); lua_remove(L0, -2); if (!lua_isfunction(L0, -1)) { lua_pop(L0, 1); return NULL; }
+    lua_pushstring(L0, line); if (lua_pcall(L0, 1, 1, 0)) { lua_problem(); return NULL; }
+    snprintf(b, sizeof b, "%s", lua_isstring(L0, -1) ? lua_tostring(L0, -1) : ""); lua_pop(L0, 1); return *b ? b : NULL;
+}
 void gui_quit(void) { for (int i = 0; i < COUNT(views); i++) gui_close(views[i]); if (set) set_free(set); set = NULL; host = LUA_NOREF; }

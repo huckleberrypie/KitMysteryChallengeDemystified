@@ -13,6 +13,7 @@ const char *gui_path(const char *file);                    /* a file in the ui f
 u8 *gui_file(const char *file, size_t *n);                 /* the same file, or that of a package; SDL_free() */
 bool gui_there(const char *file);
 void gui_eval(const char *lua);                             /* runs a line with the names that the interface files see, for tests */
+const char *gui_cheat_reply(const char *line);             /* what widgets.xml says to a line of the console, if it is a cheat code of another game; or NULL */
 void gui_quit(void);                                       /* closes everything, for a new start */
 void gui_problem(const char *msg);                         /* shows it over the picture for some seconds */
 const char *gui_error(bool recent);                        /* the last problem; "" if there is none, or if it is older than 10 seconds */

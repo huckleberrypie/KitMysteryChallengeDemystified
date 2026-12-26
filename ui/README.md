@@ -217,6 +217,7 @@ Requests such as `ui.finish` are carried out after the handler has ended.
 | `storybook(pages, after)`, `story_page(picture, line)` | Paintings with lines to be read one after the other, for `<story>`; `after` runs at the end |
 | `failed_slot()` | The save slot that made trouble last, see `failure.xml`: 1 to 3 is a notebook, 0 the file with the volumes and the list of the notebooks |
 | `money()`, `SAVINGS`, `savings_picture(id)` | Kit's money in cents; the things in the piggy bank and their paintings |
+| `cheat_reply(text)`, `CHEATS`, `CHEAT_REPLY` | An Easter egg for the console and `question.xml`: the reply if `text` is a cheat code of another game, otherwise `nil`. It never changes anything in the game. |
 | `typed(seconds)`, `letters(text)` | For `reveal`: letters typed after some time at the speed set in the options; letters of a text |
 
 ## Templates

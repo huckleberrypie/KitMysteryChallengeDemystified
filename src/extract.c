@@ -19,6 +19,8 @@ static const char USAGE[] =
     "  --gamedata      put the files from FileSystem.pak into the folder gamedata\n"
     "                  beside this program, where the game looks for them\n"
     "  --gamedata-pak  put only FileSystem.pak there; the game can read it directly\n"
+    "  --setup         for launchers: --gamedata-pak --overwrite, with messages that\n"
+    "                  they can read. Without FILE it checks what is there already.\n"
     "  --overwrite     also replace files that are there already and are different\n"
     "  --names LIST    a text file with paths, one on each line, for an archive\n"
     "                  with files that this program does not know\n"
@@ -115,14 +117,17 @@ static void beside_program(char *p, const char *name) {
 }
 int main(int argc, char **argv) {
     cli_start(argc, argv);
-    const char *file = NULL, *folder = NULL, *list = NULL; bool loose = false, archive = false;
+    const char *file = NULL, *folder = NULL, *list = NULL; bool loose = false, archive = false, setup = false;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (!strcmp(a, "--gamedata")) loose = true; else if (!strcmp(a, "--gamedata-pak")) archive = true; else if (!strcmp(a, "--overwrite")) overwrite = true;
+        else if (!strcmp(a, "--setup")) setup = archive = overwrite = true;
         else if (!strcmp(a, "--names") && i + 1 < argc) list = argv[++i];
         else if (a[0] == '-' || folder) { fputs(USAGE, stdout); return strcmp(a, "--help") ? 2 : 0; }
         else if (file) folder = a; else file = a;
     }
+    char data[PATH], own[PATH], there[PATH + 32]; beside_program(data, "gamedata"); snprintf(there, sizeof there, "%s/FileSystem.pak", data);
+    if (setup) { blame = "wrong-input game "; if (!file) file = there; } /* the form of recomplauncher.json: the launcher asks for the file "game" again and shows the reason */
     if (!file) { fputs(USAGE, stdout); if (own_window) printf("\nDrop the .nds file or FileSystem.pak on this program.\n"); leave(2); }
     if (loose && archive) die("Choose either --gamedata or --gamedata-pak.");
     if (list) { Data l; if (!read_file(list, &l)) die("%s cannot be read.", list); pak_learn((char *)l.d); }
@@ -134,7 +139,7 @@ int main(int argc, char **argv) {
     if (rom) printf("ROM %.12s (%.4s), %s\n", (const char *)in.d, (const char *)in.d + 12, ok ? "with FileSystem.pak" : "without a usable FileSystem.pak");
     if (ok) printf("FileSystem.pak: %d files, %.1f MB\n", pak.n, (double)box.n / 1e6);
 
-    char data[PATH], own[PATH]; beside_program(data, "gamedata"); snprintf(own, sizeof own, "%s", file);
+    snprintf(own, sizeof own, "%s", file);
     char *dot = NULL; for (char *c = own; *c; c++) if (*c == '.') dot = c; else if (*c == '/' || *c == '\\') dot = NULL;
     if (dot) *dot = 0; else snprintf(own + strlen(own), sizeof own - strlen(own), "_files"); /* a file cannot have the same path as the folder */
     bool usable = ok && has(&pak, "scripts\\main.lua");
@@ -143,10 +148,11 @@ int main(int argc, char **argv) {
         char b[32]; if (!fgets(b, sizeof b, stdin)) *b = 0; printf("\n"); if (*b == '1') loose = true; else if (*b == '2') archive = true; else if (*b != '3') { printf("Nothing was done.\n"); leave(0); }
     }
     if ((loose || archive) && !usable) die(ok ? "This FileSystem.pak belongs to another game: Scripts/main.lua is missing." : "There is no usable FileSystem.pak in this ROM.");
+    blame = ""; /* the file is the right one; what can fail now is writing */
     if (folder || (!loose && !archive)) { if (rom) put_rom(&in, folder ? folder : own); else put_pak(&pak, folder ? folder : own); }
     if (loose) put_pak(&pak, data);
     if (archive) {
-        put(data, "FileSystem.pak", box.d, box.n); report(data);
+        put(data, "FileSystem.pak", box.d, box.n); if (setup) printf("progress 1 %s\n", written ? "The game files are ready" : "Already built"); report(data);
         char p[PATH + 32]; snprintf(p, sizeof p, "%s/%s", data, pak_name(pak_crc("scripts\\main.lua"))); for (char *c = p; *c; c++) if (*c == '\\') *c = '/';
         FILE *f = fopen(p, "rb"); if (f) { fclose(f); printf("  There are loose files, too. The game uses them before those in FileSystem.pak.\n"); }
     }

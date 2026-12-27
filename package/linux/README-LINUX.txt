@@ -97,7 +97,8 @@ in which the game is. That can include your user name.
 REMOVE IT
 
 Run  ./add-to-menu.sh --remove  if you added the game to the menu, then delete this
-folder. Saved games and options are in ~/.local/share/KitNative/Kit
+folder. Saved games and options are in ~/.local/share/KitNative/Kit, or in
+recompdata/saves in this folder if you play through RecompLauncher.
 
 
 LICENCE

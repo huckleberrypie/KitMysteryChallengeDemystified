@@ -12,6 +12,7 @@ enum { PATH = 1024 };
 typedef struct { u8 *d; size_t n; } Data;
 
 extern bool own_window; /* started from the desktop: the window would close at the end */
+extern const char *blame; /* what die() writes before its message, for launchers; normally nothing */
 void cli_start(int argc, char **argv);
 [[noreturn]] void leave(int code);
 [[noreturn, gnu::format(printf, 1, 2)]] void die(const char *f, ...);

@@ -158,7 +158,8 @@ pub fn build(b: *std.Build) void {
         const files = b.addWriteFiles();
         for ([_]*std.Build.Step.Compile{ exe, extract, convert }) |program| _ = files.addCopyFile(program.getEmittedBin(), program.out_filename);
         _ = files.addCopyDirectory(b.path("ui"), "ui", .{ .exclude_extensions = &not_for_players });
-        for ([_][]const u8{ "LICENSE", "THIRD-PARTY-LICENSES.txt" }) |f| _ = files.addCopyFile(b.path(f), f);
+        // recomplauncher.json tells RecompLauncher and others how to set up the game. It only counts if it is in the package, beside the programs.
+        for ([_][]const u8{ "LICENSE", "THIRD-PARTY-LICENSES.txt", "recomplauncher.json" }) |f| _ = files.addCopyFile(b.path(f), f);
         _ = files.addCopyDirectory(b.path(b.fmt("package/{s}", .{system})), "", .{});
 
         const packer = b.createModule(.{ .root_source_file = b.path("package/pack.zig"), .target = b.graph.host, .optimize = .fast });

@@ -11,13 +11,15 @@
 #define MAKE_DIR(p) mkdir(p, 0777)
 #endif
 
-bool own_window;
+bool own_window; const char *blame = "";
 #ifdef _WIN32
 int _dowildcard = -1; /* the start code of MinGW replaces *.png by the names of the files, as the shells of other systems do */
 #endif
 void cli_start(int argc, char **argv) {
 #ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8); DWORD who[2]; own_window = GetConsoleProcessList(who, 2) == 1;
+    SetConsoleOutputCP(CP_UTF8); DWORD who[2], mode; own_window = GetConsoleProcessList(who, 2) == 1;
+    /* A launcher gives the program a console that nobody sees, and reads the output itself. Nobody could press Enter there. */
+    if (!GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode) || !GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode)) own_window = false;
     for (int i = 1; i < argc; i++) { /* "my folder\" arrives as my folder", with everything behind it as far as the next quotation mark */
         char *q = strchr(argv[i], '"'); if (q && !q[1]) *q = 0; else if (q) die("Leave out the backslash before a quotation mark: %s", argv[i]);
     }
@@ -29,7 +31,7 @@ void leave(int code) {
     if (own_window) { printf("\nPress Enter to close.\n"); fflush(stdout); for (int c; (c = getchar()) != '\n' && c != EOF;) {} }
     exit(code);
 }
-void die(const char *f, ...) { va_list a; va_start(a, f); fflush(stdout); vfprintf(stderr, f, a); va_end(a); fputc('\n', stderr); leave(1); }
+void die(const char *f, ...) { va_list a; va_start(a, f); fflush(stdout); fputs(blame, stderr); vfprintf(stderr, f, a); va_end(a); fputc('\n', stderr); leave(1); }
 
 bool read_file(const char *path, Data *o) {
     FILE *f = fopen(path, "rb"); *o = (Data){ 0 }; if (!f) return false;

@@ -43,6 +43,9 @@ THE OTHER FILES
   called mods beside kit-mystery.exe, put them there, and switch them on in the
   main menu under Mods.
 - Saved games and options are in %APPDATA%\KitNative\Kit
+  If you play through RecompLauncher, they are in recompdata\saves in this folder.
+- recomplauncher.json is for RecompLauncher and similar programs. They read it to
+  set up the game. You do not need it otherwise.
 
 To remove the game, delete this folder and the one with the saved games.
 

@@ -144,22 +144,24 @@ static int opt_set(lua_State *L) { int i = opt_find(L); if (OPTS[i].flag) *(bool
     if (OPTS[i].p == &opt.music) lv_set_num("MusicVolume", opt.music); else if (OPTS[i].p == &opt.sound) lv_set_num("SampleVolume", opt.sound); /* the scripts save these two */
     settings_save(); return 0; }
 
-/* The options are kept in settings.txt next to the save slots, one "name value" in each line. The two volumes are not:
-   the scripts set them from their own saved variables. */
+/* The options are kept in settings.txt next to the save slots, one "name = value" in each line, which launchers can read and change (recomplauncher.json).
+   Up to version 0.2.1 there was no "="; such files are read, too. The two volumes are not there: the scripts set them from their own saved variables. */
 static const char SETTINGS[] = "settings.txt"; static char kept[1024 + MODS * 32];
 static void settings_text(char *o, size_t cap) {
     size_t n = (size_t)snprintf(o, cap, "kit-settings 1\n");
     const int w = opt.window_w, h = opt.window_h, scale = opt.ui_scale; if (opt.given_scale && scale == opt.given_scale) opt.ui_scale = opt.own_scale;
     if (opt.given_w && w == opt.given_w && h == opt.given_h) { opt.window_w = opt.own_w; opt.window_h = opt.own_h; }
-    for (int i = 0; i < COUNT(OPTS); i++) if (OPTS[i].p != &opt.music && OPTS[i].p != &opt.sound) n += (size_t)snprintf(o + n, cap - n, "%s %d\n", OPTS[i].name, OPTS[i].flag ? *(bool *)OPTS[i].p : *(int *)OPTS[i].p);
-    if (*mods_chosen()) snprintf(o + n, cap - n, "mods %s\n", mods_chosen());
+    for (int i = 0; i < COUNT(OPTS); i++) if (OPTS[i].p != &opt.music && OPTS[i].p != &opt.sound) n += (size_t)snprintf(o + n, cap - n, "%s = %d\n", OPTS[i].name, OPTS[i].flag ? *(bool *)OPTS[i].p : *(int *)OPTS[i].p);
+    if (*mods_chosen()) snprintf(o + n, cap - n, "mods = %s\n", mods_chosen());
     opt.window_w = w; opt.window_h = h; opt.ui_scale = scale;
 }
 void settings_load(void) {
-    size_t n; char *d = opt.nosave ? NULL : save_read(SETTINGS, &n), name[32]; int v, l;
+    size_t n; char *d = opt.nosave ? NULL : save_read(SETTINGS, &n), name[32];
     for (const char *s = d; s && *s; s += strcspn(s, "\n"), s += *s == '\n') {
-        if (!strncmp(s, "mods ", 5)) { char ids[MODS * 32]; snprintf(ids, sizeof ids, "%.*s", (int)strcspn(s + 5, "\r\n"), s + 5); mods_choose(ids); continue; }
-        if (SDL_sscanf(s, "%31s %d%n", name, &v, &l) < 2) continue;
+        const size_t l = strcspn(s, " =\r\n"); const char *of = s + l + strspn(s + l, " ="); snprintf(name, sizeof name, "%.*s", (int)l, s);
+        if (!strcmp(name, "mods")) { char ids[MODS * 32]; snprintf(ids, sizeof ids, "%.*s", (int)strcspn(of, "\r\n"), of); mods_choose(ids); continue; }
+        if (!SDL_isdigit((u8)*of)) continue;
+        const int v = SDL_atoi(of);
         if (!strcmp(name, "classic")) opt.controls = v ? CLASSIC : MODERN_CLICKS; /* a file from before there were three kinds */
         for (int i = 0; i < COUNT(OPTS); i++) if (!strcmp(OPTS[i].name, name)) { if (OPTS[i].flag) *(bool *)OPTS[i].p = v != 0; else *(int *)OPTS[i].p = v; }
     }

@@ -11,7 +11,9 @@ enum { OK = 0, EMPTY = 1, CORRUPT = 2, FAILED = 4 };
 static const char HEAD[] = "kit-save 1\n";
 
 static bool save_path(char *o, size_t n, const char *file) {
-    static char *pref; if (opt.save_dir) { SDL_CreateDirectory(opt.save_dir); snprintf(o, n, "%s/%s", opt.save_dir, file); return true; }
+    static char *pref; char *given; const char *data = opt.save_dir ? NULL : SDL_getenv("RECOMPLAUNCHER_DATA");
+    if (data && *data && SDL_asprintf(&given, "%s/saves", data) > 0) opt.save_dir = given; /* RecompLauncher keeps everything of a game together; --saves comes first */
+    if (opt.save_dir) { SDL_CreateDirectory(opt.save_dir); snprintf(o, n, "%s/%s", opt.save_dir, file); return true; }
     if (!pref) pref = SDL_GetPrefPath("KitNative", "Kit");
     if (!pref) return false;
     snprintf(o, n, "%s%s", pref, file); return true;

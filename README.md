@@ -73,6 +73,7 @@ On Windows you can also drop the ROM or `FileSystem.pak` on `kit-extract.exe`. I
 | `kit-extract ROM.nds [FOLDER]` | The parts of the ROM: header, both programs, overlays, banner and files. Tested with this game and with an invented ROM with overlays and nested folders, so it should work with other DS games, too. |
 | `kit-extract FileSystem.pak [FOLDER]` | All files of the archive |
 | `--overwrite` | Replaces files that are there already and are different. Without it they are left alone and counted, because they may be your own work. |
+| `--setup` | For [launchers](#launchers): `--gamedata-pak --overwrite`, with messages that they can read. Without a file it checks what is there already. |
 | `--names LIST` | A text file with more paths, for a changed archive. A file without a known name is called after its number, such as `1A2B3C4D.bin`; the game finds it nevertheless. |
 
 ## Mods
@@ -163,7 +164,7 @@ zig build package -Dtarget=x86_64-linux-gnu
 
 They are then in `zig-out`: `kit-mystery-VERSION-windows-x86_64.zip` and `kit-mystery-VERSION-linux-x86_64.tar.gz`.
 
-- **What is in them:** the three programs, `ui`, the licences, and a guide for players, [README-WINDOWS.txt](package/windows/README-WINDOWS.txt) or [README-LINUX.txt](package/linux/README-LINUX.txt).
+- **What is in them:** the three programs, `ui`, the licences, [recomplauncher.json](#launchers), and a guide for players, [README-WINDOWS.txt](package/windows/README-WINDOWS.txt) or [README-LINUX.txt](package/linux/README-LINUX.txt).
 - **What is not:** files of the game, and mods. The [samples](#mods) are offered in their own repository. The packages are made from the sources and never from `zig-out`, so your `gamedata` and your [logos](#logos-at-the-start) stay out, too.
 - **Where they run:** Windows 10 or newer, and Linux with glibc 2.31 or newer, which means from 2020 on.
 
@@ -172,6 +173,15 @@ The PS Vita has a command of its own, `zig build vita`. It needs VitaSDK, see [v
 Always give the target, and do not pass on the programs in `zig-out/bin`. A plain `zig build` uses everything that your processor can do, so they may crash on another PC.
 
 `VERSION` is the one in `build.zig.zon`. Change it there for each release. Whatever is in `package/windows` or `package/linux` goes into that package.
+
+### Launchers
+
+[recomplauncher.json](recomplauncher.json) tells [RecompLauncher](https://github.com/elripalda/RecompLauncher), and other launchers that read this file, how to set up the game: the player chooses the ROM, the launcher checks it and runs `kit-extract --setup`, and Play starts the game. The most important options are on the page of the game in the launcher, too. What can be in the file is in the [guide for developers](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md).
+
+- **Only the file in a package counts.** Launchers do not read the one in this repository. `zig build package` puts it into both packages.
+- **Saves and options** are then in `recompdata/saves` in the folder of the game, where the launcher can back them up, and not in the folder of your user account. RecompLauncher names the folder in the environment variable `RECOMPLAUNCHER_DATA`; `--saves` goes before it. To take notebooks along that you began without the launcher, copy the `.txt` files there.
+- **Mods** go into `mods` beside the program, as always. The launcher has a button that opens the folder.
+- **If you rename an option** in `src/screens.c`, or change what its numbers mean, change `recomplauncher.json` as well.
 
 ### Icons
 
@@ -318,7 +328,7 @@ The three notebooks are `slot1.txt` to `slot3.txt`. The mystery of a package is 
 
 If a notebook cannot be saved, the game says so, names the folder and lets you try again, play on or quit. If you play on, it tries again each time that Kit enters a place, and "Not saved" stays at the lower left until it works. A file that cannot be read is never treated as empty, and a damaged one is deleted only after you have agreed.
 
-The options are kept in `settings.txt`, next to the save slots. The file appears when an option is changed for the first time. The two volumes are not in it, because the game's scripts store them with the slots.
+The options are kept in `settings.txt`, next to the save slots, with one `name = value` in each line. Files from version 0.2.1 and earlier, without the `=`, are read as well. The file appears when an option is changed for the first time. The two volumes are not in it, because the game's scripts store them with the slots.
 
 ## Tests
 

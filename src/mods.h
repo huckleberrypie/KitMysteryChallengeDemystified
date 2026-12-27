@@ -2,7 +2,7 @@
 
    A package:  game/    files that replace or join those of the game
                addons/  scripts that run after the original one of the same name
-               ui/      screens, texts.xml, theme.xml, widgets.xml and pictures
+               ui/      screens, texts.xml, theme.xml, widgets.xml, sounds.xml with songs, and pictures
                case/    the scripts of its mystery, if mod.xml has a <case>. LuaVar.Number_Mystery is the id of the package then.
    In the vfs the last three are "mod:<id>/addons/...", "mod:<id>/ui/..." and "mod:<id>/case/...". Everything else in a package is left alone. */
 #ifndef MODS_H

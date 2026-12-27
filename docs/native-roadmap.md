@@ -1,6 +1,6 @@
 # Roadmap for the native client
 
-State of 2026-12-25. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
+State of 2026-12-27. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
 
 ## Approach
 
@@ -148,7 +148,7 @@ Packages can replace files, change rules, and add places, people, outfits and my
 |---|---|---|
 | Extra spots, cameras and doors in original areas | M | |
 | Skipping a scene, people on moving objects, unused commands of the original | M | |
-| Songs and sounds of their own, `.wav`, `.ogg`, MIDI | M | |
+| Sounds of their own, also from `.wav`; music with a clock | S | Songs of their own, as notes or `.ogg`, are done |
 | PNG textures for models, long movements in the Blender export | M | |
 
 ### 8. PS Vita

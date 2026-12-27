@@ -380,7 +380,7 @@ static int check_speed(void) { /* the 30 Hz controller has to reach the original
 
 /* The packages, then the scripts, then the interface. A package that keeps the game from starting is switched off, and it is tried again without it. */
 static void game_load(const char *ui) { script_init(); script_patches(ui); screens_init(ui); }
-static void game_boot(const char *ui) { while (!script_boot()) { screens_quit(); script_quit(); game_load(ui); } }
+static void game_boot(const char *ui) { while (!script_boot()) { screens_quit(); script_quit(); game_load(ui); sound_reload(); } }
 static void game_again(const char *ui) { ui_restart = false; screens_quit(); script_quit(); mods_start(); if (sys.keep) vfs_ahead(); game_load(ui); sound_reload(); opt.no_intro = true; game_boot(ui); SDL_SetWindowTitle(win, gui_title()); }
 
 /* On Windows the icon is in the program, see kit.rc. The programs of other systems have no place for one, so the window gets it here. */

@@ -22,6 +22,10 @@ Sean Barrett and contributors, public domain
 NanoSVG
 © 2013-14 Mikko Mononen, zlib licence
 With changes from ControllerImage
+libogg and libvorbis
+© 2002-2020 Xiph.org Foundation, BSD licence
+minivorbis
+© 2020 Eduardo Bart, BSD licence
 Zig runtime library, with parts of musl
 © Zig contributors, © 2005-2020 Rich Felker and others, MIT licence
 MinGW-w64 runtime library

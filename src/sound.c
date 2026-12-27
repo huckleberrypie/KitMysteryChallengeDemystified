@@ -1,16 +1,19 @@
 /* Music and sounds, see sound.h. The songs are patterns of notes and effects in the manner of Impulse Tracker, with ten channels; six more are
-   for sounds. SDL asks for the mixed sound in a thread of its own. Files are only read in the main thread, and whatever that thread uses is
-   changed between lock() and unlock(). */
+   for sounds. A package can also bring a recording, which ogg.c decodes. SDL asks for the mixed sound in a thread of its own. Files are only read
+   in the main thread, and whatever that thread uses is changed between lock() and unlock(). */
 #include "sound.h"
-#include "xml.h"
+#include "ogg.h"
+#include "mods.h"
 #include "prof.h"
 #include <SDL3/SDL.h>
 
-enum { RATE = 48000, CHANNELS = 10, SOUNDS = 6, IDS = 256, ORDER = 256, OFF = 255 };
+enum { RATE = 48000, CHANNELS = 10, SOUNDS = 6, SONGS = 128, INSTRUMENTS = 512, IDS = 256, ORDER = 256, OFF = 255 }; /* IDS: sounds, and the numbers that a song can use for its instruments */
 
 typedef struct { bool there, held; char name[32], file[96]; int rate, loop, n; s16 *pcm; } Sample; /* loop: -1 if there is none; held: SoundLoad wants it to stay; pcm: from -1 to n + 2 */
-typedef struct { bool there; char name[32], file[96]; int tempo, speed, norder; u8 order[ORDER]; } Song;
-typedef struct { Song songs[IDS]; Sample ins[IDS], sounds[IDS]; float gain; int tap; } Table; /* tap: number of a sound, or -1 */
+typedef struct { /* own: the instruments that a song of a package has brought: where they are in ins[], by their number in the song; 0: it means that of the game */
+    bool there, recorded; char name[32], file[96]; int tempo, speed, norder; u8 order[ORDER]; u16 own[IDS]; float gain; double loop;
+} Song;
+typedef struct { Song songs[SONGS]; Sample ins[INSTRUMENTS], sounds[IDS]; float gain; int tap; } Table; /* tap: number of a sound, or -1 */
 
 typedef struct { const Sample *s; u64 pos, step; float l, r, gl, gr, yl, yr; } Voice; /* pos, step: 32.32; l, r: how loud; gl, gr: on the way there; yl, yr: what came out last */
 typedef struct { u8 flags, again, note, ins, vol, fx, val; } Cell; /* one entry of a row. Everything but the flags is remembered for later rows. */
@@ -20,9 +23,10 @@ typedef struct {
     u8 by_volume, by_pitch, by_ticks; int speed, depth, phase;                         /* the last values of the effects, and the vibrato */
 } Channel;
 typedef struct { const u8 *d; size_t n, at; bool over; } Reader;
+typedef struct { int id; const u8 *d; size_t n; Ogg *ogg; } File; /* a song that is loaded; ogg: if it is a recording */
 
 static Table *tab; static char table_file[1200]; static SDL_AudioStream *out; static bool want_out;
-static struct { int id; const Song *song; u8 *data; size_t size; Channel ch[CHANNELS]; Reader in; int at, row, rows, tick, tempo, speed, rounds; double left; } mu = { .id = -1 };
+static struct { int id; const Song *song; File file; Channel ch[CHANNELS]; Reader in; int at, row, rows, tick, tempo, speed, rounds; double left; float level, last[2]; bool told; } mu = { .id = -1 }; /* the last line: of a recording */
 static Voice fx[SOUNDS]; static int vol_music = 4, vol_sounds = 7; static bool smooth = true; static float tail_l, tail_r; /* what is left of a note that was cut off */
 size_t sound_bytes;
 
@@ -31,35 +35,80 @@ static void unlock(void) { if (out) SDL_UnlockAudioStream(out); }
 
 /* ---- sounds.xml ---- */
 
+typedef struct { bool package; int bad; char first[320]; } Report; /* mistakes in the file of the game go to the log, and the first one of a package to first */
+static void wrong(Report *r, const XmlNode *n, const char *fmt, ...) {
+    char b[240]; va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
+    if (!r->package) wf_log("warning: sounds.xml:%d: %s", n->line, b); else if (!r->bad) snprintf(r->first, sizeof r->first, "%s:%d: %s", n->file, n->line, b);
+    r->bad++;
+}
 static bool whole(const XmlNode *n, const char *name, int lo, int hi, int *v) { const char *s = xml_get(n, name, ""); char *e; long x = strtol(s, &e, 10); *v = (int)x; return *s && !*e && x >= lo && x <= hi; }
+static bool real(const XmlNode *n, const char *name, double lo, double hi, double *v) { const char *s = xml_get(n, name, ""); char *e; *v = SDL_strtod(s, &e); return *s && !*e && *v >= lo && *v <= hi; }
+static void only(Report *r, const XmlNode *n, const char *names) { for (int i = 0; i < n->nattr; i++) { char k[48]; snprintf(k, sizeof k, " %s ", n->attr[i].name); if (!strstr(names, k)) wrong(r, n, "<%s> has no %s", n->name, n->attr[i].name); } }
+static bool ends(const char *s, const char *e) { const size_t a = strlen(s), b = strlen(e); return a > b && !SDL_strcasecmp(s + a - b, e); }
+static bool read_file(Report *r, const XmlNode *n, char *file, char *name) { const char *f = xml_get(n, "file", ""); if (!*f || strlen(f) > 95) { wrong(r, n, "file is missing or too long"); return false; } snprintf(file, 96, "%s", f); snprintf(name, 32, "%s", xml_get(n, "name", "")); return true; }
+static void read_sample(Report *r, const XmlNode *n, Sample *s) {
+    int x; if (!read_file(r, n, s->file, s->name)) return;
+    s->there = true; s->loop = -1; only(r, n, " id name file rate loop ");
+    if (!whole(n, "rate", 1000, 192000, &s->rate)) wrong(r, n, "rate has to be from 1000 to 192000");
+    if (xml_attr(n, "loop")) { if (whole(n, "loop", 0, 1 << 28, &x)) s->loop = x; else wrong(r, n, "loop has to be the number of a sample"); }
+}
+static void read_song(Report *r, const XmlNode *n, Song *s) {
+    if (!read_file(r, n, s->file, s->name)) return;
+    s->there = true; s->recorded = ends(s->file, ".ogg"); s->gain = 1; double x;
+    if (s->recorded) {
+        only(r, n, " id name file gain loop ");
+        if (xml_attr(n, "gain")) { if (real(n, "gain", 0.01, 4, &x)) s->gain = (float)x; else wrong(r, n, "gain has to be from 0.01 to 4"); }
+        if (xml_attr(n, "loop") && !real(n, "loop", 0, 36000, &s->loop)) wrong(r, n, "loop has to be a number of seconds");
+        return;
+    }
+    only(r, n, " id name file tempo speed order ");
+    if (!ends(s->file, ".music")) wrong(r, n, "a song is a .music or an .ogg file");
+    if (!whole(n, "tempo", 16, 1000, &s->tempo)) wrong(r, n, "tempo has to be from 16 to 1000");
+    if (!whole(n, "speed", 1, 255, &s->speed)) wrong(r, n, "speed has to be from 1 to 255");
+    const char *p = xml_get(n, "order", ""); for (char *e; *p && s->norder < ORDER; p = e) { long v = strtol(p, &e, 10); if (e == p || v < 0 || v > 254) { s->norder = 0; break; } s->order[s->norder++] = (u8)v; e += strspn(e, " \t\r\n"); }
+    if (!s->norder || s->norder == ORDER) wrong(r, n, "order has to be 1 to %d numbers from 0 to 254", ORDER - 1);
+}
+static int named(const Table *t, const char *name) { for (int i = 0; i < SONGS; i++) if (t->songs[i].there && !strcmp(t->songs[i].name, name)) return i; return -1; }
+static void read_game(Report *r, const XmlNode *root, Table *t) {
+    for (const XmlNode *n = root->child; n; n = n->next) {
+        const bool song = !strcmp(n->name, "song"), ins = !strcmp(n->name, "instrument"); int id;
+        if (!strcmp(n->name, "output")) { t->gain = (float)SDL_atof(xml_get(n, "gain", "")); if (!(t->gain > 0 && t->gain <= 4)) wrong(r, n, "gain has to be above 0, up to 4"); continue; }
+        if (!strcmp(n->name, "tap")) { if (!whole(n, "sound", 0, IDS - 1, &t->tap)) wrong(r, n, "sound has to be the number of a sound"); continue; }
+        if (!song && !ins && strcmp(n->name, "sound")) { wrong(r, n, "<output>, <tap>, <song>, <instrument> and <sound> belong here, not <%s>", n->name); continue; }
+        if (!whole(n, "id", 0, song ? SONGS - 1 : IDS - 1, &id)) { wrong(r, n, "id has to be a number from 0 to %d", song ? SONGS - 1 : IDS - 1); continue; }
+        if (song ? t->songs[id].there : ins ? t->ins[id].there : t->sounds[id].there) wrong(r, n, "there are two of <%s> %d", n->name, id);
+        if (song) read_song(r, n, &t->songs[id]); else read_sample(r, n, ins ? &t->ins[id] : &t->sounds[id]);
+    }
+}
+/* The songs of a package have names instead of numbers, and get the numbers that are free. One with the name of a song that is there takes its place. */
+static void read_package(Report *r, const XmlNode *root, Table *t) {
+    if (strcmp(root->name, "sounds")) wrong(r, root, "The outermost element must be <sounds>.");
+    for (const XmlNode *n = root->child; n; n = n->next) {
+        const char *name = xml_get(n, "name", ""), *p = name; while (SDL_isalnum((u8)*p) || *p == '_') p++;
+        if (strcmp(n->name, "song")) { wrong(r, n, "In a package, only <song> belongs here, not <%s>.", n->name); continue; }
+        if (xml_attr(n, "id")) wrong(r, n, "The game chooses the number of a song itself. Leave out id.");
+        if (!*name || *p || SDL_isdigit((u8)*name) || strlen(name) > 31) { wrong(r, n, "<song> needs a name made of letters, digits and _, 31 characters at most."); continue; }
+        int id = named(t, name); for (int i = 0; i < SONGS && id < 0; i++) if (!t->songs[i].there) id = i;
+        if (id < 0) { wrong(r, n, "There are more than %d songs.", SONGS); return; }
+        Song *s = &t->songs[id]; *s = (Song){ 0 }; read_song(r, n, s);
+        for (const XmlNode *c = n->child; c; c = c->next) {
+            int no, k = INSTRUMENTS - 1; while (k >= IDS && t->ins[k].there) k--; /* the numbers below IDS are those of the game */
+            if (strcmp(c->name, "instrument") || s->recorded) wrong(r, c, s->recorded ? "A recording has no <%s>." : "Only <instrument> belongs into a song, not <%s>.", c->name);
+            else if (!whole(c, "id", 0, IDS - 1, &no) || s->own[no]) wrong(r, c, "id has to be a number from 0 to %d that no other instrument of this song has.", IDS - 1);
+            else if (k < IDS) wrong(r, c, "There are more than %d instruments.", INSTRUMENTS - IDS);
+            else { read_sample(r, c, &t->ins[k]); s->own[no] = (u16)k; }
+        }
+    }
+}
+bool sound_package_ok(const XmlDoc *d, char *err, size_t max) { Table *t = calloc(1, sizeof *t); Report r = { .package = true }; read_package(&r, d->root, t); free(t); if (r.bad) snprintf(err, max, "%s", r.first); return !r.bad; }
 static Table *table_read(void) {
     char err[300]; char *src = (char *)file_load(table_file, NULL); if (!src) { wf_log("warning: %s cannot be read, so there is no sound", table_file); return NULL; }
     XmlDoc *d = xml_parse("sounds.xml", src, err, sizeof err); SDL_free(src); if (!d) { wf_log("warning: %s", err); return NULL; }
-    Table *t = calloc(1, sizeof *t); int bad = 0; t->gain = 1; t->tap = -1;
-#define WRONG(...) (snprintf(err, sizeof err, __VA_ARGS__), wf_log("warning: sounds.xml:%d: %s", n->line, err), bad++)
-    for (const XmlNode *n = d->root->child; n; n = n->next) {
-        const bool song = !strcmp(n->name, "song"), ins = !strcmp(n->name, "instrument"); int id, x;
-        if (!strcmp(n->name, "output")) { t->gain = (float)SDL_atof(xml_get(n, "gain", "")); if (!(t->gain > 0 && t->gain <= 4)) WRONG("gain has to be above 0, up to 4"); continue; }
-        if (!strcmp(n->name, "tap")) { if (!whole(n, "sound", 0, IDS - 1, &t->tap)) WRONG("sound has to be the number of a sound"); continue; }
-        if (!song && !ins && strcmp(n->name, "sound")) { WRONG("<output>, <tap>, <song>, <instrument> and <sound> belong here, not <%s>", n->name); continue; }
-        for (int i = 0; i < n->nattr; i++) { char k[48]; snprintf(k, sizeof k, " %s ", n->attr[i].name); if (!strstr(song ? " id name file tempo speed order " : " id name file rate loop ", k)) WRONG("<%s> has no %s", n->name, n->attr[i].name); }
-        if (!whole(n, "id", 0, IDS - 1, &id)) { WRONG("id has to be a number from 0 to %d", IDS - 1); continue; }
-        const char *file = xml_get(n, "file", ""); if (!*file || strlen(file) > 95) { WRONG("file is missing or too long"); continue; }
-        if (song) {
-            Song *s = &t->songs[id]; if (s->there) WRONG("there are two songs %d", id);
-            s->there = true; snprintf(s->file, sizeof s->file, "%s", file); snprintf(s->name, sizeof s->name, "%s", xml_get(n, "name", ""));
-            if (!whole(n, "tempo", 16, 1000, &s->tempo)) WRONG("tempo has to be from 16 to 1000");
-            if (!whole(n, "speed", 1, 255, &s->speed)) WRONG("speed has to be from 1 to 255");
-            const char *p = xml_get(n, "order", ""); for (char *e; *p && s->norder < ORDER; p = e) { long v = strtol(p, &e, 10); if (e == p || v < 0 || v > 254) { s->norder = 0; break; } s->order[s->norder++] = (u8)v; e += strspn(e, " \t\r\n"); }
-            if (!s->norder || s->norder == ORDER) WRONG("order has to be 1 to %d numbers from 0 to 254", ORDER - 1);
-        } else {
-            Sample *s = ins ? &t->ins[id] : &t->sounds[id]; if (s->there) WRONG("there are two of <%s> %d", n->name, id);
-            s->there = true; snprintf(s->file, sizeof s->file, "%s", file); snprintf(s->name, sizeof s->name, "%s", xml_get(n, "name", ""));
-            if (!whole(n, "rate", 1000, 192000, &s->rate)) WRONG("rate has to be from 1000 to 192000");
-            s->loop = -1; if (xml_attr(n, "loop")) { if (whole(n, "loop", 0, 1 << 28, &x)) s->loop = x; else WRONG("loop has to be the number of a sample"); }
-        }
+    Table *t = calloc(1, sizeof *t); Report r = { 0 }; t->gain = 1; t->tap = -1; read_game(&r, d->root, t); xml_free(d); if (r.bad) { free(t); return NULL; }
+    for (int i = 0; i < mods_used(); i++) { /* mods.c has checked them */
+        const Mod *m = mods_use(i); const char *f = mods_file(m, "ui", "sounds.xml"); src = f ? (char *)vfs_read(f, NULL) : NULL; d = src ? xml_parse("sounds.xml", src, err, sizeof err) : NULL; SDL_free(src); if (!d) continue;
+        r = (Report){ .package = true }; read_package(&r, d->root, t); xml_free(d); if (r.bad) wf_log("warning: package %s: %s", m->id, r.first);
     }
-    xml_free(d); if (bad) { free(t); return NULL; }
     return t;
 }
 
@@ -133,11 +182,12 @@ static bool pattern(Reader *r, const u8 *d, size_t n, int i, int *rows) { /* goe
     if (n < 4 || (u32)i >= le32(d) || (size_t)i * 4 + 8 > n) return false;
     *r = (Reader){ .d = d, .n = n, .at = le32(d + 4 + i * 4) }; *rows = get(r); return !r->over;
 }
-static bool song_read(const Song *s, u8 *d, size_t n, bool used[IDS]) { /* whether it is complete, and which instruments it needs */
+static int ins_of(const Song *s, int no) { return s->own[no] ? s->own[no] : no; }
+static bool song_read(const Song *s, const u8 *d, size_t n, bool used[INSTRUMENTS]) { /* whether it is complete, and which instruments it needs */
     for (int i = 0; i < s->norder; i++) {
         Cell c[CHANNELS] = { 0 }, *p[CHANNELS]; Reader r; int rows; for (int k = 0; k < CHANNELS; k++) p[k] = &c[k];
         if (!pattern(&r, d, n, s->order[i], &rows)) return false;
-        while (rows--) { read_row(&r, p); for (int k = 0; k < CHANNELS; k++) if (c[k].flags & 2) used[c[k].ins] = true; }
+        while (rows--) { read_row(&r, p); for (int k = 0; k < CHANNELS; k++) if (c[k].flags & 2) used[ins_of(s, c[k].ins)] = true; }
         if (r.over) return false;
     }
     return true;
@@ -145,7 +195,7 @@ static bool song_read(const Song *s, u8 *d, size_t n, bool used[IDS]) { /* wheth
 static void note(Channel *c) { /* starts the note of this row, or only sets the volume if there is none */
     const Cell *e = &c->c; if (!(e->flags & 0x11)) { if (e->flags & 0x44) c->vol = e->vol; return; }
     if (e->note == OFF) { cut(&c->v); return; }
-    const Sample *s = e->flags & 0x20 && c->v.s ? c->v.s : &tab->ins[e->ins];
+    const Sample *s = e->flags & 0x20 && c->v.s ? c->v.s : &tab->ins[ins_of(mu.song, e->ins)];
     c->vol = e->vol; c->pitch = exp2((e->note - 60) / 12.0); start(&c->v, s);
 }
 static void shake(Channel *c) { c->phase = (c->phase + c->speed) & 63; int s = (int)lrint(64 * sin(c->phase * M_PI / 32)); c->heard = c->pitch * exp2((c->depth * s >> 6) / 768.0); }
@@ -208,7 +258,7 @@ static void later(Channel *c) { /* the other ticks */
 static void next_row(void) {
     for (int i = 0; mu.row >= mu.rows; i++) { /* the next part */
         if (++mu.at < 0 || mu.at >= mu.song->norder) { mu.at = 0; mu.rounds++; }
-        mu.row = 0; if (!pattern(&mu.in, mu.data, mu.size, mu.song->order[mu.at], &mu.rows) || i > mu.song->norder) return; /* a song without a single row */
+        mu.row = 0; if (!pattern(&mu.in, mu.file.d, mu.file.n, mu.song->order[mu.at], &mu.rows) || i > mu.song->norder) return; /* a song without a single row */
     }
     Cell *p[CHANNELS]; for (int i = 0; i < CHANNELS; i++) p[i] = &mu.ch[i].c;
     mu.row++; read_row(&mu.in, p); for (int i = 0; i < CHANNELS; i++) effect(&mu.ch[i]);
@@ -218,11 +268,22 @@ static void music_tick(void) {
     for (int i = 0; i < CHANNELS; i++) { Channel *c = &mu.ch[i]; if (!c->v.s) continue; rate(&c->v, c->heard); level(&c->v, loud(c->vol, vol_music), clampi(c->pan, 0, 127)); }
 }
 
+static float level_of(const Song *s) { return (float)loud(64, vol_music) / 128 * s->gain * 32768; } /* like one note at its loudest: so a recording that was made as loud as usual fits to the songs of the game */
+static void mix_recording(float *o, int n) {
+    if (!o) { ogg_skip(mu.file.ogg, n); return; }
+    static float b[1024]; const float to = level_of(mu.song);
+    for (int k; n > 0; n -= k) {
+        k = n < COUNT(b) / 2 ? n : COUNT(b) / 2; ogg_read(mu.file.ogg, b, k);
+        for (int i = 0; i < k; i++) { mu.level += (to - mu.level) * (1 / 96.f); *o++ += mu.last[0] = b[i * 2] * mu.level; *o++ += mu.last[1] = b[i * 2 + 1] * mu.level; }
+    }
+}
+
 /* o: n pairs from -1 to 1, or NULL */
 static void mix_all(float *o, int n) {
     if (o) memset(o, 0, sizeof *o * 2 * (size_t)n);
+    if (mu.file.ogg) mix_recording(o, n);
     for (int at = 0, k; at < n; at += k) {
-        k = n - at; if (mu.data) { if (mu.left <= 0) { music_tick(); mu.left += 2.5 / mu.tempo * RATE; } int l = (int)ceil(mu.left); if (l < k) k = l; }
+        k = n - at; if (mu.file.d && !mu.file.ogg) { if (mu.left <= 0) { music_tick(); mu.left += 2.5 / mu.tempo * RATE; } int l = (int)ceil(mu.left); if (l < k) k = l; }
         for (int i = 0; i < CHANNELS + SOUNDS; i++) { Voice *v = i < CHANNELS ? &mu.ch[i].v : &fx[i - CHANNELS]; if (v->s) voice_mix(v, o ? o + at * 2 : NULL, k); }
         mu.left -= k;
     }
@@ -257,6 +318,7 @@ bool sound_recording(void) { return rec.f; }
 static void record_end(void) { if (!rec.f) return; head(); fclose(rec.f); rec.f = NULL; }
 bool sound_record(const char *file) { record_end(); if (out || !(rec.f = fopen(file, "wb"))) return false; rec.n = 0; head(); return true; }
 void sound_run(double seconds) {
+    if (mu.file.ogg && !mu.told && ogg_broken(mu.file.ogg)) { mu.told = true; wf_log("warning: %s is damaged after %.1f seconds", mu.song->file, ogg_at(mu.file.ogg)); }
     if (out || !tab) return;
     rec.rest += seconds * RATE; int n = (int)rec.rest; rec.rest -= n; if (!rec.f) { mix_all(NULL, n); return; }
     while (n > 0) {
@@ -267,42 +329,47 @@ void sound_run(double seconds) {
 
 /* ---- commands ---- */
 
+static void file_free(File *f) { if (!f->d) return; ogg_close(f->ogg); vfs_return(f->d); sound_bytes -= f->n; *f = (File){ .id = -1 }; }
 static void music_drop(void) { /* the song ends. Its instruments stay, because the next one uses many of them. */
-    u8 *d = mu.data; lock(); for (int i = 0; i < CHANNELS; i++) cut(&mu.ch[i].v);
-    mu.data = NULL; mu.song = NULL; mu.id = -1; mu.at = mu.row = 0; mu.left = 0; unlock(); sound_bytes -= d ? mu.size : 0; SDL_free(d);
+    File f = mu.file; lock(); for (int i = 0; i < CHANNELS; i++) cut(&mu.ch[i].v);
+    if (f.ogg && smooth) { tail_l += mu.last[0]; tail_r += mu.last[1]; }
+    mu.file = (File){ .id = -1 }; mu.song = NULL; mu.id = -1; mu.at = mu.row = 0; mu.left = 0; unlock(); file_free(&f);
 }
-static bool in_use[IDS], kept[IDS]; /* the instruments of the song that is played, and of those that may come next */
-static struct { int id; u8 *d; size_t n; } next[4]; static int nnext; /* the files of the latter */
-static void ins_sweep(void) { for (int i = 0; i < IDS; i++) if (!in_use[i] && !kept[i]) sample_free(&tab->ins[i]); }
-static u8 *song_load(const Song *s, size_t *n, bool used[IDS]) { /* the file, and which instruments it needs */
-    u8 *d = vfs_read(s->file, n); if (d && song_read(s, d, *n, used)) return d;
-    wf_log("warning: %s is %s", s->file, d ? "damaged" : "missing"); SDL_free(d); memset(used, 0, sizeof *used * IDS); return NULL;
+static bool in_use[INSTRUMENTS], kept[INSTRUMENTS]; /* the instruments of the song that is played, and of those that may come next */
+static File next[4]; static int nnext; /* the files of the latter */
+static void ins_sweep(void) { for (int i = 0; i < INSTRUMENTS; i++) if (!in_use[i] && !kept[i]) sample_free(&tab->ins[i]); }
+static File song_load(int id, bool used[INSTRUMENTS]) { /* the file, and which instruments it needs. d is NULL if it cannot be played. */
+    const Song *s = &tab->songs[id]; File f = { .id = id }; char err[160] = "is missing"; f.d = vfs_lend(s->file, &f.n); if (f.d) sound_bytes += f.n;
+    if (f.d && (s->recorded ? (f.ogg = ogg_open(f.d, f.n, s->loop, RATE, err, sizeof err)) != NULL : song_read(s, f.d, f.n, used) || !snprintf(err, sizeof err, "is damaged"))) return f;
+    wf_log("warning: %s %s", s->file, err); file_free(&f); memset(used, 0, sizeof *used * INSTRUMENTS); return f;
 }
-static void ins_load(const Song *s, const bool used[IDS]) { for (int i = 0; i < IDS; i++) if (used[i] && !sample_load(&tab->ins[i]) && !tab->ins[i].there) wf_log("warning: %s needs instrument %d, which sounds.xml does not have", s->file, i); }
-static void next_forget(void) { while (nnext) { nnext--; if (next[nnext].d) sound_bytes -= next[nnext].n; SDL_free(next[nnext].d); } memset(kept, 0, sizeof kept); }
+static void ins_load(const Song *s, const bool used[INSTRUMENTS]) { for (int i = 0; i < INSTRUMENTS; i++) if (used[i] && !sample_load(&tab->ins[i]) && !tab->ins[i].there) wf_log("warning: %s needs instrument %d, which sounds.xml does not have", s->file, i); }
+static void next_forget(void) { while (nnext) file_free(&next[--nnext]); memset(kept, 0, sizeof kept); }
 void music_ready(const int *id, int n) {
     if (!tab) return;
     next_forget(); for (int i = 0; i < n && nnext < COUNT(next); i++) {
-        if (id[i] < 0 || id[i] >= IDS || !tab->songs[id[i]].there) { wf_log("warning: there is no music %d", id[i]); continue; }
-        const Song *s = &tab->songs[id[i]]; size_t size = 0; bool used[IDS] = { 0 }; u8 *d = song_load(s, &size, used); if (!d) continue;
-        next[nnext].id = id[i]; next[nnext].d = d; next[nnext++].n = size; sound_bytes += size; ins_load(s, used); for (int k = 0; k < IDS; k++) kept[k] |= used[k];
+        if (id[i] < 0 || id[i] >= SONGS || !tab->songs[id[i]].there) { wf_log("warning: there is no music %d", id[i]); continue; }
+        if (tab->songs[id[i]].recorded) continue; /* some megabytes for something that may never be heard */
+        bool used[INSTRUMENTS] = { 0 }; const File f = song_load(id[i], used); if (!f.d) continue;
+        next[nnext++] = f; ins_load(&tab->songs[id[i]], used); for (int k = 0; k < INSTRUMENTS; k++) kept[k] |= used[k];
     }
     ins_sweep();
 }
 void music_stop(void) { if (mu.id < 0 || !tab) return; wf_log("music off"); music_drop(); memset(in_use, 0, sizeof in_use); ins_sweep(); }
 static void music_begin(int id) {
-    const Song *s = &tab->songs[id]; size_t n = 0; u8 *d = NULL; bool used[IDS] = { 0 };
-    for (int i = 0; i < nnext; i++) if (next[i].id == id && next[i].d) { d = next[i].d; n = next[i].n; next[i].d = NULL; sound_bytes -= n; song_read(s, d, n, used); break; }
-    if (!d) d = song_load(s, &n, used);
+    const Song *s = &tab->songs[id]; File f = { .id = -1 }; bool used[INSTRUMENTS] = { 0 };
+    for (int i = 0; i < nnext && !f.d; i++) if (next[i].id == id && next[i].d) { f = next[i]; next[i] = (File){ .id = -1 }; song_read(s, f.d, f.n, used); }
+    if (!f.d) f = song_load(id, used);
     music_drop(); memcpy(in_use, used, sizeof in_use); ins_sweep(); ins_load(s, used);
     lock(); memset(mu.ch, 0, sizeof mu.ch); for (int i = 0; i < CHANNELS; i++) { mu.ch[i].pan = 64; mu.ch[i].pitch = mu.ch[i].heard = 1; }
-    mu.song = s; mu.size = n; mu.at = -1; mu.row = mu.rows = mu.rounds = 0; mu.tick = 1; mu.tempo = s->tempo; mu.speed = s->speed; mu.left = 0; mu.id = id; mu.data = d; unlock(); if (d) sound_bytes += n;
+    mu.song = s; mu.at = -1; mu.row = mu.rows = mu.rounds = 0; mu.tick = 1; mu.tempo = s->tempo; mu.speed = s->speed; mu.left = 0; mu.id = id; mu.file = f; mu.level = level_of(s); mu.last[0] = mu.last[1] = 0; mu.told = false; unlock();
 }
 void music_play(int id) {
     if (id == mu.id || !tab) return;
-    if (id < 0 || id >= IDS || !tab->songs[id].there) { wf_log("warning: there is no music %d", id); return; }
-    wf_log("music %d", id); music_begin(id);
+    if (id < 0 || id >= SONGS || !tab->songs[id].there) { wf_log("warning: there is no music %d", id); return; }
+    wf_log("music %d %s", id, tab->songs[id].name); music_begin(id);
 }
+const char *music_name(int id) { return tab && id >= 0 && id < SONGS && tab->songs[id].there ? tab->songs[id].name : ""; }
 static Sample *sound_of(int id) { return tab && id >= 0 && id < IDS && tab->sounds[id].there ? &tab->sounds[id] : NULL; }
 void sound_load(int id) { Sample *s = sound_of(id); if (s) s->held = sample_load(s); }
 void sound_stop(int id) { const Sample *s = sound_of(id); lock(); for (int i = 0; s && i < SOUNDS; i++) if (fx[i].s == s) cut(&fx[i]); unlock(); }
@@ -326,7 +393,8 @@ void sound_options(int music, int sounds, bool even) {
 }
 const char *sound_text(void) {
     static char b[160]; int m = 0, e = 0; lock(); for (int i = 0; i < CHANNELS; i++) m += mu.ch[i].v.s != NULL; for (int i = 0; i < SOUNDS; i++) e += fx[i].s != NULL;
-    const int id = mu.id, at = mu.at, row = mu.row; unlock(); snprintf(b, sizeof b, "music %d %s  place %d row %d  %d notes  %d sounds%s", id, id >= 0 ? tab->songs[id].name : "off", at, row, m, e, out ? "" : "  no loudspeaker"); return b;
+    const int id = mu.id, at = mu.at, row = mu.row; const Ogg *o = mu.file.ogg; const int now = o ? (int)ogg_at(o) : 0, all = o ? (int)ogg_length(o) : 0; unlock();
+    if (o) snprintf(b, sizeof b, "music %d %s  %d:%02d of %d:%02d  %d sounds%s", id, tab->songs[id].name, now / 60, now % 60, all / 60, all % 60, e, out ? "" : "  no loudspeaker"); else snprintf(b, sizeof b, "music %d %s  place %d row %d  %d notes  %d sounds%s", id, id >= 0 ? tab->songs[id].name : "off", at, row, m, e, out ? "" : "  no loudspeaker"); return b;
 }
 
 /* ---- begin and end ---- */
@@ -340,9 +408,10 @@ bool sound_init(const char *table, bool device) {
 bool sound_reload(void) {
     Table *t = table_read(); if (!t) return false;
     if (!tab) { tab = t; sound_device(); return true; }
-    const int id = mu.id; bool held[IDS]; for (int i = 0; i < IDS; i++) held[i] = tab->sounds[i].held;
+    char song[32]; snprintf(song, sizeof song, "%s", music_name(mu.id)); /* with other packages, a song can have another number */
+    bool held[IDS]; for (int i = 0; i < IDS; i++) held[i] = tab->sounds[i].held;
     drop_all(); Table *old = tab; lock(); tab = t; unlock(); free(old); for (int i = 0; i < IDS; i++) if (held[i]) sound_load(i);
-    if (id >= 0) music_play(id);
+    if (*song && named(tab, song) >= 0) music_play(named(tab, song));
     return true;
 }
 void sound_quit(void) { record_end(); if (out) SDL_DestroyAudioStream(out); out = NULL; drop_all(); free(tab); tab = NULL; }
@@ -350,15 +419,13 @@ void sound_quit(void) { record_end(); if (out) SDL_DestroyAudioStream(out); out 
 int sound_check(void) {
     if (!tab) return 1;
     int bad = 0, count[3] = { 0 }; const int before = wf_warnings;
-    for (int i = 0; i < IDS; i++) {
-        if (tab->ins[i].there) { count[1]++; bad += !sample_load(&tab->ins[i]); }
-        if (tab->sounds[i].there) { count[2]++; bad += !sample_load(&tab->sounds[i]); }
-    }
+    for (int i = 0; i < INSTRUMENTS; i++) if (tab->ins[i].there) { count[1]++; bad += !sample_load(&tab->ins[i]); }
+    for (int i = 0; i < IDS; i++) if (tab->sounds[i].there) { count[2]++; bad += !sample_load(&tab->sounds[i]); }
     const double mb = (double)sound_bytes / (1 << 20);
-    for (int i = 0; i < IDS; i++) if (tab->songs[i].there) {
+    for (int i = 0; i < SONGS; i++) if (tab->songs[i].there) {
         count[0]++; music_begin(i);
-        double t = 0; while (mu.data && !mu.rounds && t < 1200) { float b[2048]; if ((int)t % 8) mix_all(NULL, 1024); else mix_all(b, 1024); const int at = mu.at; t += 1024.0 / RATE; if (mu.at < at) break; }
-        if (!mu.data) bad++;
+        const Ogg *o = mu.file.ogg; double t = 0; float b[2048]; while (o ? !ogg_rounds(o) && !ogg_broken(o) : mu.file.d && !mu.rounds && t < 1200) { mix_all(!o && (int)t % 8 ? NULL : b, 1024); t += 1024.0 / RATE; }
+        if (!mu.file.d || (o && ogg_broken(o))) { bad++; if (o) wf_log("  problem: %s is damaged after %.1f seconds", mu.song->file, ogg_at(o)); }
     }
     drop_all(); bad += wf_warnings - before > bad ? wf_warnings - before - bad : 0;
     wf_log("check: %d songs, %d instruments and %d sounds, %.1f MB, %d problems", count[0], count[1], count[2], mb, bad); return bad;

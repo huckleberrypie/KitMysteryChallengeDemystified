@@ -72,7 +72,7 @@ static const Entry *find(const char *path) {
 
 /* On a system with slow files and enough memory, a thread reads the archive and the packages that are in use, while the game goes on. The main thread takes
    from there what has arrived, and reads the rest itself as usual. "have" is what connects the two: the bytes up to there are complete and never change. */
-typedef struct { char *path; const Zip *zip; u8 *d; size_t size; SDL_AtomicInt have; } Ahead; /* number 0 is the archive; a loose file of a package has no zip */
+typedef struct { char *path; const Zip *zip; u8 *d; size_t size; SDL_AtomicInt have; bool lent; } Ahead; /* number 0 is the archive; a loose file of a package has no zip; lent: see vfs_lend */
 static Ahead *ahead; static int nahead; static SDL_Thread *reader; static SDL_AtomicInt reader_ends; static Uint64 ahead_ns; static bool ahead_told;
 static size_t ahead_have(const Ahead *a) { return (size_t)SDL_GetAtomicInt((SDL_AtomicInt *)&a->have); }
 static int SDLCALL read_ahead(void *u) {
@@ -90,7 +90,7 @@ static int SDLCALL read_ahead(void *u) {
     ahead_ns += SDL_GetTicksNS() - from; return 0;
 }
 static void ahead_wait(void) { if (!reader) return; SDL_SetAtomicInt(&reader_ends, 1); SDL_WaitThread(reader, NULL); SDL_SetAtomicInt(&reader_ends, 0); reader = NULL; }
-static void ahead_drop(Ahead *a) { if (a->zip) ((Zip *)a->zip)->all = NULL; SDL_free(a->path); SDL_free(a->d); *a = (Ahead){ 0 }; }
+static void ahead_drop(Ahead *a) { if (a->zip) ((Zip *)a->zip)->all = NULL; SDL_free(a->path); if (!a->lent) SDL_free(a->d); *a = (Ahead){ 0 }; }
 static const u8 *ahead_all(const Ahead *a) { const size_t n = ahead_have(a); return n && n == a->size ? a->d : NULL; }
 static const Ahead *ahead_find(const char *path) { for (int i = 1; i < nahead; i++) if (ahead[i].path && !strcmp(ahead[i].path, path)) return &ahead[i]; return NULL; }
 static bool ahead_part(u64 at, void *to, size_t n) { if (!nahead || at + n > ahead_have(&ahead[0])) return false; memcpy(to, ahead[0].d + at, n); return true; }
@@ -223,3 +223,9 @@ u8 *vfs_read(const char *path, size_t *size) {
     if (size) *size = d ? n : 0;
     prof(was); return d;
 }
+/* For a large file that is needed for a long time: if it was read ahead, it is there already, and a second copy would be a waste. */
+const u8 *vfs_lend(const char *path, size_t *size) {
+    const Entry *e = find(path); Ahead *a = e && e->owner && !e->zip && nahead ? (Ahead *)ahead_find(e->real) : NULL; const u8 *d = a && !a->lent ? ahead_all(a) : NULL; if (!d) return vfs_read(path, size);
+    ahead_tell(); a->lent = true; *size = a->size; return d;
+}
+void vfs_return(const u8 *d) { for (int i = 1; i < nahead; i++) if (d && ahead[i].d == d) { ahead[i].lent = false; return; } SDL_free((u8 *)d); } /* if it is not there any more, others have been read ahead meanwhile */

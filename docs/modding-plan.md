@@ -1,6 +1,6 @@
 # Modding plan
 
-State of 2026-12-24. **Packages work, and can bring mysteries of their own.** How to use and make them is in the [modding guide](modding-guide.md). This page has the reasons behind it, what was tested, and what is still to be built.
+State of 2026-12-27. **Packages work, and can bring mysteries of their own.** How to use and make them is in the [modding guide](modding-guide.md). This page has the reasons behind it, what was tested, and what is still to be built.
 It belongs to the [native client](../README.md) and extends the [roadmap](native-roadmap.md).
 
 ## Summary
@@ -51,7 +51,7 @@ These tests were made before anything was built, with scratch copies of the game
 | **One more clip for a person of the game** | A model file | Yes, but the file holds the mesh of the game, so it cannot be shared |
 | **New area** | `.dss`, textures, a script, a way in from an existing area | Yes. Sample: `meme_plaza` |
 | **Minigame or special screen** | One XML screen with Lua | Yes |
-| **Sounds and music** | Files in the formats of the game | Only in place of original ones, see [Music and sounds](#music-and-sounds) |
+| **Sounds and music** | Files in the formats of the game | Songs: yes, as notes or as `.ogg`. Sounds: only in place of original ones. See [Music and sounds](#music-and-sounds) |
 | **High-resolution textures** | `.dstex` files up to 1024 x 1024 | Yes, mostly with 256 colours. `.png` files not yet. See [limits](#high-resolution-and-many-triangles). |
 | **New case in existing areas** | Case scripts, dialogs, evidence, clue book, ending pages | Yes. Sample: `lilac` |
 | **New case with own areas and people** | All of the above | Yes |
@@ -195,16 +195,17 @@ The client plays the formats of the game, see [sound-format.md](sound-format.md)
 | | Limit |
 |---|---|
 | Notes at the same time | 10. Of the notes in a full arrangement, the least important ones have to go. |
-| Instruments | The 26 of the game, such as trumpets, strings and drums. A package can bring more, up to 256. They are `.sample` files with one channel. |
-| Songs and sounds | Numbers up to 255. The game uses 0 to 12 and 0 to 41. |
-| Pitch bends | Not converted by the test script. The format has slides, so it is possible. |
-| Level | The converter has to set the volume of each instrument, because MIDI files do not know these samples |
+| Instruments | The 26 of the game, such as trumpets, strings and drums. Packages can bring 256 more, all together. They are `.sample` files with one channel. |
+| Songs | 128 with those of the game, which has 13 |
+| Level | Whoever arranges the song sets the volume of each part, because MIDI files do not know these samples |
 
-What is still to be done:
+Done since 2026-12-27, see [Songs of your own](modding-guide.md#songs-of-your-own):
 
-- **A converter as a tool.** The test script was thrown together for one trial and is not part of this project. Size S.
-- **`.wav` and `.ogg` files.** For sounds, `.wav` is easy. For recorded music, `.ogg` needs one more library, and the file has to be read while it plays. Size S to M.
-- **`sounds.xml` in packages.** They can replace the file of a song or sound already. They must also be able to add some under names of their own, without numbers that collide.
+- **`sounds.xml` in packages** adds songs under names of their own. The game gives them numbers, so two packages cannot collide.
+- **`.ogg` files** are decoded while they play. Three minutes take 3.3 MB of memory, the size of the file, and 0.2 % of one core of a PC, about as much as a song of the game. Not measured on the PS Vita yet.
+- **A converter** from Impulse Tracker modules, and one back, in the [Webfoot DS tools](https://github.com/huckleberrypie/WebfootDSTools). For MIDI files, OpenMPT comes first: it reads them and lets the author choose the instruments, which no program can guess. Of the 13 songs of the game, 12 come back from the detour without any difference in the recorded sound. `Theme` differs for one second: a few delayed notes never play there, and the game then goes on with the instrument before them, not with the one in the file. Of 219 public test modules, 211 get the same length as in libopenmpt; the others nest loops and jumps in unusual ways.
+
+What is still to be done: sounds of packages under names of their own, also from `.wav` files. Size S.
 
 ## Example scenarios
 
@@ -247,7 +248,7 @@ Way 1 is recommended for a video. It could be built like this:
 - **Cameras:** the script changes between camera nodes and waits in between. The band's clips run on by themselves.
 - **Captions:** `DialogInstant` shows a text without stopping the script. It disappears by itself after about six seconds.
 - **Start:** an object in an existing area, for example a radio.
-- **Music:** a song in the format of the game can be played today, see [Music and sounds](#music-and-sounds). A recording needs the loader for `.ogg`.
+- **Music:** a song as notes or as `.ogg`, see [Music and sounds](#music-and-sounds).
 
 ### What the examples add to the plan
 
@@ -256,7 +257,7 @@ Way 1 is recommended for a video. It could be built like this:
 | **Extra spots in original areas** | Cameras, standing spots, traps and props can only be used where the original has them. Replacing the whole area model would mean sharing a file of the game. | A small extra `.dss` in the package that is laid over the area. It also makes real doors to new areas possible. | M |
 | **People on moving objects** | Way 3 above, also for carts, swings or lifts | A command that lets a person follow a node or another person until it is ended | S |
 | **Long movements** | The Blender export stores the position 30 times per second, 255 times at most. That is 8.5 seconds. It also blends from the last position back to the first, so a sliding street would flash at each repeat. | Let the export write movement as key points. The format has this, the original uses it for the chickens and the coin, and the client plays it. | M |
-| **Music with a clock** | Cuts and captions must fit the song | Play a file of the package, and tell scripts the position in the song | S |
+| **Music with a clock** | Cuts and captions must fit the song | Files of packages can be played. Scripts still have to learn the position in the song. | S |
 | **Skipping a scene** | Nobody wants to watch five minutes again. Today a player can only pause. | A key that ends the scene and calls a function of the script, which sets everything to the state at the end | S |
 
 **Rights.** A shared package must not contain the song, its lyrics, or the dialogue and voices of another game. Players can add their own music file. The jokes of a parody should be the author's own.
@@ -316,7 +317,7 @@ Size as in the roadmap: S is small, M touches several systems, L needs a lot of 
 |---|---|---|
 | Extra spots, cameras, doors and props in original areas | M | Real doors to new areas |
 | Skipping a scene; people on moving objects; commands such as `ActorStop3D` | M | Longer scenes, see [What the examples add to the plan](#what-the-examples-add-to-the-plan) |
-| Songs and sounds of their own; `.wav` and `.ogg`; a converter for MIDI files; music with a clock | M | Scenes to music such as [Example 2](#example-2-a-parade-float) |
+| Sounds of their own, also from `.wav`; music with a clock | S | Scenes to music such as [Example 2](#example-2-a-parade-float) |
 | PNG files as textures of models; long movements in the Blender export | M | Faster work for authors |
 
 ## Other ways that were considered

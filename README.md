@@ -232,7 +232,7 @@ The game plays the original songs and sounds from its own files. No recordings a
 | Music, Sound | Volume from 0 to 7. At first 4 and 7, as in the original. |
 | Sound quality | "Smooth" (at first) rounds off the samples, which have low rates. "Raw" plays them as they are, with more hiss. |
 
-`ui/sounds.xml` holds the rates, the loops, the tempo and order of the songs, and the overall level. The original has these numbers in its program instead of its files. F5 reads the file again.
+`ui/sounds.xml` holds the rates, the loops, the tempo and order of the songs, and the overall level. The original has these numbers in its program instead of its files. F5 reads the file again. [Mods](#mods) can bring songs of their own, as notes or as `.ogg` recordings, see the [modding guide](docs/modding-guide.md#songs-of-your-own).
 
 If there is no loudspeaker, the game runs without sound. If one is connected later, the sound comes on.
 
@@ -382,7 +382,7 @@ The exit code is 0 only if there was no failure and no script error.
 | `src/screens.c` | Which screen answers for which movie, layers over the area, functions and data for the XML files |
 | `src/dialog.c`, `src/backdrop.c`, `src/ui.c`, `src/svg.c` | Conversations and messages; the place behind the menus; text and pictures; SVG pictures |
 | `ui/` | All screens, the theme, the fonts, the pictures of controller buttons, `texts.xml` with the new wording for lines about DS controls, `sounds.xml` with the numbers for songs and sounds, and `patches.lua` with fixes for bugs in the original scripts |
-| `src/sound.c` | Music and sounds: decoder, player for the songs, mixer |
+| `src/sound.c`, `src/ogg.c` | Music and sounds: decoder, player for the songs, mixer; recorded music of packages |
 | `src/save.c` | Save slots, as text files, and the folder for them and the options |
 | `src/play.c` | The automated player: reads the steps, finds the way, works the menus |
 | `src/console.c` | The two consoles and their commands |
@@ -421,7 +421,7 @@ The credits in the main menu name the original developers and all libraries, fon
 
 If you give the program to others, pass `LICENSE`, [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and the folder `ui` along with it. The second file has the notices and licence texts of everything that is built into the Windows version, copied from the originals. The Linux version also needs [THIRD-PARTY-LICENSES-linux.txt](package/linux/THIRD-PARTY-LICENSES-linux.txt); the package has it. After an update of SDL, Lua, Zig or a file in `third_party`, compare their sections with the new originals.
 
-Third-party code is in `third_party` (stb, and nanosvg as changed by ControllerImage) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port. So were the icons of the programs, `ui/kit-*.png`, from simple shapes and a symbol from a free icon library that asks for no credit.
+Third-party code is in `third_party` (stb, nanosvg as changed by ControllerImage, and [minivorbis](https://github.com/edubart/minivorbis), which is libogg and libvorbis in one file) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port. So were the icons of the programs, `ui/kit-*.png`, from simple shapes and a symbol from a free icon library that asks for no credit.
 
 ## AI disclosure
 The game was developed with AI coding assistance. The maintainer of this port would however like to stress that **the port was made for research and preservation purposes and is not an endorsement of indiscriminate use of artificial intelligence to the detriment of creative effort or as a replacement thereof.** I myself am sensitive to the sociopolitical and technological issues surrounding AI (much like the guys over at [ARMSX2](https://github.com/ARMSX2/ARMSX2) who used AI to help port low-level emulation code into something much more optimised for ARM-based hardware) and this is in no way to be considered a blanket endorsement of AI, data centres or any of those corporate entities running the show. A long-term goal of the project would be a **gradual refactoring if not a rewrite of the code** to ensure maintainability and stability of the project rather than just rely on machine-generated code.

@@ -10,7 +10,7 @@ If a file has a mistake, the game keeps the version it had and shows the file an
 | `widgets.xml` | Templates such as `<menu-item>` and `<choice>`, and functions that all screens can use |
 | `screens/*.xml` | One file per screen. The file name is the screen's name. |
 | `texts.xml` | New wording for texts of the original game, for example those about the Touch Screen |
-| `sounds.xml` | Songs, instruments and sounds: which file, how fast, where it loops. Explained in the file, and in [docs/sound-format.md](../docs/sound-format.md). |
+| `sounds.xml` | Songs, instruments and sounds: which file, how fast, where it loops. Explained in the file, and in [docs/sound-format.md](../docs/sound-format.md). In a package, it adds [songs](../docs/modding-guide.md#songs-of-your-own). |
 | `patches.lua` | Fixes for bugs in the original scripts, and one rule for the mysteries of packages. The format is explained in the file. It is read when the program starts, not with F5. |
 | `demystified_logo.svg` | The logo on the title screen, see `screens/intro.xml` |
 | `mystery.svg` | The picture for mysteries of packages that have none |

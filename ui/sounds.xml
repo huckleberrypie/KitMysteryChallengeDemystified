@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- What the sound player has to know about the sound files. The files themselves come from the game (musics/ and sounds/), but they
      hold neither rates nor loops nor the order of a song's parts: the original has these numbers in its program. The formats are
-     described in docs/sound-format.md. F5 in the running game reads this file again.
+     described in docs/sound-format.md. F5 in the running game reads this file again. A package can have a file with this name too: it
+     adds songs, see docs/modding-guide.md. New songs belong there and not into this file.
 
      <output>      gain: how loud everything is together. The channels of a song can add up to three times what a loudspeaker takes at the
                    highest volume; what is still too much then is turned down for a moment instead of being cut off.

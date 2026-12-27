@@ -1,5 +1,6 @@
 /* Finds packages, reads their mod.xml, decides which ones can be used and in which order, and lays their files over those of the game. */
 #include "mods.h"
+#include "sound.h"
 #include "zip.h"
 #include <SDL3/SDL.h>
 #include <lua.h>
@@ -99,6 +100,11 @@ static bool there(const Files *l, const char *name) { File k = { (char *)name, 0
 
 static bool picture_ok(const Files *l, const XmlNode *n, const char *attr, char *err, size_t max) { const char *f = xml_get(n, attr, ""); char p[256]; snprintf(p, sizeof p, "ui/%s", f); return !*f || there(l, p) || say(err, max, "mod.xml:%d: There is no picture %s.", n->line, p); }
 
+static bool songs_ok(const Files *l, const XmlDoc *d, char *err, size_t max) { /* ui/sounds.xml */
+    if (!sound_package_ok(d, err, max)) return false;
+    for (const XmlNode *n = d->root->child; n; n = n->next) for (const XmlNode *s = n; s; s = s == n ? n->child : s->next) { const char *f = xml_get(s, "file", ""); char p[256]; snprintf(p, sizeof p, "game/%s", f); if (!there(l, p) && !vfs_exists(f)) return say(err, max, "%s:%d: There is no file %s.", d->file, s->line, p); }
+    return true;
+}
 /* The files that the package adds, sorted, after a look into the scripts and the interface files. False: something is wrong. */
 static bool files_read(const Mod *m, const XmlDoc *doc, Files *l, char *err, size_t max) {
     int n = 0; char **g = m->zip ? NULL : SDL_GlobDirectory(m->path, NULL, 0, &n); u64 sum = 0; const char *rest; bool ok = true; *l = (Files){ 0 }; if (m->zip) n = m->zip->n;
@@ -116,7 +122,7 @@ static bool files_read(const Mod *m, const XmlDoc *doc, Files *l, char *err, siz
         else if (kind == P_CASE && !child(doc->root, "case")) ok = say(err, max, "There is a folder case, but no <case> in mod.xml.");
         else if (kind == P_CASE && (!ends(name, ".lua") || strchr(rest, '/'))) ok = say(err, max, "%.120s: The folder case is only for scripts (.lua), without further folders.", name);
         else if (kind == P_UI && !ends(name, ".xml") && !ends(name, ".png") && !ends(name, ".dstex")) ok = say(err, max, "%.120s: The folder ui is only for .xml, .png and .dstex files.", name);
-        else if (kind == P_UI && ends(name, ".xml") && SDL_strncasecmp(rest, "screens/", 8) && SDL_strcasecmp(rest, "texts.xml") && SDL_strcasecmp(rest, "theme.xml") && SDL_strcasecmp(rest, "widgets.xml")) ok = say(err, max, "%.120s: Screens belong into the folder ui/screens.", name);
+        else if (kind == P_UI && ends(name, ".xml") && SDL_strncasecmp(rest, "screens/", 8) && SDL_strcasecmp(rest, "texts.xml") && SDL_strcasecmp(rest, "theme.xml") && SDL_strcasecmp(rest, "widgets.xml") && SDL_strcasecmp(rest, "sounds.xml")) ok = say(err, max, "%.120s: Screens belong into the folder ui/screens.", name);
         else l->f[l->n++] = (File){ SDL_strdup(name), i };
     }
     SDL_free(g); if (l->n) qsort(l->f, (size_t)l->n, sizeof *l->f, by_name);
@@ -125,7 +131,7 @@ static bool files_read(const Mod *m, const XmlDoc *doc, Files *l, char *err, siz
     for (int i = 0; i < l->n && ok; i++) {
         const char *name = l->f[i].name; const bool lua = ends(name, ".lua"), xml = part(name, &rest) == P_UI && ends(name, ".xml"); if (!lua && !xml) continue;
         size_t size = 0; u8 *d = raw(m, name, l->f[i].no, &size); if (!d) { ok = say(err, max, "%.120s cannot be read.", name); break; }
-        if (xml) { XmlDoc *x = xml_parse(name, (const char *)d, err, max); ok = x != NULL; xml_free(x); }
+        if (xml) { XmlDoc *x = xml_parse(name, (const char *)d, err, max); ok = x && (SDL_strcasecmp(rest, "sounds.xml") || songs_ok(l, x, err, max)); xml_free(x); }
         else {
             const size_t bom = size > 2 && !memcmp(d, "\xef\xbb\xbf", 3) ? 3 : 0; char chunk[256]; snprintf(chunk, sizeof chunk, "@%s", name);
             if (size && d[0] == 27) ok = say(err, max, "%.120s: Scripts must be text. This one is compiled.", name);
@@ -158,7 +164,7 @@ static bool lay(Mod *m) {
         const char *rest = "", *name = l.f[i].name; const int kind = part(name, &rest); char key[320], real[1300]; snprintf(real, sizeof real, "%s/%s", m->path, name);
         if (kind == P_GAME) snprintf(key, sizeof key, "%s", rest); else snprintf(key, sizeof key, "mod:%s/%s/%s", m->id, kind == P_ADDON ? "addons" : kind == P_CASE ? "case" : "ui", rest);
         const int was = vfs_lay(key, m->zip ? NULL : real, m->zip, l.f[i].no, m->no); if (was > 0) note(m, "%s is also in the package %s. This one is used.", name, all[was - 1]->id);
-        if (kind == P_UI && SDL_strcasecmp(rest, "texts.xml") && SDL_strcasecmp(rest, "theme.xml") && SDL_strcasecmp(rest, "widgets.xml")) for (int k = 0; k < nused; k++) if (mods_file(used[k], "ui", rest)) note(m, "%s is also in the package %s. This one is used.", name, used[k]->id);
+        if (kind == P_UI && SDL_strcasecmp(rest, "texts.xml") && SDL_strcasecmp(rest, "theme.xml") && SDL_strcasecmp(rest, "widgets.xml") && SDL_strcasecmp(rest, "sounds.xml")) for (int k = 0; k < nused; k++) if (mods_file(used[k], "ui", rest)) note(m, "%s is also in the package %s. This one is used.", name, used[k]->id);
     }
     wf_log("package %s %s: %d files", m->id, m->version, l.n); files_free(&l);
     for (const XmlNode *e = m->doc->root->child; e; e = e->next) {

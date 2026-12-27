@@ -111,6 +111,7 @@ bool script_dofile(lua_State *L, const char *path, bool must_exist);
 void script_patches(const char *dir);                   /* reads patches.lua, before script_boot */
 bool script_start(const char *table, const char *fn, const char *arg); /* starts t_cb; false if there is no such function */
 bool script_has(const char *table, const char *fn);
+void script_songs(void);                                /* tells the scripts the numbers of the songs again */
 void script_eval(const char *code);
 void script_wake(Wait w);                               /* resumes the threads that wait for this */
 void script_tick(void);                                 /* counts down W_TICKS */

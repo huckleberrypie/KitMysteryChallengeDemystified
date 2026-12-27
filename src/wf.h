@@ -93,6 +93,7 @@ u8 *file_load(const char *path, size_t *size); /* vfs.c: a file of the system, z
 /* vfs.c: case-insensitive access to the game files, loose or in FileSystem.pak; original backslash paths accepted */
 const char *vfs_init(const char *root);       /* a folder or the archive; returns what is wrong, or NULL */
 u8 *vfs_read(const char *path, size_t *size); /* zero-terminated, or NULL; SDL_free() */
+const u8 *vfs_lend(const char *path, size_t *size); void vfs_return(const u8 *d); /* the same without a copy, if it can be done; not zero-terminated */
 bool vfs_mount(const char *dir, const char *prefix);    /* adds the files of one folder under a virtual path */
 bool vfs_exists(const char *path);
 void vfs_ahead(void);                         /* reads the archive and the packages in use into memory, in a thread; call it again after mods_start() */

@@ -2,7 +2,7 @@ const std = @import("std");
 const version = @import("build.zig.zon").version;
 const vita = @import("vita/build.zig");
 
-/// The game, except for svg.c, which has other flags, and pak.c, which the extractor shares.
+/// The game, except for svg.c and ogg.c, which have other flags, and pak.c, which the extractor shares.
 const game_files = [_][]const u8{ "main.c", "vfs.c", "dstex.c", "dss.c", "gfx.c", "script.c", "area.c", "phys.c", "ui.c", "xml.c", "gui.c", "screens.c", "dialog.c", "backdrop.c", "save.c", "play.c", "console.c", "sound.c", "mods.c", "mods_check.c", "zip.c", "prof.c" };
 /// Stock Lua 5.1.5, except that lundump_wf.c takes the place of lundump.c: it reads the game's bytecode.
 const lua_files = [_][]const u8{
@@ -71,6 +71,7 @@ pub fn build(b: *std.Build) void {
     });
     mod.addCSourceFile(.{ .file = b.path("src/lundump_wf.c"), .flags = &.{ "-std=gnu99", "-w" } });
     mod.addCSourceFile(.{ .file = b.path("src/svg.c"), .flags = &.{ "-std=gnu23", "-w" } });
+    mod.addCSourceFile(.{ .file = b.path("src/ogg.c"), .flags = &.{ "-std=gnu23", "-w", "-O3", "-fno-sanitize=undefined" } }); // holds libvorbis, which shifts negative numbers
     mod.addIncludePath(lua.path("src"));
     mod.addIncludePath(b.path("src"));
     mod.addIncludePath(b.path("third_party"));

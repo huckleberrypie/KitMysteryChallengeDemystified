@@ -9,7 +9,7 @@ A package changes the game or adds to it, without touching the files of the game
 | [lua-scripting.md](lua-scripting.md) | What happens in a place: conversations, scenes, items, saving |
 | [making-mysteries.md](making-mysteries.md) | A mystery of your own, with evidence, an accusation and an ending |
 
-Contents: [Use a package](#use-a-package) · [The samples](#the-samples) · [Your first package](#your-first-package) · [Folders](#folders) · [mod.xml](#modxml) · [Several packages](#several-packages) · [Texts, screens and sounds](#texts-screens-and-sounds) · [Test and repair](#test-and-repair) · [Saved games](#saved-games) · [Limits for scripts](#limits-for-scripts) · [Share it](#share-it) · [Not possible yet](#not-possible-yet)
+Contents: [Use a package](#use-a-package) · [The samples](#the-samples) · [Your first package](#your-first-package) · [Folders](#folders) · [mod.xml](#modxml) · [Several packages](#several-packages) · [Texts, screens and sounds](#texts-screens-and-sounds) · [Songs of your own](#songs-of-your-own) · [Test and repair](#test-and-repair) · [Saved games](#saved-games) · [Limits for scripts](#limits-for-scripts) · [Share it](#share-it) · [Not possible yet](#not-possible-yet)
 
 ## Use a package
 
@@ -141,7 +141,7 @@ All of these can be left out. All but `<description>` and `<case>` can occur sev
 | `<description>` | One or two sentences for the Mods screen |
 | `<needs mod="old_barn" version="1.2"/>` | This package has to be on, in this version or a later one. It is loaded first. |
 | `<conflicts mod="old_barn"/>` | Cannot be used together with this package |
-| `<area name title map music entry/>` | A new place. `name` is the name of its folder and of its model. `title` appears when Kit arrives and in the list of Free Play. `map` is a picture in `ui/`, shaped 4:3, for Kit's map. `music` is a [song of the game](lua-scripting.md#sounds-and-music). `entry` is the node where Kit begins if nothing else is said. Only `name` is required. |
+| `<area name title map music entry/>` | A new place. `name` is the name of its folder and of its model. `title` appears when Kit arrives and in the list of Free Play. `map` is a picture in `ui/`, shaped 4:3, for Kit's map. `music` is a [song of the game](lua-scripting.md#sounds-and-music) or [one of yours](#songs-of-your-own). `entry` is the node where Kit begins if nothing else is said. Only `name` is required. |
 | `<outfit actor name flag/>` | One more line in Kit's trunk, see [An outfit](making-characters.md#an-outfit-for-the-trunk). With `flag`, she can wear it only after a script has set this variable to true. |
 | `<case title area entry player picture proofs>` | A mystery of your own, with `<page picture text/>` inside for its ending. See [case and page](making-mysteries.md#case-and-page). Places in the same package belong to the mystery and are not in Free Play. |
 | `<save flags numbers items/>` | The variables that a notebook has to keep, see [Saving](lua-scripting.md#variables-and-saving). Separate names with spaces. |
@@ -168,7 +168,63 @@ An element or attribute that is not in these tables is reported as a mistake, wi
 
 **Screens.** `ui/screens/NAME.xml` replaces a screen of the game or adds one, `ui/theme.xml` changes colours and skins, and `ui/widgets.xml` adds templates and functions. Each needs only what is different. Everything about them is in [ui/README.md](../ui/README.md). A package cannot bring fonts or SVG files.
 
-**Sounds and songs.** A file in `game/sounds` or `game/musics` with the name of an original one replaces it. The names and numbers are in [sounds.xml](../ui/sounds.xml), the formats in [sound-format.md](sound-format.md). More sounds or songs than the game has cannot be added yet.
+**Sounds and songs.** A file in `game/sounds` or `game/musics` with the name of an original one replaces it. The names and numbers are in [sounds.xml](../ui/sounds.xml), the formats in [sound-format.md](sound-format.md). More sounds than the game has cannot be added yet, but more songs can.
+
+## Songs of your own
+
+There are two kinds, and a package can have both:
+
+| | Recording | Note file |
+|---|---|---|
+| File | `.ogg` (Ogg Vorbis) | `.music`, with a `.sample` file for each new instrument |
+| Made with | Any music program, or Audacity to convert other files | [OpenMPT](https://openmpt.org) and the converter of the [Webfoot DS tools](https://github.com/huckleberrypie/WebfootDSTools) |
+| Sounds like | Whatever you recorded | The songs of the game: ten notes at a time |
+| Size | About 1 MB for a minute | A few KB, and what your instruments need |
+
+The files go into `game/musics`. `ui/sounds.xml` gives each song a name:
+
+```xml
+<sounds>
+  <song name="Hello_Garden_Waltz" file="musics/waltz.ogg" loop="12.5"/>
+</sounds>
+```
+
+Then the name works like those of the game: `music="Hello_Garden_Waltz"` in an `<area>`, or `MusicPlay(Music.Hello_Garden_Waltz)` in a script. Put your id into the name, so that it cannot meet a song of another package. A song with the name of one of the game, such as `Menu`, takes its place everywhere.
+
+### Recordings
+
+| Attribute | Meaning |
+|---|---|
+| `name`, `file` | Required. The name has letters, digits and `_`, 31 at most. |
+| `loop` | The second at which the song goes on after its end, for example after an introduction. Without it, it begins from the start. |
+| `gain` | How loud, from 0.01 to 4. Without it 1, which suits a recording that was made as loud as usual. |
+
+- One or two channels, 8000 to 192000 samples a second. Quality 4 or 5 at 44100 is plenty. Opus files, which may end in `.ogg` too, do not work.
+- The game decodes the file while it plays and keeps only the file itself in memory. On the PS Vita, all packages together should stay below 16 MB. Above that, the game stops for a moment when a song begins.
+
+### Note files
+
+1. Open a MIDI file or a module in OpenMPT, or write a song. MIDI files have no sounds, so give each part an instrument: a sample of your own, or one of the game (see below).
+2. Save it as *Impulse Tracker (.it)*.
+3. Convert it. This writes the files and the `<song>` with everything it needs:
+
+   ```
+   python it_to_music.py waltz.it mods/hello_garden -n Hello_Garden_Waltz
+   ```
+
+The converter follows the module note by note and lists what the game cannot do: more than ten notes at a time, two effects on one note, arpeggios, tremolo and filters. Doing it again replaces the song.
+
+**The instruments of the game.** `music_to_it.py` turns the songs of the game into modules, each with all 26 instruments. Take one, delete its notes and write your own. The converter recognizes these instruments, and your package only refers to them. If you change one, it counts as a new instrument and goes into your package as a file, with a sound of the game in it. Do not share that.
+
+What the converter writes into `ui/sounds.xml` looks like this. `tempo`, `speed` and `order` are explained in [sound-format.md](sound-format.md#music). The numbers of the instruments count only inside the song; 0 to 25 are those of the game.
+
+```xml
+<song name="Hello_Garden_Waltz" file="musics/hello_garden_waltz.music" tempo="125" speed="6" order="0 1 2 1">
+  <instrument id="26" name="Music box" file="musics/hello_garden_waltz_26.sample" rate="22050" loop="1200"/>
+</song>
+```
+
+`--check` plays every song once from beginning to end and reports damaged files.
 
 ## Test and repair
 
@@ -223,13 +279,13 @@ This makes packages much safer, but it is no guarantee. A package can also chang
 2. Zip the folder. `mod.xml` has to be at the top of the zip file, or inside one folder. Leave out large source files if you like: the game ignores them.
 3. Try the zip file itself: `kit-mystery --mod my_package.zip`.
 
-**Share only your own work.** A package must not contain files of the game, and neither edited copies of its models, textures or scripts. The people, places and textures of the game can be *used* by their names without being in the package: Meme Plaza invites Aunt Millie and Roger this way. The same goes for songs, pictures and texts of others. Remember that this is a game for children.
+**Share only your own work.** A package must not contain files of the game, and neither edited copies of its models, textures or scripts. The people, places and textures of the game can be *used* by their names without being in the package: Meme Plaza invites Aunt Millie and Roger this way. The same goes for songs, pictures and texts of others, also if you play or arrange a song yourself. Remember that this is a game for children.
 
 ## Not possible yet
 
 - New spots, cameras or doors in the places of the game. An add-on can use nodes that are there already; see [Connect it to the game](making-areas.md#connect-it-to-the-game).
 - People who ride on something that moves
-- Sounds and songs in addition to those of the game; `.wav`, `.ogg` and MIDI files
+- Sounds in addition to those of the game, and `.wav` files. [Songs](#songs-of-your-own) can be added.
 - PNG files as textures of models. The Blender add-on writes `.dstex` by itself, and [`kit-dstex`](../README.md#textures) converts single files.
 
 What is planned is in [modding-plan.md](modding-plan.md).

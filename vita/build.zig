@@ -108,6 +108,7 @@ pub fn addStep(b: *std.Build, o: Options) void {
     }
     objects.append(all, sdk.compile(src.path(b, "pak.c"), "pak.c", &.{src}, &.{ "-std=gnu23", "-w", names })) catch @panic("OOM");
     objects.append(all, sdk.compile(src.path(b, "svg.c"), "svg.c", &.{ src, third_party }, &.{ "-std=gnu23", "-w" })) catch @panic("OOM");
+    objects.append(all, sdk.compile(src.path(b, "ogg.c"), "ogg.c", &.{ src, third_party }, &.{ "-std=gnu23", "-w", "-O3" })) catch @panic("OOM");
     objects.append(all, sdk.compile(src.path(b, "lundump_wf.c"), "lundump_wf.c", &.{ o.lua, src }, &.{ "-std=gnu99", "-w" })) catch @panic("OOM");
     for (o.lua_files) |f| objects.append(all, sdk.compile(o.lua.path(b, f), f, &.{o.lua}, &.{ "-std=gnu99", "-w" })) catch @panic("OOM");
     for (own_files) |f| {

@@ -54,6 +54,12 @@ static void scripts(void) {
     }
 }
 
+static void songs(void) { /* sound_check has played them */
+    const char *f = mods_file(me, "ui", "sounds.xml"); char *s = f ? (char *)vfs_read(f, NULL) : NULL, err[200]; XmlDoc *d = s ? xml_parse("sounds.xml", s, err, sizeof err) : NULL; SDL_free(s);
+    for (const XmlNode *n = d ? d->root->child : NULL; n; n = n->next) { const char *name = xml_get(n, "name", ""); wf_log("  song %s: %s", name, xml_get(n, "file", "")); if (!own_name(name)) NOTE("the name of the song %s does not contain %s. Another package could use it too.", name, me->id); }
+    xml_free(d);
+}
+
 /* ---- people ---- */
 
 static void actor(const char *type) {
@@ -188,7 +194,7 @@ int mods_check(void) {
     for (int i = 0; (me = mods_at(i)); i++) {
         if (!me->given) continue;
         problems = 0; wf_log("check: package %s", me->id); if (!me->used) { PROBLEM("%s", me->why[0] ? me->why : "it is not used"); bad += problems; continue; }
-        scripts(); copies(); variables(); people(); const ModCase *c = mods_case_find(me->id); if (c) lv_set_str("Number_Mystery", me->id); else lv_set_num("Number_Mystery", 1);
+        scripts(); copies(); variables(); songs(); people(); const ModCase *c = mods_case_find(me->id); if (c) lv_set_str("Number_Mystery", me->id); else lv_set_num("Number_Mystery", 1);
         for (int k = 0; k < mods_areas(); k++) if (mods_area(k)->mod == me) area(mods_area(k)->name, mods_area(k));
         if (c) mystery(c);
         for (int k = 0; k < mods_outfits(); k++) { const ModOutfit *o = mods_outfit(k); if (o->mod == me && !own_name(o->actor)) NOTE("the outfit %s does not contain %s. Another package could use the name too.", o->actor, me->id); }

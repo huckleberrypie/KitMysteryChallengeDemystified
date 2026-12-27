@@ -136,7 +136,11 @@ static int c_sound_init(lua_State *L) {
     for (int i = 1, n = (int)lua_objlen(L, -1); i <= n; i++) { lua_rawgeti(L, -1, i); if (lua_isnumber(L, -1)) (on ? sound_load : sound_free)((int)lua_tonumber(L, -1)); lua_pop(L, 1); }
     return 0;
 }
+/* The songs of the packages in the table Music, beside those of the game */
+static void songs(lua_State *L) { lua_getglobal(L, "Music"); for (int i = 0; lua_istable(L, -1) && i < 256; i++) if (*music_name(i)) { lua_pushnumber(L, i); lua_setfield(L, -2, music_name(i)); } lua_pop(L, 1); }
+void script_songs(void) { songs(L0); }
 static void lists(lua_State *L, const char *key) {
+    if (!strcmp(key, "scripts/musics-inc.lua")) songs(L);
     if (!strcmp(key, "scripts/savestring.lua")) mods_saved(NULL, add_saved, L);
     if (!strcmp(key, "scripts/music.lua")) { lua_getglobal(L, "MusicInit"); lua_pushcclosure(L, c_music_init, 1); lua_setglobal(L, "MusicInit"); }
     if (!strcmp(key, "scripts/sounds.lua")) for (int on = 0; on < 2; on++) { const char *f = on ? "SoundInit" : "SoundDeinit"; lua_getglobal(L, f); lua_pushboolean(L, on); lua_pushcclosure(L, c_sound_init, 2); lua_setglobal(L, f); }

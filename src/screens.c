@@ -206,7 +206,7 @@ bool screens_reload(void) {
     char e[420]; if (mods_used() && !mods_refresh(e, sizeof e)) { wf_log("warning: %s", e); gui_problem(e); return false; }
     gfx_forget(); if (sys.keep) vfs_ahead(); /* loose files may be others now */
     if (mods_used()) { gui_push_host(L0); publish_lists(); lua_pop(L0, 1); }
-    bool ok = gui_reload(); ok &= sound_reload(); wf_log(ok ? "ui: read again" : "ui: kept as it was"); if (!ok) return false;
+    bool ok = gui_reload(); ok &= sound_reload(); script_songs(); wf_log(ok ? "ui: read again" : "ui: kept as it was"); if (!ok) return false;
     area_targets(); toast(mods_used() ? "Packages read again" : "Interface read again"); if (mods_used() && in_game) { close_layers(); area_again(); }
     return true;
 }

@@ -8,7 +8,7 @@ The game does not use Nintendo's sound formats: the ROM holds no `SDAT`, `SSEQ`,
 | `musics\00.sample` to `25.sample` | 26 instruments, shared by all songs |
 | `sounds\00.sample` to `41.sample` | 42 sound effects |
 
-Rates, loops, tempos and the order of the patterns are **not** in these files. They are in tables of the program, see [Tables in the program](#tables-in-the-program). The native client has them in [`ui/sounds.xml`](../ui/sounds.xml). Its player is [`src/sound.c`](../src/sound.c).
+Rates, loops, tempos and the order of the patterns are **not** in these files. They are in tables of the program, see [Tables in the program](#tables-in-the-program). The native client has them in [`ui/sounds.xml`](../ui/sounds.xml). Its player is [`src/sound.c`](../src/sound.c). Packages can bring songs in the same formats, and recordings, see [Songs of your own](modding-guide.md#songs-of-your-own).
 
 ## `.sample`
 
@@ -156,4 +156,5 @@ The client plays them on the same occasions. A click, Enter or A in a menu takes
 - 15 of the 16 clearly pitched instruments sound a C at note 60, within 0.2 semitones. So the rates are right.
 - A second player was written in Python straight from the ARM code. All 13 songs of the client were recorded from beginning to end and compared with it, sample by sample. With "Raw" they agree with a correlation of at least 0.999. What is left comes from rounding in the last digits of the pitch.
 - For the list of sounds, every call of the player in the whole program was looked up, and every movie and script was searched.
+- All 13 songs were converted into Impulse Tracker modules and played by libopenmpt, the player of OpenMPT. The loudness in 24 frequency bands was compared with that of the client from moment to moment, for the first 16 seconds of each song: the similarity is 0.99 to 1.00. So the effects do what their Impulse Tracker letters say.
 - Nobody has compared the client with the sound of the original yet. The gameplay videos in this project have no usable sound.

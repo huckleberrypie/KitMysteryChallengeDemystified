@@ -243,7 +243,7 @@ MusicPlay(Music.Hobo_Jungle)
 ```
 
 - **Sounds:** `bird_01` to `bird_05`, `bush_01` to `bush_03`, `change_clothes`, `chicken_01` to `chicken_03`, `city_bell`, `city_dog`, `city_dog_02`, `confront_success`, `dog_medl`, `dog_small`, `door_open`, `egg_drop`, `egg_pickup`, `evidence`, `evidence_add`, `evidence_open`, `evidence_take`, `evidence_turnpage`, `gift_unwrapped`, `horn01`, `horn02`, `menu_back`, `menu_move`, `menu_select`, `money`, `on_tap`, `pages_rustling`, `sfx_coin`, `sfx_eggbreak`, `typewriter_key01` to `typewriter_key03`, `typewriter_key_space`, `woman_crying`
-- **Songs:** `Accomplishment_Screen`, `Conclusion_Cutscene`, `Generic_City`, `Generic_Indoor1`, `Generic_Indoor2`, `Generic_Outdoor1`, `Generic_Outdoor2`, `Hobo_Jungle`, `Kits_Dresser`, `Menu`, `School_Area`, `Solve_Mode`, `Theme`
+- **Songs:** `Accomplishment_Screen`, `Conclusion_Cutscene`, `Generic_City`, `Generic_Indoor1`, `Generic_Indoor2`, `Generic_Outdoor1`, `Generic_Outdoor2`, `Hobo_Jungle`, `Kits_Dresser`, `Menu`, `School_Area`, `Solve_Mode`, `Theme`, and [those of packages](modding-guide.md#songs-of-your-own) under the names that they have there
 
 The song of a place is `music` in `<area>`, see [mod.xml](modding-guide.md#inside-mod). It begins by itself.
 

@@ -172,6 +172,17 @@ Built, and played to the end in the emulator Vita3K. On a real console, the menu
 | Shorter stops | M | About 0.3 s at most when Kit enters a place of the story for the first time, 0.6 s for the large test place, and 1.3 s when packages are switched on or off. Textures could be prepared on a second core. |
 | Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 
+### 9. Android and iOS
+
+Planned, nothing is built yet. Virtual controls while Kit walks, direct taps in menus, Android before iOS: [mobile-plan.md](mobile-plan.md).
+
+| Task | Size | Note |
+|---|---|---|
+| Touch controls, tried on the PC | M | Decides whether the rest is worth it |
+| The game reads the ROM itself | S | Makes the first start easier on every system |
+| Android | M | OpenGL ES 3.0, SDL's Android project, and pauses at any moment |
+| iOS | M | After Android, by sideloading. Needs a Mac. |
+
 Left out on purpose: the wireless multiplayer screens and the DS firmware features.
 
 ## Decisions for you

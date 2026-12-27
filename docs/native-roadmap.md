@@ -1,6 +1,6 @@
 # Roadmap for the native client
 
-State of 2026-12-27. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
+State of 2026-12-27, version 0.3.0. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
 
 ## Approach
 
@@ -75,16 +75,21 @@ The goal is one interface that looks as if the game had always had it.
 | Music and sounds, from the original files | All 13 songs recorded from beginning to end and compared with a second player that was written straight from the ARM code: correlation 0.999 or more. Ambient sounds recognised in recordings of all eight outdoor areas. Taps in menus, typewriter keys and breaking eggs sound as in the original. Tested without a loudspeaker, with a stand-in and with the real Windows driver at an inaudible level, and with 12 sets of damaged files. Connecting a loudspeaker while the game runs has not been tried yet. Formats: [sound-format.md](sound-format.md). |
 | Shadows under the characters | One soft picture (`ui/shad_ped.dstex`), laid onto the floor triangles under the feet. Seen on floors, carpets, slopes, stairs and grass, under Kit, other people, Inky and chickens. Up to 0.02 ms per character and frame on this PC. Size and strength are in `ui/theme.xml`. |
 | Options are remembered, with the volumes | Set, then read back in a new process |
-| Packages (mods) with three samples | 85 good, wrong and hostile packages, damaged files, saving with and without a package, F5. Without packages, all pictures and tours are as before. See [modding-plan.md](modding-plan.md#how-it-was-tested). |
+| Packages (mods) with three samples, and a white outfit as a template | 107 good, wrong and hostile packages, damaged files, saving with and without a package, F5. Without packages, all pictures and tours are as before. See [modding-plan.md](modding-plan.md#how-it-was-tested). |
 | Mysteries of packages | The sample mystery is played automatically from the list to the ending, straight and with every mistake first. Notebooks and mysteries were played in turn, and nothing of one appeared in the other. |
+| Songs of packages, as notes or as `.ogg` recordings | The 13 songs of the game were turned into modules for a music program and back: 12 sound the same, sample by sample. In `Theme`, a few notes differ, because the original leaves them out by a quirk. A dense song with 11 channels, played for its whole length, is 97 % alike to the same module in libopenmpt. Damaged and oversized recordings are refused. A recording of three minutes takes 3.3 MB and 0.2 % of one core of a PC. Both kinds also play on the Vita (Vita3K). See the [modding guide](modding-guide.md#songs-of-your-own). |
+| Characters of packages share one mesh between their clips | A figure with 2,000 triangles and 10 clips takes 0.3 MB instead of 2.3 MB. `--check` names each clip that cannot share. The characters of the game stay exactly as their files have them. |
+| Ready for RecompLauncher | The steps in `recomplauncher.json` were followed by a script on Windows. Setup, with the programs of the 0.3.0 package: the right ROM, a wrong one, half of one, foreign letters in the path, and a damaged `FileSystem.pak`. Options and saves, with the usual build: written by the game and by the script in turn. Not tried with the launcher itself yet. |
 | Mystery 1 | Played from start to end by hand, without noticeable problems |
 | Mystery 2 | Played from start to end by hand. One fault was found: Kit glided through the hallway in the last scene instead of running. When a place opened, the client made her stand after the script had already started. The same fault was in scenes of mysteries 3 and 5, and at the start of mystery 6 she stood in her chair instead of sitting and then turned back to the desk, although the script turns her to the room. All are fixed, and the automated player now fails if a script moves somebody who stands still. |
 | Mystery 3 | Played from start to end by hand, without noticeable problems |
 | Mysteries 2 to 6 can be finished | The automated player reaches all five endings with controller input only, also with Classic Controls, in another order, and after wrong accusations, wrong evidence and wrong answers. 15 runs to an ending, no script error and no dead end. Together with the tours they run 70 to 82 % of the script code of each of these mysteries. |
 
-**Not tested yet:** playing mysteries 4 to 6 by hand, and running on Linux or macOS. The camera has not been compared with the original.
+**Not tested yet:** playing mysteries 4 to 6 by hand, running on Linux or macOS, songs of packages on a real Vita, and RecompLauncher itself. The camera has not been compared with the original.
 
 ## What is left
+
+**What comes first:** playing mysteries 4 to 6 by hand, see [Other mysteries](#5-other-mysteries). With that, the whole game has been played in this port. Everything else below is optional.
 
 Size: S is a small, contained job. M touches several systems. L needs research or a lot of content.
 
@@ -102,7 +107,7 @@ Goal: everything that the original plays can be heard. Reached on 2026-12-23. Th
 
 | Task | Size | Note |
 |---|---|---|
-| Listen to the game | S | Nobody has heard the client next to the original yet. Worth a check: the balance of music and sounds, and the places of the instruments between left and right. |
+| Compare the sound with the original by ear | S | Music and sounds were listened to on a PS Vita on 2026-12-26, and nothing was wrong. Not checked yet: the places of the instruments between left and right, and the port side by side with the original. |
 | Sounds that the original has but never plays | S | 16 recordings, for example for moving in menus, opening doors and the evidence screen. Using them would be an addition, so it needs a decision. |
 | Fade between songs | S | The original changes at once, and so does the client |
 
@@ -130,13 +135,19 @@ Goal: everything that the original plays can be heard. Reached on 2026-12-23. Th
 |---|---|---|
 | Play mysteries 4 to 6 by hand | L | They can be finished. What is left to see is wording, camera, sound and timing. |
 | Walkthrough of mystery 1 for the automated player | S | So that later changes cannot break it unnoticed |
-| Walkthroughs for the errands | S | The butcher's deliveries, Uncle Hendrick's tea, soap and meat, Sawyer's note, the eggs |
+| Walkthroughs for the errands | S | The butcher's deliveries, Uncle Hendrick's tea, soap and meat, Sawyer's note, the eggs. Selling eggs to one neighbour worked by hand. Whether Kit's money goes up by the right amount still has to be checked. |
 | Minigames from the menu | M | |
 
-### 6. Release
+### 6. Release and upkeep
+
+Version 0.3.0 is packed for Windows, Linux and the PS Vita. The packages contain neither files of the game nor mods.
 
 | Task | Size | Note |
 |---|---|---|
+| Run the Linux package on a Linux PC | S | It was built on Windows and has never been started |
+| Offer the game in RecompLauncher | S | Try it with the launcher first. It lists only games that their developer has [submitted](https://recomplauncher.com/submit?platform=pc). |
+| Profiler in folders with letters outside of ASCII | S | On Windows, it cannot write `profile.csv` if the path of the saves contains such letters, for example in the name of the user |
+| Code that is easier to maintain | L | The long-term goal in the [README](../README.md#ai-disclosure): refactor or rewrite it step by step |
 | Package for macOS | M | Those for Windows and Linux exist, see [README.md](../README.md#packages). macOS must be built with Apple's SDK. |
 | Automatic builds and tests | S | The test commands exist |
 
@@ -153,11 +164,12 @@ Packages can replace files, change rules, and add places, people, outfits and my
 
 ### 8. PS Vita
 
-Built, and played to the end in the emulator Vita3K. On a real console, the menus and every place of the story run at 60 frames per second, see [vita-port-plan.md](vita-port-plan.md#measured-on-a-real-console). How to build it is in [vita/README.md](../vita/README.md).
+Built, and played to the end in the emulator Vita3K. On a real console, the menus and every place of the story run at 60 frames per second, see [vita-port-plan.md](vita-port-plan.md#measured-on-a-real-console). There is room for mods, too: on 2026-12-26, a large test place with up to 29,000 triangles and 227 draw calls in view stayed at 60 for more than three minutes. The processor needed 4.8 of 16.7 ms on average and 6.3 ms at most. For comparison, the recordings show about 5,500 triangles at most in the game's own places, and 9,200 in the sample place Meme Plaza. How to build it is in [vita/README.md](../vita/README.md).
 
 | Task | Size | Note |
 |---|---|---|
-| Trying the rest on a real console | S | A mystery to its end, sound, typing and the corners of the rear touch pad |
+| Trying the rest on a real console | S | A mystery to its end, songs of packages, typing and the corners of the rear touch pad |
+| Shorter stops | M | About 0.3 s at most when Kit enters a place of the story for the first time, 0.6 s for the large test place, and 1.3 s when packages are switched on or off. Textures could be prepared on a second core. |
 | Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 
 Left out on purpose: the wireless multiplayer screens and the DS firmware features.
@@ -168,6 +180,7 @@ Left out on purpose: the wireless multiplayer screens and the DS firmware featur
 2. **Bugs in the original scripts.** Decided on 2026-12-22: they are fixed in `ui/patches.lua`, and the game files stay untouched. Three are fixed so far: the $7.00 card of the piggy bank, which was not saved, the tap on Charlie in mystery 5, which stopped with an error, and Aunt Millie in mystery 2, who said nothing to Kit if she had the orange dress.
 3. **Textures.** Pixels are crisp by default, with smoothing as an option. Upscaled textures would be possible later, but they are a separate art project.
 4. **Mods.** Built on 2026-12-23 with the recommended answers. They are listed at the end of [modding-plan.md](modding-plan.md#decisions-for-you) and can still be changed.
+5. **Repositories.** Decided on 2026-12-26: the sample packages and the tools have repositories of their own, [WebfootMods](https://github.com/huckleberrypie/WebfootMods) in the public domain and [WebfootDSTools](https://github.com/huckleberrypie/WebfootDSTools) under the GPL v3. Mods are never part of a release of the port.
 
 ## Risks
 

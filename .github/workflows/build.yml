@@ -53,7 +53,8 @@ jobs:
         run: |
           mkdir try
           cd try
-          if [ "$RUNNER_OS" = Windows ]; then unzip -q ../zig-out/kit-mystery-*.zip; else tar -xzf ../zig-out/kit-mystery-*.tar.gz; fi
+          # The tar of Windows reads .zip files, too. The shell there does not always have unzip.
+          if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf ../zig-out/kit-mystery-*.zip; else tar -xzf ../zig-out/kit-mystery-*.tar.gz; fi
           cd kit-mystery-*
           ./kit-mystery --help
           ./kit-extract --help

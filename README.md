@@ -148,8 +148,8 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 | Target | State |
 |---|---|
 | Windows x86_64 | Built and tested |
-| Linux x86_64 | Built from Windows as a [package](#packages), never run |
-| macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. [GitHub](#builds-on-github) tries to build it. Nobody has played it there. |
+| Linux x86_64 | Built as a [package](#packages), from Windows and on [GitHub](#builds-on-github). The programs start there on Ubuntu, but nobody has played the game on Linux yet. |
+| macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. On [GitHub](#builds-on-github) it builds, passes the unit tests and starts, but nobody has played it on a Mac yet, and there is no package. |
 | PlayStation Vita | Built from Windows as a [package](vita/README.md) and played to the end in the emulator Vita3K. Runs on a real console with 60 frames per second, and three of the six mysteries have been tested there |
 | Android | Planned |
 | iOS | Same as macOS |

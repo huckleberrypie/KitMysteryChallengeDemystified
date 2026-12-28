@@ -147,12 +147,11 @@ Version 0.4.0 is packed for Windows, Linux and the PS Vita. The packages contain
 
 | Task | Size | Note |
 |---|---|---|
-| Run the Linux package on a Linux PC | S | It was built on Windows and has never been started |
+| Play the Linux package on a Linux PC | S | The programs start on GitHub's Ubuntu, but nobody has played the game on Linux yet |
 | Offer the game in RecompLauncher | S | Try it with the launcher first. It lists only games that their developer has [submitted](https://recomplauncher.com/submit?platform=pc). The list of achievements is entered there as well, see [achievements.md](achievements.md#recomplauncher). |
 | Profiler in folders with letters outside of ASCII | S | On Windows, it cannot write `profile.csv` if the path of the saves contains such letters, for example in the name of the user |
 | Code that is easier to maintain | L | The long-term goal in the [README](../README.md#ai-disclosure): refactor or rewrite it step by step |
-| Package for macOS | M | Those for Windows and Linux exist, see [README.md](../README.md#packages). macOS must be built with Apple's SDK, which [GitHub](../README.md#builds-on-github) has. A package can follow when the trial build there works and somebody has played it on a Mac. |
-| Watch the first automatic builds | S | The [workflow](../.github/workflows/build.yml) for GitHub is written, but it can only be tried there |
+| Package for macOS | M | Those for Windows and Linux exist, see [README.md](../README.md#packages). macOS must be built with Apple's SDK, which [GitHub](../README.md#builds-on-github) has. The trial build there works. A package can follow when somebody can play it on a Mac. |
 
 ### 7. Mods
 

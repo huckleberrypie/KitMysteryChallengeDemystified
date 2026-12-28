@@ -16,7 +16,7 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 | `src/measure.c` | What the profiler asks: graphics chip, processor and memory |
 | `src/trophy.c`, `tools/trophies.c`, `trophy` | Achievements as trophies; the program that packs their list and pictures during the build; the platinum trophy |
 | `shaders` | Four compiled shaders: three from [ClassiCube](https://github.com/ClassiCube/ClassiCube), and our own, `skin_v` |
-| `sce_sys` | Icon and pictures for the home screen of the Vita |
+| `sce_sys` | Icon and pictures for the home screen of the Vita. They must be PNG files with a palette of up to 256 colours, or the console may refuse to install the package (error `0x8010113D`). |
 
 ## Playing
 

@@ -8,11 +8,12 @@
 #endif
 #include "ui.h"
 #include "gui.h"
+#include "launcher.h"
 #include <SDL3/SDL.h>
 
 enum { LINE = 256, PAST = 32 };
 static struct {
-    bool allowed, open, fresh, window; float slide; int up; View *v; /* fresh: the key has just been pressed, and its letter is still to come; slide: 0 to 1; up: lines scrolled back */
+    bool developer, allowed, open, fresh, window; float slide; int up; View *v; /* fresh: the key has just been pressed, and its letter is still to come; slide: 0 to 1; up: lines scrolled back */
     char line[LINE], past[PAST][LINE]; int npast, at;
     char todo[32][LINE]; int ntodo;
 } con;
@@ -72,6 +73,7 @@ static void run(char *s) {
     s += strspn(s, " \t"); for (size_t n = strlen(s); n && strchr(" \t\r\n", s[n - 1]);) s[--n] = 0;
     if (!*s) return;
     wf_log("> %s", s); const char *reply = gui_cheat_reply(s); if (reply) { wf_log("%s", reply); return; }
+    launcher_casual("console");
     size_t l = strcspn(s, " "); const char *rest = s + l + strspn(s + l, " ");
     if (*rest != '=' && *rest != '(') for (int i = 0; i < COUNT(CMDS); i++) if (strlen(CMDS[i].name) == l && !strncmp(s, CMDS[i].name, l)) { char a[LINE]; snprintf(a, sizeof a, "%s", rest); CMDS[i].run(a); return; }
     lua_line(s);
@@ -82,7 +84,8 @@ void console_tick(void) { if (con.window) { con.window = false; listen(); } con.
 
 /* ---- over the picture ---- */
 
-void console_allow(void) { con.allowed = true; }
+void console_allow(void) { con.developer = con.allowed = true; }
+bool console_developer(void) { return con.developer; }
 bool console_open(void) { return con.open; }
 static void toggle(void) { con.open = !con.open; con.fresh = true; con.up = 0; con.at = con.npast; if (!con.v && !(con.v = gui_open("console"))) { wf_log("warning: ui/screens/console.xml is missing"); con.allowed = con.open = false; } }
 bool console_text(const char *s) {
@@ -141,6 +144,6 @@ static void listen(void) { /* only now, because SDL takes no events before it ha
     typed_line = SDL_RegisterEvents(1); SDL_Thread *t = typed_line ? SDL_CreateThread(reader, "console", NULL) : NULL; if (t) SDL_DetachThread(t); /* it waits for the keyboard until the program ends */
 }
 void console_window(void) {
-    out(true); con.window = true; wf_log("Kit: console. Type help for the commands. Closing this window ends the game.");
+    out(true); con.developer = con.window = true; wf_log("Kit: console. Type help for the commands. Closing this window ends the game.");
 }
 bool console_event(const SDL_Event *e) { if (!typed_line || e->type != typed_line) return false; console_add(e->user.data1); SDL_free(e->user.data1); return true; }

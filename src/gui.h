@@ -41,6 +41,11 @@ int gui_fits(View *v);                                     /* for tests: logs th
 
 void gui_push_host(lua_State *L);                          /* table whose fields every screen file can read */
 
+/* achievements.xml, see achieve.c. Its Lua sees the names of widgets.xml. */
+struct XmlNode; int gui_awards(void); const struct XmlNode *gui_award(int i); /* the <achievement> elements */
+bool gui_award_due(int i);                                 /* the condition of one is true */
+void gui_award_call(const char *function);                 /* a function of the script in that file, if it is there */
+
 typedef struct { char src[96]; float size, strength; } Shadow; /* of theme.xml: under every character, size in widths of the character */
 float gui_zoom(void);                                      /* <zoom> of theme.xml: how many times larger the closer look shows things */
 float gui_near(void); float gui_ceiling(void);             /* <camera> of theme.xml: the near plane at most, or 0; room below a ceiling, or -1 */

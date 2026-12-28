@@ -5,6 +5,7 @@
    and their files are called after the package. */
 #include "ui.h"
 #include "mods.h"
+#include "achieve.h"
 #include <SDL3/SDL.h>
 
 enum { OK = 0, EMPTY = 1, CORRUPT = 2, FAILED = 4 };
@@ -66,6 +67,7 @@ int slot_save(const char *vars, int slot) {
         snprintf(k, sizeof k, "Slot%dProgress", of); if (slot) was = lv_num(k); else if (of) { lv_set_num(k, was); of = 0; }
         return OK;
     }
+    if (slot) achieve_saving(slot);
     if (opt.nosave) return OK;
     size_t cap = 1 << 16, n = 0; char *b = malloc(cap), packs[4096]; const char *names = vars, *not_here = names_elsewhere(slot); if (slot && rest.slot != slot) rest_clear(slot);
     n += (size_t)snprintf(b, cap, "%s", HEAD); if (slot && mods_note(packs, sizeof packs, slot)) n += (size_t)snprintf(b + n, cap - n, "*mods\ts\t%s\n", packs);
@@ -112,6 +114,7 @@ int slot_load(const char *vars, int slot) {
     int r = load(vars, slot);
     /* Slot 0 lists which notebooks are in use. If it is lost, they must not look new, because beginning a new one replaces the old. */
     for (int i = 1; !slot && i <= 3; i++) if (there(slot_file(i))) { char k[16]; snprintf(k, sizeof k, "Slot%dUsed", i); lv_set_bool(k, true); }
+    if (slot && r == OK) achieve_loaded(slot);
     return r;
 }
 /* How far a mystery of a package is, from its file. Before the first place has been saved it has not begun. */

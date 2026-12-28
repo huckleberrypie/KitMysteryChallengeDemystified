@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Fonts, colours and skins of the whole interface. See README.md. F5 in the running game reads all files again. -->
+<!-- Fonts, colours and skins of the whole interface. See README.md. F5 in the running game reads all files again, if it was started with --dev or --devtilde. -->
 <theme>
   <!-- body, semi and bold are also used by the markup in the game's own texts -->
   <font name="body" file="fonts/BarlowSemiCondensed-Regular.ttf"/>

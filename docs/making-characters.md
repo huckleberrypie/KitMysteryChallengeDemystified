@@ -21,7 +21,7 @@ The folder has the same name as the Lua file. (`Actors` and `actors` are the sam
 3. Paint. In the Texture Paint or Shading workspace, choose the image `detective_kit`. Then choose Image > Pack, so that the Blender file keeps your changes.
 4. In the Outliner, click the collection `Detective_Kit`.
 5. Choose File > Export > Webfoot DS Model (.dss), and set **Export** to *Active Collection* and **Animation** to *All Actions*. Go to `game/actors/kit` of your package. The file name does not matter, because each file is named after its action. Export.
-6. Start the game with `--mod` and the path of your package.
+6. Start the game with `--devtilde`, which lets F5 work, and with `--mod` and the path of your package.
 
 From here on, export again and press F5 to see a change.
 

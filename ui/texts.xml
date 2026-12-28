@@ -12,7 +12,7 @@
      <leftovers>  words that "zig build check" looks for in all texts of the scripts, after the replacements.
                   It also reports a <was> or a <name> that no script contains. except: texts that are never shown.
 
-     After a change, press F5 in the running game. -->
+     After a change, press F5 in the running game, if it was started with --dev or --devtilde. -->
 <texts>
   <window title="Kit Mystery Challenge: Demystified"/>
 

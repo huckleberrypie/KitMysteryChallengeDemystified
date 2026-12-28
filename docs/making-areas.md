@@ -119,7 +119,7 @@ Dialogs = {
 ### Try it
 
 ```
-zig-out\bin\kit-mystery.exe --mod path\to\hello_garden --area Hello_Garden
+zig-out\bin\kit-mystery.exe --devtilde --mod path\to\hello_garden --area Hello_Garden
 ```
 
 Export again after a change in Blender and press F5: the new garden is there, and Kit stands where she stood.
@@ -334,6 +334,8 @@ New spots, doors and traps cannot be added to a place of the game yet.
 `map="plaza.png"` in `<area>` names a picture in `ui/`. Kit's map shows it while she is in your place. It is shaped 4:3, and 512 × 384 pixels are enough. The one of the plaza is the scene in Blender, seen from above: `map_picture` in `samples/meme_plaza.py`, in the repository of the tools. Without `map`, a general picture is shown.
 
 ## Test it
+
+F3, F4, F5 and the console need `--devtilde` or `--dev` at the start.
 
 | | |
 |---|---|

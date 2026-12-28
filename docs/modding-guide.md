@@ -68,10 +68,10 @@ end
 Start the game with it:
 
 ```
-zig-out\bin\kit-mystery.exe --mod path\to\hello_attic --area Attic
+zig-out\bin\kit-mystery.exe --devtilde --mod path\to\hello_attic --area Attic
 ```
 
-Walk to the typewriter and use it. Then change the text, save the file and press **F5** in the game. The new text is there at once.
+Walk to the typewriter and use it. Then change the text, save the file and press **F5** in the game. The new text is there at once. `--devtilde` is for people who make mods: without it, F5 does nothing.
 
 `addons/Scripts/Scripts_Attic.lua` runs directly after the game's own `Scripts\Scripts_Attic.lua`. The original stays as it is, so other packages can add something to the attic as well.
 
@@ -232,9 +232,9 @@ What the converter writes into `ui/sounds.xml` looks like this. `tempo`, `speed`
 |---|---|
 | Start with a package that is not in `mods` | `--mod PATH`. It can be given several times, also together with packages from the folder. |
 | Start in a place, without saving | `--area NAME`, and `--entry NODE` for another spot |
-| See changes at once | **F5** reads the packages, the interface and the place again. Kit stays where she is. If there is a mistake, everything stays as it was and the reason is shown. Only changes to the six scripts with which the game starts (such as `Commands.lua`) need a restart. |
+| See changes at once | Start with `--devtilde` or `--dev`. Then **F5** reads the packages, the interface and the place again. Kit stays where she is. If there is a mistake, everything stays as it was and the reason is shown. Only changes to the six scripts with which the game starts (such as `Commands.lua`) need a restart. |
 | Start in a mystery, without saving | `--mystery ID`, with the id of the package. Together with `--area`, in another of its places. |
-| See traps and the boxes of things to tap | **F4**. **F3** shows where Kit is. |
+| See traps and the boxes of things to tap | **F4**, with `--devtilde` or `--dev`. **F3** shows where Kit is. |
 | Try a command | `--devtilde`, then the key left of 1. Type `help`, or Lua such as `LuaVar.Item_Money`. |
 | Read the log | `--dev` opens it in a window of its own |
 | Look for mistakes without playing | `kit-mystery --check --mod PATH` |

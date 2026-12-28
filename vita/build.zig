@@ -11,7 +11,7 @@ const wrapped = [_][]const u8{
     "SDL_PollEvent",           "SDL_GetGamepadAxis",  "SDL_GetGamepadType", // input.c
     "sceGxmEndScene", // measure.c; this one is called by vitaGL
 };
-const own_files = [_][]const u8{ "start.c", "window.c", "gl.c", "compile.c", "input.c", "measure.c" };
+const own_files = [_][]const u8{ "start.c", "window.c", "gl.c", "compile.c", "input.c", "measure.c", "trophy.c" };
 const libraries = [_][]const u8{
     // From "vdpm sdl3 vitaGL", with what they need
     "SDL3",             "vitaGL",            "vitashark",         "SceShaccCgExt",         "taihen_stub",        "mathneon",
@@ -20,7 +20,7 @@ const libraries = [_][]const u8{
     "SceAppMgr_stub",   "SceAppUtil_stub",   "SceAudio_stub",     "SceAudioIn_stub",       "SceSysmodule_stub",  "SceIofilemgr_stub",
     "SceMotion_stub",   "ScePower_stub",     "SceProcessmgr_stub", "SceCommonDialog_stub", "SceKernelDmacMgr_stub", "SceCamera_stub",
     "SceIme_stub",      "SceRtc_stub",       "SceSysmem_stub",    "SceKernelThreadMgr_stub", "SceKernelModulemgr_stub", "SceLibKernel_stub",
-    "SceNet_stub",      "SceNetCtl_stub",
+    "SceNet_stub",      "SceNetCtl_stub",    "SceNpTrophy_stub",
     // C
     "stdc++",           "m",                 "c",                 "pthread",               "gcc",
 };
@@ -145,6 +145,18 @@ pub fn addStep(b: *std.Build, o: Options) void {
     const files = b.addWriteFiles();
     const ui = files.addCopyDirectory(b.path("ui"), "ui", .{ .exclude_extensions = o.not_for_players });
     const system = files.addCopyDirectory(b.path("vita/sce_sys"), "sce_sys", .{});
+
+    // The list of the trophies comes from the achievements of the game.
+    const tm = b.createModule(.{ .target = b.graph.host, .optimize = .fast, .link_libc = true });
+    tm.addCSourceFiles(.{ .files = &.{ "vita/tools/trophies.c", "src/cli.c", "src/xml.c" }, .flags = &.{ "-std=gnu23", "-Wall", "-Wextra" } });
+    tm.addCSourceFiles(.{ .files = &.{ "src/svg.c", "src/png.c" }, .flags = &shared });
+    tm.addIncludePath(src);
+    tm.addIncludePath(third_party);
+    const trophies = b.addRunArtifact(b.addExecutable(.{ .name = "trophies", .root_module = tm }));
+    trophies.addDirectoryArg(ui);
+    trophies.addDirectoryArg(files.addCopyDirectory(b.path("vita/trophy"), "trophy", .{}));
+    const trp = trophies.addOutputFileArg("TROPHY.TRP");
+
     const pack = sdk.tool("vita-pack-vpk");
     pack.addPrefixedFileArg("--sfo=", param);
     pack.addPrefixedFileArg("--eboot=", eboot);
@@ -153,6 +165,7 @@ pub fn addStep(b: *std.Build, o: Options) void {
         pack.addDecoratedDirectoryArg("", d[0], b.fmt("={s}", .{d[1]}));
     }
     for ([_]struct { LazyPath, []const u8 }{
+        .{ trp, "sce_sys/trophy/KMCD00001_00/TROPHY.TRP" },
         .{ b.path("LICENSE"), "LICENSE" },
         .{ b.path("THIRD-PARTY-LICENSES.txt"), "THIRD-PARTY-LICENSES.txt" },
         .{ b.path("vita/THIRD-PARTY-LICENSES-vita.txt"), "THIRD-PARTY-LICENSES-vita.txt" },

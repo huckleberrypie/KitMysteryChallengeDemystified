@@ -21,6 +21,7 @@ Once you have the cart, use a [modded 3DS](https://3ds.hacks.guide) with [GodMod
 - Keyboard and mouse, or Xbox, PlayStation and Nintendo Switch controllers, with modern or classic controls
 - Menus made for one screen, in [XML files](ui/README.md) that can be changed while the game runs
 - [Mods](docs/modding-guide.md): new clothes, characters, places and whole mysteries
+- Thirteen [achievements](docs/achievements.md), also for RecompLauncher and as trophies on the PS Vita
 
 It is tested on Windows, and the PS Vita version on a console and in an emulator, see [Systems](#systems).
 
@@ -46,7 +47,7 @@ The second line is only needed once. Everything that the game needs is then in `
 
 The game looks for `ui`, `mods` and `gamedata` beside itself and nowhere else, so the folder `bin` can be copied or moved as a whole. `kit-mystery.pdb` is only for debugging.
 
-**Change interface files in `ui`, not in `zig-out\bin\ui`.** Each build replaces changed files there. Start the game with `zig build run` to try changes: it then reads `ui` directly, and F5 shows them at once.
+**Change interface files in `ui`, not in `zig-out\bin\ui`.** Each build replaces changed files there. Start the game with `zig build run` to try changes: it then reads `ui` directly, and F5 shows them at once. (It starts the game with `--devtilde`, see [Console](#console).)
 
 ## Game files
 
@@ -181,6 +182,7 @@ Always give the target, and do not pass on the programs in `zig-out/bin`. A plai
 - **Only the file in a package counts.** Launchers do not read the one in this repository. `zig build package` puts it into both packages.
 - **Saves and options** are then in `recompdata/saves` in the folder of the game, where the launcher can back them up, and not in the folder of your user account. RecompLauncher names the folder in the environment variable `RECOMPLAUNCHER_DATA`; `--saves` goes before it. To take notebooks along that you began without the launcher, copy the `.txt` files there.
 - **Mods** go into `mods` beside the program, as always. The launcher has a button that opens the folder.
+- **Achievements** need a list on the website of the launcher, see [docs/achievements.md](docs/achievements.md#recomplauncher).
 - **If you rename an option** in `src/screens.c`, or change what its numbers mean, change `recomplauncher.json` as well.
 
 ### Icons
@@ -209,8 +211,8 @@ The icons are `ui/kit-mystery.png`, `ui/kit-extract.png` and `ui/kit-dstex.png`,
 | `--profiler WHERE` | Show where the time of a frame goes: `screen`, `file` or `both`, see [Profiler](#profiler). |
 | `--cpu-skins` | The processor moves people and animals, not the graphics chip. Slower, for comparisons. |
 | `--keep MB` | Places that Kit has left stay in memory as long as all models and textures together need no more than this, and a thread reads the archive and the packages ahead. For systems with slow files: the Vita uses 48. The default on a PC is 0, which means neither. |
-| `--dev` | Open a console window beside the game, see [Console](#console). |
-| `--devtilde` | Let the tilde key open a console in the game, see [Console](#console). |
+| `--dev` | Open a console window beside the game, and let F3, F4 and F5 work, see [Console](#console). |
+| `--devtilde` | Let the tilde key open a console in the game, and F3, F4 and F5 work, see [Console](#console). |
 | `--check` | Load every model, texture, script and interface file, then quit. With `--mod`, look for mistakes in the package as well. |
 | `--play FILE` | The automated player goes through this list of steps. `--controls`, `--seed` and `--quiet` go with it, see [tests/play/README.md](tests/play/README.md). |
 
@@ -242,11 +244,15 @@ The game plays the original songs and sounds from its own files. No recordings a
 | Music, Sound | Volume from 0 to 7. At first 4 and 7, as in the original. |
 | Sound quality | "Smooth" (at first) rounds off the samples, which have low rates. "Raw" plays them as they are, with more hiss. |
 
-`ui/sounds.xml` holds the rates, the loops, the tempo and order of the songs, and the overall level. The original has these numbers in its program instead of its files. F5 reads the file again. [Mods](#mods) can bring songs of their own, as notes or as `.ogg` recordings, see the [modding guide](docs/modding-guide.md#songs-of-your-own).
+`ui/sounds.xml` holds the rates, the loops, the tempo and order of the songs, and the overall level. The original has these numbers in its program instead of its files. With `--devtilde`, F5 reads the file again. [Mods](#mods) can bring songs of their own, as notes or as `.ogg` recordings, see the [modding guide](docs/modding-guide.md#songs-of-your-own).
 
 If there is no loudspeaker, the game runs without sound. If one is connected later, the sound comes on.
 
 To listen to something, type it into the [console](#console), for example `MusicPlay(Music.Hobo_Jungle)` or `SoundPlay(Sounds.horn01)`. The names are in `ui/sounds.xml`.
+
+## Achievements
+
+The main menu lists them under **Achievements**. The three notebooks count, Free Play and the mysteries of packages do not. How each one is earned, the list for RecompLauncher and the trophies of the PS Vita are in [docs/achievements.md](docs/achievements.md).
 
 ## Console
 
@@ -254,6 +260,14 @@ The game shows no console window. There are two ways to get one:
 
 - `kit-mystery.exe --dev` opens a window of the system beside the game. It shows the log and takes commands. Closing it ends the game. If the output of the program is redirected, the log goes there instead and no window opens.
 - `kit-mystery.exe --devtilde` starts the game as usual. The key left of 1 (the tilde key on a US keyboard) pulls the console down over the picture, and the same key or Esc closes it. While it is open the game goes on, but gets no input. Up and Down bring back earlier lines, Page Up, Page Down and the mouse wheel scroll. Shift with the key types a tilde.
+
+With either of them, three more keys work:
+
+| Key | What it does |
+|---|---|
+| F3 | Debug information, with the memory in use |
+| F4 | The boxes of traps and of things that can be used |
+| F5 | Reads the interface files and the packages again |
 
 Both take the same commands:
 
@@ -270,6 +284,8 @@ Both take the same commands:
 | `clear`, `quit` | Empty the console; end the game |
 
 Anything else is run as Lua and the result is shown, for example `LuaVar.Item_Money` or `opt.fps = true`.
+
+The commands can give things to Kit, and [achievements](docs/achievements.md) with them. RecompLauncher counts a session as "Casual" once a command was used.
 
 `--help`, `--check`, `--play` and `--auto` write to the terminal that the program was started from.
 
@@ -294,8 +310,6 @@ This is how the controls are set at first. Options, Controls offers two other ki
 | L | Select (View, Back) | Past conversations |
 | Esc | Start | Pause |
 | Esc, Tab | B, LB and RB | In menus: back, change the page |
-| F3, F4 | | Debug information with the memory in use, trap and target boxes |
-| F5 | | Read the interface files and the packages again |
 | F11, Alt+Enter | | Window or full screen |
 
 In the chicken coop, eggs are dragged with the mouse. With the keyboard or a controller, move the golden arrow, then pick up and put down with E or A. Running with an egg breaks it.
@@ -322,9 +336,9 @@ With both modern kinds the camera belongs to the player. In the first kind only 
 
 Behind Kit, the camera stays below the ceiling: moving it up stops there, and if the ceiling gets lower, it glides down. Outdoors it still rises as far as before, except under awnings and porch roofs. Through Kit's eyes the view is free. The numbers are in `<camera>` in [ui/theme.xml](ui/theme.xml). Walls, doors and furniture beside the camera can still be cut open if they do not stop Kit herself.
 
-Where there is little room, the camera moves in and out gently. It comes closer while the view turns towards a wall or a slope, before the wall is in the way. When there is room again, it waits a moment and then moves back out. Only if something wide would hide Kit, such as the mattress in the attic, it steps in front of it at once. `out` and `wait` in `<camera>` say how fast and how soon it moves back; F5 reads them again while the game runs. Classic Controls keep the camera of the original.
+Where there is little room, the camera moves in and out gently. It comes closer while the view turns towards a wall or a slope, before the wall is in the way. When there is room again, it waits a moment and then moves back out. Only if something wide would hide Kit, such as the mattress in the attic, it steps in front of it at once. `out` and `wait` in `<camera>` say how fast and how soon it moves back. Classic Controls keep the camera of the original.
 
-The three notebooks are `slot1.txt` to `slot3.txt`. The mystery of a package is in `mystery_<id>.txt`.
+The three notebooks are `slot1.txt` to `slot3.txt`. The mystery of a package is in `mystery_<id>.txt`, and the achievements are in `achievements.txt`.
 
 If a notebook cannot be saved, the game says so, names the folder and lets you try again, play on or quit. If you play on, it tries again each time that Kit enters a place, and "Not saved" stays at the lower left until it works. A file that cannot be read is never treated as empty, and a damaged one is deleted only after you have agreed.
 
@@ -337,7 +351,8 @@ The options are kept in `settings.txt`, next to the save slots, with one `name =
 | `zig build test` | Compares the player controller with a trace of the original ARM code, tick by tick. Writes textures in every format and reads them back. Unpacks invented files of both kinds, the game's own and zip, whole and damaged. |
 | `zig build check` | Starts the installed program with the files beside it and loads all 174 models, their textures, all 274 scripts, all songs and sounds and the interface files. Plays each song to its end without a loudspeaker. Fails if a script still mentions DS controls, if a text in `ui/texts.xml` fits nowhere, or if `ui/patches.lua` has a mistake. Then checks the [sample packages](#mods), if they are there. |
 | `zig build play` | An automated player goes through mysteries 2 to 6 from the beginning to the ending, with nothing but controller input, and uses the twelve things that need the closer look. Fails if a step cannot be done or an ending does not come. See [tests/play/README.md](tests/play/README.md). With the [sample packages](#mods), it also plays the sample mystery and uses everything in Meme Plaza once. |
-| `python tests/mods/packages.py` | Makes 85 packages in a temporary folder, good, wrong and hostile ones, and looks at what the game does with each of them. With `--fuzz 60`, a minute of random damage in models, textures, pictures and zip files of the [sample packages](#mods). Needs Python 3.10. |
+| `python tests/achievements.py` | Opens old notebooks and plays the part of RecompLauncher, also one that hangs up. Compares the list in [docs/achievements.md](docs/achievements.md) with the game. Needs Python 3.10. |
+| `python tests/mods/packages.py` | Makes 108 packages in a temporary folder, good, wrong and hostile ones, and looks at what the game does with each of them. With `--fuzz 60`, a minute of random damage in models, textures, pictures and zip files of the [sample packages](#mods). Needs Python 3.10. |
 | `kit-mystery --hidden --fast --area Attic --auto "wait:20 tour"` | Taps every target in the area and steps on every trap. Reports script errors and scripts that never end. |
 
 `--auto` runs a list of steps. It begins in the attic, with `--menu` at the main menu and with `--intro` at the logos. `--hidden` shows no window and `--fast` does not wait for real time. With either of them nothing can be heard, but music and sounds run on without a loudspeaker. To test the real way to the loudspeaker in silence, set the environment variable `SDL_AUDIO_DRIVER` to `dummy` and leave out `--fast`.
@@ -394,6 +409,7 @@ The exit code is 0 only if there was no failure and no script error.
 | `ui/` | All screens, the theme, the fonts, the pictures of controller buttons, `texts.xml` with the new wording for lines about DS controls, `sounds.xml` with the numbers for songs and sounds, and `patches.lua` with fixes for bugs in the original scripts |
 | `src/sound.c`, `src/ogg.c` | Music and sounds: decoder, player for the songs, mixer; recorded music of packages |
 | `src/save.c` | Save slots, as text files, and the folder for them and the options |
+| `src/achieve.c`, `src/launcher.c` | Achievements: asking for them, keeping them, the notice; telling RecompLauncher |
 | `src/play.c` | The automated player: reads the steps, finds the way, works the menus |
 | `src/console.c` | The two consoles and their commands |
 | `src/prof.c` | The profiler |
@@ -406,7 +422,7 @@ The exit code is 0 only if there was no failure and no script error.
 | For | Documents |
 |---|---|
 | Making mods | [modding-guide.md](docs/modding-guide.md) first, then [making-characters.md](docs/making-characters.md), [making-areas.md](docs/making-areas.md), [lua-scripting.md](docs/lua-scripting.md) and [making-mysteries.md](docs/making-mysteries.md) |
-| Working on the port | [native-roadmap.md](docs/native-roadmap.md): what is done, what is missing. [engine-review.md](docs/engine-review.md): how the original engine works, and why the port is built this way. [modding-plan.md](docs/modding-plan.md). [vita-port-plan.md](docs/vita-port-plan.md): state of the PS Vita version, and the plan it was built from. [profiling.md](docs/profiling.md): measuring speed and memory. |
+| Working on the port | [native-roadmap.md](docs/native-roadmap.md): what is done, what is missing. [engine-review.md](docs/engine-review.md): how the original engine works, and why the port is built this way. [modding-plan.md](docs/modding-plan.md). [vita-port-plan.md](docs/vita-port-plan.md): state of the PS Vita version, and the plan it was built from. [profiling.md](docs/profiling.md): measuring speed and memory. [achievements.md](docs/achievements.md): what counts, and how to change them. |
 | File formats | [filesystem-pak.md](docs/filesystem-pak.md), [model-format.md](docs/model-format.md) with the textures, [sound-format.md](docs/sound-format.md), [lua-scripts.md](docs/lua-scripts.md) |
 | History | [extraction-and-decompilation.md](docs/extraction-and-decompilation.md), [gameplay-architecture-and-slice.md](docs/gameplay-architecture-and-slice.md) and [roadmap.md](docs/roadmap.md) are from before this port, or belong to an older attempt with Vulkan |
 
@@ -431,7 +447,7 @@ The credits in the main menu name the original developers and all libraries, fon
 
 If you give the program to others, pass `LICENSE`, [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) and the folder `ui` along with it. The second file has the notices and licence texts of everything that is built into the Windows version, copied from the originals. The Linux version also needs [THIRD-PARTY-LICENSES-linux.txt](package/linux/THIRD-PARTY-LICENSES-linux.txt); the package has it. After an update of SDL, Lua, Zig or a file in `third_party`, compare their sections with the new originals.
 
-Third-party code is in `third_party` (stb, nanosvg as changed by ControllerImage, and [minivorbis](https://github.com/edubart/minivorbis), which is libogg and libvorbis in one file) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port. So were the icons of the programs, `ui/kit-*.png`, from simple shapes and a symbol from a free icon library that asks for no credit.
+Third-party code is in `third_party` (stb, nanosvg as changed by ControllerImage, and [minivorbis](https://github.com/edubart/minivorbis), which is libogg and libvorbis in one file) and downloaded by Zig (SDL3, Lua). The fonts in `ui/fonts` come with their licences. The pictures in `ui/buttons` are from [ControllerImage](https://github.com/icculus/ControllerImage) and in the public domain, see `ui/buttons/credits.txt`. The shadow under the characters, `ui/shad_ped.dstex`, and the logo on the title screen, `ui/demystified_logo.svg`, were made for this port. So were the icons of the programs, `ui/kit-*.png`, from simple shapes and a symbol from a free icon library that asks for no credit. The medals and pictures of the achievements, `ui/achievements`, were drawn for this port as well.
 
 ## AI disclosure
 The game was developed with AI coding assistance. The maintainer of this port would however like to stress that **the port was made for research and preservation purposes and is not an endorsement of indiscriminate use of artificial intelligence to the detriment of creative effort or as a replacement thereof.** I myself am sensitive to the sociopolitical and technological issues surrounding AI (much like the guys over at [ARMSX2](https://github.com/ARMSX2/ARMSX2) who used AI to help port low-level emulation code into something much more optimised for ARM-based hardware) and this is in no way to be considered a blanket endorsement of AI, data centres or any of those corporate entities running the show. A long-term goal of the project would be a **gradual refactoring if not a rewrite of the code** to ensure maintainability and stability of the project rather than just rely on machine-generated code.

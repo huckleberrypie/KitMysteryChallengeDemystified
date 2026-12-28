@@ -225,6 +225,14 @@
     </box>
   </template>
 
+  <!-- The medal of an achievement, one of ui.achievements. It is grey as long as it has not been earned. -->
+  <template name="medal" params="of">
+    <box>
+      <image src="{'achievements/medal-' .. (of.date and of.grade or 'none') .. '.svg#' .. sharp(80)}"/>
+      <image src="{'achievements/' .. of.icon .. '.svg#' .. sharp(80)}" opacity="{of.date and 1 or 0.35}"/>
+    </box>
+  </template>
+
   <!-- Options: a label on the left, the value on the right -->
   <template name="choice" params="label key names from of">
     <item height="40" on-click="choose(key, names, 1, true, of)" on-left="choose(key, names, -1, false, of)" on-right="choose(key, names, 1, false, of)">

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The achievements, in the order in which they are listed. See docs/achievements.md.
+
+     id     what a save, RecompLauncher and the trophies of the Vita know it by. It never changes; the name and the text may.
+     grade  bronze, silver or gold: the medal, and the kind of trophy
+     icon   a picture in the folder achievements, drawn on that medal
+     if     Lua that is true once it is earned. It sees LuaVar, everything in widgets.xml, and the script below.
+
+     The conditions are asked one after the other, all of them about twice a second, and only while one of the three notebooks is open: the mysteries of
+     packages and Free Play do not count. What is earned stays earned in every notebook. Packages cannot change this file. -->
+<achievements>
+  <script><![CDATA[
+    -- A mystery is closed, and its ending has been shown
+    function solved(n) return yes(LuaVar["Flag_Mys" .. n .. "Solved"]) and not (movie or ""):find("^MysteryEnding") end
+    function all(list, test) for _, v in ipairs(list) do if not test(v) then return false end end return true end
+
+    -- Evidence is a thing, a fact or a testimony. The drawings that Stirling makes are none, and the scripts never give this one:
+    local NEVER = { Item_PhysChickenFootprintsOverlapGrace = true }
+    -- Kit learns more about some, and then something else takes their place in the book
+    local BECOMES = {
+      Item_PhysRedPencil = "Item_PhysRedPencilIsStirlings", Item_TestNecklaceSeenSunday = "Item_TestNecklaceSeenWednesday",
+      Item_PhysDoily = "Item_PhysDoilyFromHugo", Item_PhysThread = "Item_PhysSewingKit", Item_PhysNeedles = "Item_PhysSewingKit",
+      Item_TestGaleAtMoviesThursday = "Item_TestTheaterClosedOnThursday",
+      Item_TestSomeoneSneaking = "Item_TestHoboWasSneaking", Item_PhysHoboBoots = "Item_PhysJohnBoots",
+    }
+    local DRAWINGS = { Item_PhysDrawingOfFootprints = true, Item_PhysMrGaleDrawing = true, Item_PhysMrHugoDrawing = true, Item_PhysHoboFtprntDrawing = true }
+    local evidence
+    local function held(id) return (tonumber(LuaVar[id]) or 0) > 0 end
+    function all_evidence()
+      if not evidence then
+        evidence = {}
+        for _, id in ipairs(ItemNames) do
+          if (id:find("^Item_Phys") or id:find("^Item_Fact") or id:find("^Item_Test%u")) and not NEVER[id] and not DRAWINGS[id] then table.insert(evidence, id) end
+        end
+      end
+      return all(evidence, function(id) return held(id) or BECOMES[id] and held(BECOMES[id]) end)
+    end
+
+    -- Who it was in the mysteries that end with an accusation; the sixth has none. The game counts failed accusations, but not of whom: the right person with
+    -- the wrong proofs is one, too. So a wrong person is noted here. These notes are saved in the notebook, see patches.lua.
+    local RIGHT = { "Grace", "Mr. Gale", "Mr. Hugo", "Roger", "John" }
+    function never_wrong() for n in ipairs(RIGHT) do if solved(n) and not yes(LuaVar["Flag_Mys" .. n .. "Accused"]) then return true end end return false end
+
+    -- These two are called by the game: watch() in between and before a notebook is saved, opened() when one has been loaded.
+    function watch()
+      if score("FailedConfronts") <= score("FaultsSeen") then return end
+      LuaVar.Number_FaultsSeen = LuaVar.Number_FailedConfronts
+      local n = LuaVar.Number_Mystery
+      if RIGHT[n] and LuaVar.ConfrontationSuspect ~= RIGHT[n] then LuaVar["Flag_Mys" .. n .. "Accused"] = true end
+    end
+    -- A notebook from before there were achievements does not say in which mystery the accusations failed. Then none of those that were begun counts.
+    local BEGUN = { "Flag_Mys1GameIntroDone", "Flag_Mys2OpeningScene", "Flag_Mys3OpeningScene", "Flag_Mys4OpeningPlayed", "Flag_Mys5OpeningScene" }
+    function opened()
+      if score("FailedConfronts") <= score("FaultsSeen") then return end
+      LuaVar.Number_FaultsSeen = LuaVar.Number_FailedConfronts
+      for n, begun in ipairs(BEGUN) do if yes(LuaVar[begun]) or yes(LuaVar["Flag_Mys" .. n .. "Solved"]) then LuaVar["Flag_Mys" .. n .. "Accused"] = true end end
+    end
+  ]]></script>
+
+  <achievement id="amazing-grace" grade="bronze" icon="paw" name="Amazing Grace" text="Solve the first mystery" if="solved(1)"/>
+  <achievement id="miss-communication" grade="bronze" icon="pearls" name="Miss Communication" text="Solve the second mystery" if="solved(2)"/>
+  <achievement id="down-in-the-sewers" grade="bronze" icon="spool" name="Down in the Sewers" text="Solve the third mystery" if="solved(3)"/>
+  <achievement id="medieval-mischief" grade="bronze" icon="crown" name="Medieval Mischief" text="Solve the fourth mystery" if="solved(4)"/>
+  <achievement id="rose-but-no-jack" grade="bronze" icon="rose" name="Rose But No Jack" text="Solve the fifth mystery" if="solved(5)"/>
+  <achievement id="on-the-paper" grade="silver" icon="newspaper" name="Look, Ma, I'm on the Paper!" text="Solve the sixth mystery" if="solved(6)"/>
+  <achievement id="field-runner" grade="silver" icon="parcel" name="Field Runner" text="Complete all errands" if="score('ErrandsComplete') >= 7"/>
+  <achievement id="breadwinner" grade="silver" icon="piggy-bank" name="Breadwinner" text="Unlock all piggy bank cards" if="all(SAVINGS, function(id) return yes(LuaVar['Flag_Bought' .. tonumber(id)]) end)"/>
+  <achievement id="got-em-off" grade="bronze" icon="dress" name="Got 'em Off the AG Place" text="Unlock all outfits" if="yes(LuaVar.Flag_GotGreenDress) and yes(LuaVar.Flag_GotOrangeDress)"/>
+  <achievement id="egg-citement" grade="bronze" icon="egg" name="Egg-citement" text="Sell eggs to a customer" if="score('EggsSoldTotal') > 0"/>
+  <achievement id="circumstantial-cole" grade="gold" icon="magnifier" name="Circumstantial, Cole" text="Pick up all evidence" if="all_evidence()"/>
+  <achievement id="truth-doubt-and-lie" grade="silver" icon="speech" name="Truth, Doubt and Lie" text="Complete a case without accusing the wrong person" if="never_wrong()"/>
+  <achievement id="nancy-knew" grade="gold" icon="star" name="Nancy Knew!" text="Beat the main campaign" if="all({ 1, 2, 3, 4, 5, 6 }, solved)"/>
+</achievements>

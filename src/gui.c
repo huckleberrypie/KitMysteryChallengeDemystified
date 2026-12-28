@@ -45,6 +45,7 @@ typedef struct { /* one complete reading of the ui folder, so that a reload with
     XmlDoc *docs[256]; int ndoc; NamedCol cols[96]; int ncol; char fonts[F_MAX][32]; int nfont;
     Tpl tpls[96]; int ntpl; Skin skins[64]; int nskin; Screen screens[128]; int nscreen; int env; int errors;
     Words *words; int nword; bool starts[256]; Words names[512]; int nname; const char *leftover, *except, *title; int nleft; Shadow shadow; float zoom, near_, ceiling, out, wait; /* near_: 0 without <camera> */
+    XmlNode *awards[64]; int naward, award_env; /* achievements.xml */
 } Set;
 static Set *set; static char ui_dir[1024]; static int host = LUA_NOREF;
 static char last_error[320]; static Uint64 error_at;
@@ -272,7 +273,7 @@ int gui_text_report(void) {
 }
 
 static void unref(const XmlNode *n) { for (; n; n = n->next) { for (int i = 0; i < n->nattr; i++) if (n->attr[i].ref >= 0) luaL_unref(L0, LUA_REGISTRYINDEX, n->attr[i].ref); unref(n->child); } }
-static void set_free(Set *s) { for (int i = 0; i < s->ndoc; i++) { unref(s->docs[i]->root); xml_free(s->docs[i]); } luaL_unref(L0, LUA_REGISTRYINDEX, s->env); free(s->words); free(s); }
+static void set_free(Set *s) { for (int i = 0; i < s->ndoc; i++) { unref(s->docs[i]->root); xml_free(s->docs[i]); } luaL_unref(L0, LUA_REGISTRYINDEX, s->env); luaL_unref(L0, LUA_REGISTRYINDEX, s->award_env); free(s->words); free(s); }
 
 /* theme.xml: names that a package gives again take the place of those before it. Its letters stay those of the game, because a damaged font could harm the program. */
 static void load_theme(Set *s, const Mod *m, char files[][96]) {
@@ -327,6 +328,23 @@ static void load_screen(Set *s, const Mod *m, const char *file) { /* file: "x.xm
     XmlDoc *d = read(s, m, f, "screen"); if (!d) return;
     link(s, d->root); s->screens[i] = (Screen){ .root = d->root, .extra = m != NULL }; snprintf(s->screens[i].id, sizeof id, "%s", id); if (i == s->nscreen) s->nscreen++;
 }
+/* achievements.xml. Only from the folder ui: what a package changes must not decide what the player has achieved. */
+static void load_awards(Set *s) {
+    push_env(s); lua_newtable(L0); inherit(-2); lua_pushvalue(L0, -1); s->award_env = luaL_ref(L0, LUA_REGISTRYINDEX); XmlDoc *d = read(s, NULL, "achievements.xml", "achievements");
+    for (XmlNode *n = d ? d->root->child : NULL; n; n = n->next) {
+        if (!strcmp(n->name, "script")) { run_script(s, n); continue; }
+        if (strcmp(n->name, "achievement")) { wrong(s, n, n->line, "achievements.xml holds <script> and <achievement>, not <%s>", n->name); continue; }
+        static const char *const needs[] = { "id", "name", "text", "grade", "icon", "if" }; bool whole = true; for (int i = 0; i < COUNT(needs); i++) if (!*xml_get(n, needs[i], "")) { wrong(s, n, n->line, "<achievement> needs %s", needs[i]); whole = false; }
+        if (!whole) continue;
+        const char *id = xml_get(n, "id", ""), *grade = xml_get(n, "grade", ""); char f[96]; if (id[strspn(id, "abcdefghijklmnopqrstuvwxyz0123456789-")] || strlen(id) > 31) wrong(s, n, n->line, "id=\"%s\": only small letters, digits and -, at most 31", id);
+        for (int i = 0; i < s->naward; i++) if (!strcmp(xml_get(s->awards[i], "id", ""), id)) wrong(s, n, n->line, "there are two achievements with the id %s", id);
+        if (strcmp(grade, "bronze") && strcmp(grade, "silver") && strcmp(grade, "gold")) wrong(s, n, n->line, "grade is bronze, silver or gold");
+        snprintf(f, sizeof f, "achievements/%s.svg", xml_get(n, "icon", "")); if (!gui_there(f)) wrong(s, n, n->line, "there is no picture %s", f);
+        if (s->naward == COUNT(s->awards)) { wrong(s, n, n->line, "there can be %d achievements", COUNT(s->awards)); break; }
+        n->cond = xml_attr(n, "if"); compile_attr(s, n, n->cond, LUA_CONDITION); s->awards[s->naward++] = n;
+    }
+    lua_pop(L0, 2);
+}
 static Set *load_all(void) {
     Set *s = calloc(1, sizeof *s); gui_push_host(L0); lua_newtable(L0); inherit(-2); s->env = luaL_ref(L0, LUA_REGISTRYINDEX); lua_pop(L0, 1);
     static const char *const roles[] = { "body", "semi", "bold" }; for (int i = 0; i < COUNT(roles); i++) snprintf(s->fonts[s->nfont++], 32, "%s", roles[i]);
@@ -339,7 +357,7 @@ static Set *load_all(void) {
     for (int i = 0; i < s->nskin; i++) for (XmlNode *c = s->skins[i].node->child; c; c = c->next) link(s, c);
     for (int i = 0; i < s->ntpl; i++) if (s->tpls[i].root) link(s, (XmlNode *)s->tpls[i].root);
     push_env(s); EACH(i) for (const XmlNode *n = wi[i]; n; n = n->next) if (!strcmp(n->name, "script")) run_script(s, n);
-    lua_pop(L0, 1);
+    lua_pop(L0, 1); if (!s->errors) { script_budget(); load_awards(s); } /* the scripts of packages may have used up their time, and that is not the fault of this one */
     int nf = 0; char **l = SDL_GlobDirectory(gui_path("screens"), "*.xml", 0, &nf); for (int i = 0; i < nf; i++) load_screen(s, NULL, l[i]);
     SDL_free(l); if (!nf && !s->errors++) problem("there are no screens in the folder screens");
     for (int i = 0; i < nm; i++) {
@@ -792,6 +810,18 @@ bool gui_reload(void) {
     set_free(old); return true;
 }
 void gui_eval(const char *s) { if (luaL_loadstring(L0, s)) { lua_problem(); return; } push_env(set); lua_setfenv(L0, -2); if (lua_pcall(L0, 0, 0, 0)) lua_problem(); }
+int gui_awards(void) { return set ? set->naward : 0; }
+const XmlNode *gui_award(int i) { return set->awards[i]; }
+static bool award_run(int results) { lua_rawgeti(L0, LUA_REGISTRYINDEX, set->award_env); lua_setfenv(L0, -2); if (!lua_pcall(L0, 0, results, 0)) return true; lua_problem(); return false; }
+bool gui_award_due(int i) {
+    XmlAttr *a = set->awards[i]->cond; if (a->broken || a->ref < 0) return false;
+    lua_rawgeti(L0, LUA_REGISTRYINDEX, a->ref); if (!award_run(1)) { a->broken = true; return false; } /* said once */
+    const bool due = lua_toboolean(L0, -1); lua_pop(L0, 1); return due;
+}
+void gui_award_call(const char *function) {
+    if (!set) return;
+    lua_rawgeti(L0, LUA_REGISTRYINDEX, set->award_env); lua_getfield(L0, -1, function); lua_remove(L0, -2); if (lua_isfunction(L0, -1)) award_run(0); else lua_pop(L0, 1);
+}
 const char *gui_cheat_reply(const char *line) {
     static char b[256]; if (!set) return NULL;
     push_env(set); lua_getfield(L0, -1, "cheat_reply"); lua_remove(L0, -2); if (!lua_isfunction(L0, -1)) { lua_pop(L0, 1); return NULL; }

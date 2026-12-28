@@ -295,8 +295,8 @@ end
 |---|---|
 | Start in the mystery, without saving | `kit-mystery --mod PATH --mystery lilac` |
 | Start in one of its places | The same with `--area FrontYard` |
-| Have a piece of evidence | `give lilac_Stick` in the console |
-| See changes at once | **F5** |
+| Have a piece of evidence | `give lilac_Stick` in the [console](../README.md#console) |
+| See changes at once | Start with `--devtilde` as well, then **F5** |
 | Look for mistakes | `kit-mystery --check --mod PATH` |
 | Play it automatically | `kit-mystery --mod PATH --play FILE` |
 

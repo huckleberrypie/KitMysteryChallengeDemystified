@@ -8,6 +8,7 @@
     <menu-item text="PLAY" on-click="ui.finish('SlotMenu')"/>
     <menu-item if="free_play()" text="FREE PLAY" on-click="ui.open('places')"/>
     <menu-item text="OPTIONS" on-click="ui.finish('OptionsMenu')"/>
+    <menu-item text="ACHIEVEMENTS" on-click="ui.open('achievements')"/>
     <menu-item text="MODS" on-click="ui.open('mods')"/>
     <menu-item text="CREDITS" on-click="ui.finish('Credits')"/>
     <menu-item id="quit" text="QUIT" on-click="ui.quit()"/>

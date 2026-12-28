@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The notice that something was achieved. It lies over all other screens and takes no input. achieved: one of ui.achievements, and seconds: how long it stays.
+     It is not shown if RecompLauncher or the system has a notice of its own. -->
+<screen min-height="720" on-open="SoundPlay(Sounds.gift_unwrapped)">
+  <script><![CDATA[
+    -- 0 above the window, 1 in its place. It comes quickly, and slows down before it stops.
+    function place() local k = clamp(math.min(time * 3, (achieved.seconds - time) * 3), 0, 1) return 1 - (1 - k) ^ 3 end
+  ]]></script>
+  <box align="center" y="{26 - (1 - place()) * 160}" width="fit" height="120" padding="0 34 0 116" opacity="{place()}">
+    <fill x="-116" right="-34" color="panel"/>
+    <fill x="-116" right="-34" height="3" from="gold" to="gold/0.05"/>
+    <fill x="-116" right="-34" height="3" bottom="0" from="gold" to="gold/0.05"/>
+    <medal x="-98" y="19" width="82" height="82" of="{achieved}"/>
+    <column y="12" width="fit" gap="0">
+      <text size="22" color="dim">Achievement unlocked</text>
+      <text font="semi" size="34" shadow="true" color="gold" text="{achieved.name}"/>
+      <text size="25" color="cream" text="{achieved.text}"/>
+    </column>
+  </box>
+</screen>

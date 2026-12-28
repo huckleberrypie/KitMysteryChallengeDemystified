@@ -89,6 +89,6 @@ When the profiler is switched off or the game ends, the log gets one line for ea
 
 `src/prof.c` keeps a record for each of the last 1,024 frames. Exactly one part counts at any moment: `prof(P_DISK)` switches to another one and returns the one before. The graphics chip is asked with the timers of OpenGL, and its answers are collected some frames later, so that nobody has to wait. If the profiler is off, each of these places costs one comparison.
 
-The look of the numbers is in `ui/screens/profiler.xml`. It gets them in the table `profile`, see [ui/README.md](../ui/README.md#functions-and-data). F5 reads the file again. The picture of the numbers is made new about three times a second and repeated in between. Together the profiler takes about 0.03 ms of a frame on a PC (Ryzen 5 5600).
+The look of the numbers is in `ui/screens/profiler.xml`. It gets them in the table `profile`, see [ui/README.md](../ui/README.md#functions-and-data). With `--dev` or `--devtilde`, F5 reads the file again. The picture of the numbers is made new about three times a second and repeated in between. Together the profiler takes about 0.03 ms of a frame on a PC (Ryzen 5 5600).
 
 On the PS Vita, `vita/src/measure.c` answers in place of OpenGL and the system.

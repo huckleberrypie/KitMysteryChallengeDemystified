@@ -44,6 +44,7 @@ The step that fails is often not the one with the mistake. Here Kit had not talk
 | `mystery6-wrong-answers.txt` | Every riddle gets a wrong answer first |
 | `lilac.txt`, `lilac-wrong-proof.txt` | The sample mystery `lilac`, straight to the ending, and with every mistake first. They need `--mod zig-out\bin\mods\lilac` and the [sample packages](../../README.md#mods). |
 | `closer-look.txt` | Mystery 2 up to the door outside, then the twelve things that A gets only with the closer look (LT) |
+| `achievements.txt` | Not a walkthrough either: sets what the achievements ask for with `do`, one after the other, and looks that each comes then and not before |
 | `doors.txt` | Not a walkthrough: where each door leads. `go` finds its way with it. |
 
 `zig build play` also plays `mystery2.txt` to `mystery6.txt` and `lilac.txt` with Classic Controls, and `closer-look.txt` with all three kinds of controls. A new walkthrough has to be added to the list `plays` in `build.zig`.
@@ -63,7 +64,7 @@ One step per line. Lines that start with `#` are comments.
 
 | Word | Meaning |
 |---|---|
-| `start N` | From any menu into mystery N. Earlier mysteries count as solved. With the id of a package instead of N, through the list of User Mysteries. |
+| `start N` | From any menu into mystery N. What has to be solved before it counts as solved: mystery 1 for 2 to 5, all others for 6. With the id of a package instead of N, through the list of User Mysteries. |
 | `go AREA`, `go AREA by TRAP` | Walk there, through as many doors as it takes |
 | `tap NAME`, `tap NAME in NODE` | Walk to a person or thing, face it and press A. With `in`, only from within this node, usually a trap. |
 | `look NAME`, `look NAME in NODE` | Walk to where Kit can see it, up to 9 units away. Hold LT, aim with the right stick and press A. |

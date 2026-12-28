@@ -300,14 +300,14 @@ This lowers the risk but is no guarantee. A package can still change the story i
 | Test | Result |
 |---|---|
 | Without a package | The pictures of all screens and the tours of all areas are as before |
-| 85 packages: good, wrong and hostile ones, folders and zip files | Each is used, or refused with the right reason. The game always starts. |
+| 108 packages: good, wrong and hostile ones, folders and zip files | Each is used, or refused with the right reason. The game always starts. |
 | Mysteries of packages | The sample is played automatically from the list to the ending: straight, with Classic Controls, and with every mistake first. A notebook and two mysteries in turn: no money, clue or flag of one appears in the other. Also with the package switched off, a damaged save, and a folder that cannot be written. |
 | The other samples | Everything in the plaza used once, without an error or a warning. Saved there, went on without the package, and with it again: nothing was lost. |
 | F5 with changed, broken and mended files | The change appears, or everything stays as it was and the reason is shown |
 | Switching packages on and off 80 times | The program needs as much memory as after 8 times |
 | The guides | Each block of Lua compiles, each command, sound and song exists, and the packages of the walkthroughs were built and played |
 
-The 85 packages can be tested again at any time with [tests/mods/packages.py](../tests/mods/packages.py), and the samples with `zig build check` and `zig build play`.
+The 108 packages can be tested again at any time with [tests/mods/packages.py](../tests/mods/packages.py), and the samples with `zig build check` and `zig build play`.
 
 ### Left
 

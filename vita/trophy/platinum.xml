@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What the trophies of the Vita need beside ui/achievements.xml: the platinum trophy, which the system gives once all others are earned, and how the list is called.
+     version: raise it when achievements.xml gets a new entry, so that the system reads the list again. New entries go to the end. -->
+<platinum name="Demystified" text="Earn all other trophies" version="01.00"
+          game="Kit Mystery Challenge: Demystified" about="Solve six mysteries with Kit in Cincinnati."/>

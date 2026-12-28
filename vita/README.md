@@ -13,6 +13,7 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 | `src/input.c` | The corners of the rear touch pad as L2, R2, L3 and R3 |
 | `src/compile.c` | Hands over the shader for people and animals, and compiles it on the console after a change |
 | `src/measure.c` | What the profiler asks: graphics chip, processor and memory |
+| `src/trophy.c`, `tools/trophies.c`, `trophy` | Achievements as trophies; the program that packs their list and pictures during the build; the platinum trophy |
 | `shaders` | Four compiled shaders: three from [ClassiCube](https://github.com/ClassiCube/ClassiCube), and our own, `skin_v` |
 | `sce_sys` | Icon and pictures for the home screen of the Vita |
 
@@ -23,6 +24,8 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 3. Packages go into `ux0:data/kit-mystery/mods`.
 
 `libshacccg.suprx`, which many other games with vitaGL ask for, is not needed. The logo of vitaGL, the graphics library, appears for a moment at the start.
+
+With the plugin NoTrpDrm, achievements are also trophies of the console, see [docs/achievements.md](../docs/achievements.md#trophies-of-the-ps-vita). Without it the game shows its own notices.
 
 | Buttons | |
 |---|---|

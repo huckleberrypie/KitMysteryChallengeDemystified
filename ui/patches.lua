@@ -6,13 +6,24 @@
 -- add to a table, change a value or replace a function. The file is read when the program starts. Only here, and only
 -- while it is read, there is also setfenv.
 -- To play with a bug of the original, put "--" in front of its lines.
--- The last part is no fix. It helps the mysteries of packages, whose number is a text.
+-- Two parts are no fixes: the notes for the achievements, and the last one, which helps the mysteries of packages, whose number is a text.
 
 -- The $7.00 card of the piggy bank (lumber for a bigger bedroom). Its flag is the only one of the nine that is missing
 -- from the lists of what belongs to a notebook. The purchase was forgotten after loading, and Kit had to pay again.
 after("Scripts/SaveString.lua", function()
     table.insert(FlagNames, "Flag_Bought700")                                      -- set to false for a new notebook
     LuaVar.SaveGameVariables = LuaVar.SaveGameVariables .. ";Flag_Bought700"       -- written to the save slot
+end)
+
+-- Not a fix: two notes for the achievements, see achievements.xml. They belong to a notebook, so they are saved with it: how many failed accusations have been
+-- looked at, and the mysteries in which one of them was of the wrong person.
+after("Scripts/SaveString.lua", function()
+    table.insert(NumberNames, "Number_FaultsSeen")
+    LuaVar.SaveGameVariables = LuaVar.SaveGameVariables .. ";Number_FaultsSeen"
+    for mystery = 1, 5 do
+        table.insert(FlagNames, "Flag_Mys" .. mystery .. "Accused")
+        LuaVar.SaveGameVariables = LuaVar.SaveGameVariables .. ";Flag_Mys" .. mystery .. "Accused"
+    end
 end)
 
 -- Mystery 2, dining room: tapping Aunt Millie. She has to take an empty feed sack as long as Kit does not have the dress

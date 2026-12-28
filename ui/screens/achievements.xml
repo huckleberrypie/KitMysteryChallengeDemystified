@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What can be achieved, and what has been. ui.achievements is the list of achievements.xml: id, name, text, grade, icon and, once it is earned, date ("2026-12-28"). -->
+<screen min-height="720" on-back="ui.close()">
+  <script><![CDATA[
+    MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
+    function day(date) local y, m, d = date:match("(%d+)-(%d+)-(%d+)") return MONTHS[tonumber(m)] and tonumber(d) .. " " .. MONTHS[tonumber(m)] .. " " .. y or "" end
+    function count() local n = 0 for _, a in ipairs(ui.achievements) do if a.date then n = n + 1 end end return n end
+    function top() return squeeze(90, 24) end
+    function high() return H - top() - squeeze(120, 78) end -- of the panel
+  ]]></script>
+  <backdrop model="areas/attic/attic.dss" camera="Camera_Default" hide="Trap_" enter-eye="0 0 2" enter-at="0 1 2" eye="-0.2 -1.2 3.0" at="-2.6 3.0 1.0"/>
+  <veil/>
+  <box align="center" x="40" right="40" max-width="1100" y="{top()}" height="{high()}" skin="panel">
+    <text x="60" y="{squeeze(30, 16)}" font="type" size="58" color="gold" shadow="true">Achievements</text>
+    <text right="60" y="{squeeze(48, 34)}" font="semi" size="34" color="cream" shadow="true" text="{count() .. ' of ' .. #ui.achievements}"/>
+    <fill x="60" right="60" y="{squeeze(96, 82)}" height="3" from="gold" to="gold/0"/>
+    <scroll x="46" right="60" y="{squeeze(124, 100)}" bottom="{squeeze(90, 70)}" gap="6" bar="gold/0.9" track="cream/0.2">
+      <item each="a in ui.achievements" height="92" skin="{focused and 'marked'}">
+        <medal x="14" y="8" width="76" height="76" of="{a}"/>
+        <text x="112" y="14" font="semi" size="34" shadow="true" color="{a.date and 'gold' or 'cream/0.75'}" text="{a.name}"/>
+        <text x="112" y="51" size="27" shadow="true" color="{a.date and 'cream' or 'dim'}" text="{a.text}"/>
+        <text if="a.date" right="16" y="31" size="25" shadow="true" color="dim" text="{day(a.date)}"/>
+      </item>
+    </scroll>
+    <item x="46" bottom="{squeeze(24, 10)}" width="200" height="52" skin="{focused and 'marked'}" on-click="ui.back()">
+      <text x="14" y="8" font="semi" size="34" shadow="true" color="{focused and 'gold' or 'cream'}">Back</text>
+    </item>
+  </box>
+  <hints><hint action="back" text="Back"/></hints>
+</screen>

@@ -43,6 +43,7 @@ typedef struct {
     bool whole_window;                       /* the graphics chip draws the window in one go, so nobody can tell how long it works on the scene and on the interface */
     int keep;                                /* MB. Files are slow, and there is memory: the archive is read ahead, and places that were left stay in memory up to this (gfx_keep). 0: neither */
     bool (*usage)(Usage *u);                 /* for the profiler, if prof.c does not know how to ask this system */
+    bool (*achieved)(int number, const char *id, bool earlier); /* the system keeps achievements itself: this one, counted from 0, is earned. Those from earlier come at every start. True: it also shows them. */
 } System;
 extern System sys;
 extern int ui_w, ui_h;                       /* drawable size in pixels */

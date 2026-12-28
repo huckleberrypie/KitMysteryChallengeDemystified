@@ -3,7 +3,7 @@ const version = @import("build.zig.zon").version;
 const vita = @import("vita/build.zig");
 
 /// The game, except for svg.c and ogg.c, which have other flags, and pak.c, which the extractor shares.
-const game_files = [_][]const u8{ "main.c", "vfs.c", "dstex.c", "dss.c", "gfx.c", "script.c", "area.c", "phys.c", "ui.c", "xml.c", "gui.c", "screens.c", "dialog.c", "backdrop.c", "save.c", "play.c", "console.c", "sound.c", "mods.c", "mods_check.c", "zip.c", "prof.c" };
+const game_files = [_][]const u8{ "main.c", "vfs.c", "dstex.c", "dss.c", "gfx.c", "script.c", "area.c", "phys.c", "ui.c", "xml.c", "gui.c", "screens.c", "dialog.c", "backdrop.c", "save.c", "play.c", "console.c", "sound.c", "mods.c", "mods_check.c", "zip.c", "prof.c", "achieve.c", "launcher.c" };
 /// Stock Lua 5.1.5, except that lundump_wf.c takes the place of lundump.c: it reads the game's bytecode.
 const lua_files = [_][]const u8{
     "lapi.c",    "lcode.c",   "ldebug.c", "ldo.c", "lfunc.c", "lgc.c",  "llex.c",    "lmem.c",     "lobject.c", "lopcodes.c", "lparser.c",
@@ -72,6 +72,7 @@ pub fn build(b: *std.Build) void {
     mod.addCSourceFile(.{ .file = b.path("src/lundump_wf.c"), .flags = &.{ "-std=gnu99", "-w" } });
     mod.addCSourceFile(.{ .file = b.path("src/svg.c"), .flags = &.{ "-std=gnu23", "-w" } });
     mod.addCSourceFile(.{ .file = b.path("src/ogg.c"), .flags = &.{ "-std=gnu23", "-w", "-O3", "-fno-sanitize=undefined" } }); // holds libvorbis, which shifts negative numbers
+    mod.addCMacro("KIT_VERSION", "\"" ++ version ++ "\"");
     mod.addIncludePath(lua.path("src"));
     mod.addIncludePath(b.path("src"));
     mod.addIncludePath(b.path("third_party"));
@@ -142,10 +143,10 @@ pub fn build(b: *std.Build) void {
     b.installBinFile("THIRD-PARTY-LICENSES.txt", "THIRD-PARTY-LICENSES.txt");
     const installed = b.graph.path(.install_bin, exe.out_filename);
 
-    // With the originals of the interface files, so that changes to them can be tried with F5.
+    // With the originals of the interface files, so that changes to them can be tried with F5. That key needs --dev or --devtilde.
     const run = b.addRunFile(installed);
     run.step.dependOn(b.getInstallStep());
-    run.addArg("--ui");
+    run.addArgs(&.{ "--devtilde", "--ui" });
     run.addDirectoryArg(b.path("ui"));
     run.addPassthruArgs();
     b.step("run", "Build and start the game").dependOn(&run.step);
@@ -222,8 +223,8 @@ pub fn build(b: *std.Build) void {
         .{ "mystery6-wrong-answers", "clicks" }, .{ "mystery2", "classic" },             .{ "mystery3", "classic" },
         .{ "mystery4", "classic" },              .{ "mystery5", "classic" },             .{ "mystery6", "classic" },
         .{ "closer-look", "clicks" },            .{ "closer-look", "classic" },          .{ "closer-look", "buttons" },
-        .{ "mystery2-orange-dress", "clicks" },  .{ "lilac", "clicks" },                 .{ "lilac", "classic" },
-        .{ "lilac-wrong-proof", "clicks" },
+        .{ "mystery2-orange-dress", "clicks" },  .{ "achievements", "clicks" },
+        .{ "lilac", "clicks" },                  .{ "lilac", "classic" },                .{ "lilac-wrong-proof", "clicks" },
     };
     for (plays) |p| {
         const lilac = std.mem.startsWith(u8, p[0], "lilac");

@@ -306,7 +306,7 @@ Since the [seventh round](#entering-a-place), places stay loaded on the Vita, up
 
 Before, nothing was ever released, and each model file took at least 1 MB. All 174 models took 189 MB, more than the 128 MB that a program gets on the Vita by default.
 
-F3 shows the memory in use, and the test step `mem` writes it to the log. This will also serve for the measurement on the console.
+F3 shows the memory in use (on a PC, with `--dev` or `--devtilde`), and the test step `mem` writes it to the log. This will also serve for the measurement on the console.
 
 ### Loading
 

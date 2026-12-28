@@ -6,7 +6,8 @@
    gl.c      the part of OpenGL that src/gfx.c uses
    compile.c the one shader that is not compiled yet
    input.c   the rear touch pad as the buttons that the Vita does not have
-   measure.c what the profiler asks: the graphics chip, the processor and the memory */
+   measure.c what the profiler asks: the graphics chip, the processor and the memory
+   trophy.c  the achievements as trophies */
 #ifndef VITA_H
 #define VITA_H
 #define ROOT "ux0:data/kit-mystery/" /* what belongs to the player: gamedata, mods, saves */
@@ -17,4 +18,6 @@ void *gl_function(const char *name);
 void *skin_shader(int *size, const char **why);
 void measure_drawn(void);               /* after everything that draws */
 void measure_shown(void);               /* after each frame */
+bool trophy_frame(void);                /* before each frame is shown; true if the system draws a window into it */
+bool trophy_earned(int number, const char *id, bool earlier); /* sys.achieved */
 #endif

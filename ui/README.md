@@ -1,6 +1,6 @@
 # Interface files
 
-Every menu, panel and hint of the client is described in this folder. You can change texts, layout, colours and behaviour without compiling anything: edit a file, then press **F5** in the running game.
+Every menu, panel and hint of the client is described in this folder. You can change texts, layout, colours and behaviour without compiling anything: edit a file, then press **F5** in the running game. The key works if the game was started with `zig build run`, `--dev` or `--devtilde`.
 
 If a file has a mistake, the game keeps the version it had and shows the file and line at the top of the window. `kit-mystery --check` (or `zig build check`) reads all files and reports mistakes without opening a window.
 
@@ -11,6 +11,7 @@ If a file has a mistake, the game keeps the version it had and shows the file an
 | `screens/*.xml` | One file per screen. The file name is the screen's name. |
 | `texts.xml` | New wording for texts of the original game, for example those about the Touch Screen |
 | `sounds.xml` | Songs, instruments and sounds: which file, how fast, where it loops. Explained in the file, and in [docs/sound-format.md](../docs/sound-format.md). In a package, it adds [songs](../docs/modding-guide.md#songs-of-your-own). |
+| `achievements.xml`, `achievements/` | The achievements and when each is earned; their pictures. See [docs/achievements.md](../docs/achievements.md). |
 | `patches.lua` | Fixes for bugs in the original scripts, and one rule for the mysteries of packages. The format is explained in the file. It is read when the program starts, not with F5. |
 | `demystified_logo.svg` | The logo on the title screen, see `screens/intro.xml` |
 | `mystery.svg` | The picture for mysteries of packages that have none |
@@ -190,6 +191,8 @@ To test a screen, start the game with `--size 1280x720 --ui-scale 150` and use t
 | `stick` | The direction that is held with the left stick, the D-pad or the keys: `x` to the right and `y` downwards, from -1 to 1, and `run`. `look` is the right stick, or the mouse while its right button is held: sideways, for `on-tick`. |
 | `W`, `H`, `PIXELS`, `time`, `focus` | Size of the screen in units, see [Interface size](#interface-size); how many pixels a unit has; seconds since the screen opened; number of the focused item, from 1 |
 | `hud`, `dialog`, `toasts`, `title` | State of the running area, see `hud.xml`. `hud.visiting` is true in Free Play and after a start with `--area`: nothing is saved. `hud.anywhere` is true after `--area` and the command `area`: Free Play lists every place then. |
+| `ui.achievements` | The achievements in their order, each with `id`, `name`, `text`, `grade`, `icon` and, once it is earned, `date`. Also by `id`: `ui.achievements["nancy-knew"].date`. |
+| `achieved` | Only in `achieved.xml`: the one that the notice is about, and `seconds`, how long it stays |
 | `console` | The console in the game: `lines`, `line`, `open`, `up`, see `console.xml` |
 | `profile` | The numbers of the profiler, only in `profiler.xml`. Times in ms: `frame`, `p99`, `longest`, `work` (processor), `gpu_work` (-1: not known), `read_ms`. Lists of `{ name, value }`: `cpu`, `gpu`, `memory` (in MB). For `<graph>`: `frames`, `busy`, and `high`, the ms of a full bar. Also `fps`, `slow`, `load` and `sound` (1 is one core, -1: not known), `draws`, `triangles`, `textures`, `allocations`, `reads`, `read` and `written` (bytes), `place`, `story`, `file`. |
 
@@ -227,6 +230,8 @@ Requests such as `ui.finish` are carried out after the handler has ended.
 ```
 
 `{text}`, `{note}` and `{off}` are the values that the user of the template gives, or `false` if one is left out. `<slot/>` marks where the user's child elements go. All other attributes, such as `width` or `on-click`, are applied to the template's element.
+
+`<medal of="{a}"/>` is the medal of one of `ui.achievements`, grey until it is earned.
 
 Larger templates that several screens share: `<side-menu>` (menus on the left), `<sheet>` (a long text on paper), `<speech>` (what somebody says), `<story>` (paintings with lines, for the endings and the piggy bank), `<report>` with `<stamp>` (the sheets after a solved case) and `<photo>` (a painting as a print).
 

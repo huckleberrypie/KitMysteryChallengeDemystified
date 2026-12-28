@@ -1,0 +1,58 @@
+# The achievements: each one comes when its condition becomes true, and not before. What takes hours in the game is set with "do".
+start 3
+wait 40
+expect ui.achievements["amazing-grace"].date and not ui.achievements["miss-communication"].date and not ui.achievements["down-in-the-sewers"].date
+
+# Eggs and errands
+do LuaVar.Number_ErrandsComplete = 6
+wait 40
+expect not ui.achievements["egg-citement"].date and not ui.achievements["field-runner"].date
+do LuaVar.Number_ErrandsComplete = 7 LuaVar.Number_EggsSoldTotal = 1
+wait 40
+expect ui.achievements["egg-citement"].date and ui.achievements["field-runner"].date
+
+# Both dresses
+do LuaVar.Flag_GotGreenDress = true
+wait 40
+expect not ui.achievements["got-em-off"].date
+do LuaVar.Flag_GotOrangeDress = true
+wait 40
+expect ui.achievements["got-em-off"].date
+
+# The nine cards of the piggy bank
+do for _, cents in ipairs({ 5, 15, 25, 50, 100, 250, 500, 1000 }) do LuaVar["Flag_Bought" .. cents] = true end
+wait 40
+expect not ui.achievements["breadwinner"].date
+do LuaVar.Flag_Bought700 = true
+wait 40
+expect ui.achievements["breadwinner"].date
+
+# All evidence. Stirling's pencil stands for the red one that was found first.
+do for _, id in ipairs(ItemNames) do if id:find("^Item_Phys") or id:find("^Item_Fact") or id:find("^Item_Test%u") then LuaVar[id] = 1 end end
+do LuaVar.Item_PhysRedPencil = 0 LuaVar.Item_PhysRedPencilIsStirlings = 0 LuaVar.Item_PhysChickenFootprintsOverlapGrace = 0
+wait 40
+expect not ui.achievements["circumstantial-cole"].date
+do LuaVar.Item_PhysRedPencilIsStirlings = 1
+wait 40
+expect ui.achievements["circumstantial-cole"].date
+
+# The right person with the wrong proofs is no wrong person
+do LuaVar.ConfrontationSuspect = "Mr. Hugo" LuaVar.Number_FailedConfronts = 1
+wait 40
+expect V.Number_FaultsSeen == 1 and not V.Flag_Mys3Accused
+do LuaVar.ConfrontationSuspect = "Mother" LuaVar.Number_FailedConfronts = 2
+wait 40
+expect V.Number_FaultsSeen == 2 and V.Flag_Mys3Accused and not V.Flag_Mys2Accused
+do LuaVar.ConfrontationSuspect = ""
+
+# These notes are in the notebook
+go Diningroom
+leave
+start 3
+expect V.Number_FaultsSeen == 2 and V.Flag_Mys3Accused and V.Number_FailedConfronts == 2
+
+# Everything is solved
+expect not ui.achievements["nancy-knew"].date
+do for mystery = 2, 6 do LuaVar["Flag_Mys" .. mystery .. "Solved"] = true end
+wait 40
+expect ui.achievements["down-in-the-sewers"].date and ui.achievements["on-the-paper"].date and ui.achievements["nancy-knew"].date

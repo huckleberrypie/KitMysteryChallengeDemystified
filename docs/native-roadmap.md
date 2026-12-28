@@ -186,7 +186,9 @@ Planned, nothing is built yet. Virtual controls while Kit walks, direct taps in 
 | Android | M | OpenGL ES 3.0, SDL's Android project, and pauses at any moment |
 | iOS | M | After Android, by sideloading. Needs a Mac. |
 
-Left out on purpose: the wireless multiplayer screens and the DS firmware features.
+Left out on purpose: the DS firmware features.
+
+There is no multiplayer mode to port. `main.lua` still has states for a wireless game, but they are left over from *Julie Finds a Way*: nothing switches to them, and their screens are not among the files of the game.
 
 ## Decisions for you
 

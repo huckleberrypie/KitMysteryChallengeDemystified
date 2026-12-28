@@ -1,6 +1,6 @@
 # Roadmap for the native client
 
-State of 2026-12-27, version 0.3.0. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
+State of 2026-12-28, version 0.4.0. How to build and use the client is in the [README](../README.md). The background is in [engine-review.md](engine-review.md).
 
 ## Approach
 
@@ -85,9 +85,10 @@ The goal is one interface that looks as if the game had always had it.
 | Mystery 1 | Played from start to end by hand, without noticeable problems |
 | Mystery 2 | Played from start to end by hand. One fault was found: Kit glided through the hallway in the last scene instead of running. When a place opened, the client made her stand after the script had already started. The same fault was in scenes of mysteries 3 and 5, and at the start of mystery 6 she stood in her chair instead of sitting and then turned back to the desk, although the script turns her to the room. All are fixed, and the automated player now fails if a script moves somebody who stands still. |
 | Mystery 3 | Played from start to end by hand, without noticeable problems |
+| Three of the six mysteries on a PS Vita | Tested by hand on a real console |
 | Mysteries 2 to 6 can be finished | The automated player reaches all five endings with controller input only, also with Classic Controls, in another order, and after wrong accusations, wrong evidence and wrong answers. 15 runs to an ending, no script error and no dead end. Together with the tours they run 70 to 82 % of the script code of each of these mysteries. |
 
-**Not tested yet:** playing mysteries 4 to 6 by hand, running on Linux or macOS, songs of packages on a real Vita, and RecompLauncher itself. The camera has not been compared with the original.
+**Not tested yet:** playing mysteries 4 to 6 by hand, running on Linux or macOS, and RecompLauncher itself. On a real Vita, the other three mysteries, songs of packages and trophies are missing. The camera has not been compared with the original.
 
 ## What is left
 
@@ -142,7 +143,7 @@ Goal: everything that the original plays can be heard. Reached on 2026-12-23. Th
 
 ### 6. Release and upkeep
 
-Version 0.3.0 is packed for Windows, Linux and the PS Vita. The packages contain neither files of the game nor mods.
+Version 0.4.0 is packed for Windows, Linux and the PS Vita. The packages contain neither files of the game nor mods.
 
 | Task | Size | Note |
 |---|---|---|
@@ -166,11 +167,11 @@ Packages can replace files, change rules, and add places, people, outfits and my
 
 ### 8. PS Vita
 
-Built, and played to the end in the emulator Vita3K. On a real console, the menus and every place of the story run at 60 frames per second, see [vita-port-plan.md](vita-port-plan.md#measured-on-a-real-console). There is room for mods, too: on 2026-12-26, a large test place with up to 29,000 triangles and 227 draw calls in view stayed at 60 for more than three minutes. The processor needed 4.8 of 16.7 ms on average and 6.3 ms at most. For comparison, the recordings show about 5,500 triangles at most in the game's own places, and 9,200 in the sample place Meme Plaza. How to build it is in [vita/README.md](../vita/README.md).
+Built, and played to the end in the emulator Vita3K. On a real console, the menus and every place of the story run at 60 frames per second, see [vita-port-plan.md](vita-port-plan.md#measured-on-a-real-console), and three of the six mysteries have been tested. There is room for mods, too: on 2026-12-26, a large test place with up to 29,000 triangles and 227 draw calls in view stayed at 60 for more than three minutes. The processor needed 4.8 of 16.7 ms on average and 6.3 ms at most. For comparison, the recordings show about 5,500 triangles at most in the game's own places, and 9,200 in the sample place Meme Plaza. How to build it is in [vita/README.md](../vita/README.md).
 
 | Task | Size | Note |
 |---|---|---|
-| Trying the rest on a real console | S | A mystery to its end, songs of packages, typing and the corners of the rear touch pad |
+| Trying the rest on a real console | S | The other three mysteries, songs of packages, trophies with NoTrpDrm, typing and the corners of the rear touch pad |
 | Shorter stops | M | About 0.3 s at most when Kit enters a place of the story for the first time, 0.6 s for the large test place, and 1.3 s when packages are switched on or off. Textures could be prepared on a second core. |
 | Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 

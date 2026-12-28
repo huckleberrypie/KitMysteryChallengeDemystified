@@ -3,9 +3,9 @@
 The first section says what is built. Everything after it is the plan of 2026-12-23, kept because of its measurements and reasons. Where the two differ, the first section is right.
 It belongs to the [native client](../README.md) and extends the [roadmap](native-roadmap.md).
 
-## State of 2026-12-25
+## State of 2026-12-28
 
-**The Vita version runs on a real console, and it can be finished in the emulator Vita3K.** On the console, the menus and all places of the story were measured, but no mystery is known to have been played to its end there yet. How to build, install and use it is in [vita/README.md](../vita/README.md).
+**The Vita version runs on a real console, and it can be finished in the emulator Vita3K.** On the console, the menus and all places of the story were measured, and three of the six mysteries have been tested. How to build, install and use it is in [vita/README.md](../vita/README.md).
 
 | Step of the plan | State |
 |---|---|
@@ -14,7 +14,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 | 3. Measurement | Done, for the menus and all places of the story, see [below](#measured-on-a-real-console) |
 | 4. Playable | Done |
 | 5. Speed | Done: 60 frames per second in every place of the story |
-| 6. Release | The package is there. Still missing is a mystery played to its end on a console. |
+| 6. Release | The package is there, and three of the six mysteries have been tested on a console. |
 
 ### What became different
 
@@ -242,7 +242,7 @@ The logo is drawn by the processor, with a blur of its own for the shadow. It wa
 | Saving | Notebooks are there again after a restart |
 | Memory | 4 to 5 MB of textures, as on the PC |
 
-**Not tested, or nothing known from the console:** how the sound comes out, how the corners feel under the fingers, and typing on the Vita's keyboard. The keyboard opens for Aunt Millie's questions and closes afterwards, but Vita3K passed no letters to it.
+**Not tested, or nothing known from the console:** the other three mysteries, how the corners feel under the fingers, and typing on the Vita's keyboard. The keyboard opens for Aunt Millie's questions and closes afterwards, but Vita3K passed no letters to it.
 
 ## Summary
 

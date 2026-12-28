@@ -81,14 +81,14 @@ The goal is one interface that looks as if the game had always had it.
 | Songs of packages, as notes or as `.ogg` recordings | The 13 songs of the game were turned into modules for a music program and back: 12 sound the same, sample by sample. In `Theme`, a few notes differ, because the original leaves them out by a quirk. A dense song with 11 channels, played for its whole length, is 97 % alike to the same module in libopenmpt. Damaged and oversized recordings are refused. A recording of three minutes takes 3.3 MB and 0.2 % of one core of a PC. Both kinds also play on the Vita (Vita3K). See the [modding guide](modding-guide.md#songs-of-your-own). |
 | Characters of packages share one mesh between their clips | A figure with 2,000 triangles and 10 clips takes 0.3 MB instead of 2.3 MB. `--check` names each clip that cannot share. The characters of the game stay exactly as their files have them. |
 | Ready for RecompLauncher | The steps in `recomplauncher.json` were followed by a script on Windows. Setup, with the programs of the 0.3.0 package: the right ROM, a wrong one, half of one, foreign letters in the path, and a damaged `FileSystem.pak`. Options and saves, with the usual build: written by the game and by the script in turn. Not tried with the launcher itself yet. |
-| Achievements, thirteen of them, for RecompLauncher and as trophies on the PS Vita too | Mysteries 2 to 6 played in one notebook by the automated player: each achievement comes when it should, and none too early. Older notebooks, Free Play and the mysteries of packages. A stand-in for the launcher that shows the notices, does not, hangs up, or is gone. On the Vita (Vita3K), three trophies unlocked, and the notices of the game without the plugin. See [achievements.md](achievements.md). |
+| Achievements, thirteen of them, for RecompLauncher and as trophies on the PS Vita too | Mysteries 2 to 6 played in one notebook by the automated player: each achievement comes when it should, and none too early. Older notebooks, Free Play and the mysteries of packages. A stand-in for the launcher that shows the notices, does not, hangs up, or is gone. Trophies unlock on a real Vita and show up in its Trophies app. Without the plugin, the game shows its own notices (Vita3K). See [achievements.md](achievements.md). |
 | Mystery 1 | Played from start to end by hand, without noticeable problems |
 | Mystery 2 | Played from start to end by hand. One fault was found: Kit glided through the hallway in the last scene instead of running. When a place opened, the client made her stand after the script had already started. The same fault was in scenes of mysteries 3 and 5, and at the start of mystery 6 she stood in her chair instead of sitting and then turned back to the desk, although the script turns her to the room. All are fixed, and the automated player now fails if a script moves somebody who stands still. |
 | Mystery 3 | Played from start to end by hand, without noticeable problems |
 | Three of the six mysteries on a PS Vita | Tested by hand on a real console |
 | Mysteries 2 to 6 can be finished | The automated player reaches all five endings with controller input only, also with Classic Controls, in another order, and after wrong accusations, wrong evidence and wrong answers. 15 runs to an ending, no script error and no dead end. Together with the tours they run 70 to 82 % of the script code of each of these mysteries. |
 
-**Not tested yet:** playing mysteries 4 to 6 by hand, running on Linux or macOS, and RecompLauncher itself. On a real Vita, the other three mysteries, songs of packages and trophies are missing. The camera has not been compared with the original.
+**Not tested yet:** playing mysteries 4 to 6 by hand, running on Linux or macOS, and RecompLauncher itself. On a real Vita, the other three mysteries and songs of packages are missing. The camera has not been compared with the original.
 
 ## What is left
 
@@ -171,7 +171,7 @@ Built, and played to the end in the emulator Vita3K. On a real console, the menu
 
 | Task | Size | Note |
 |---|---|---|
-| Trying the rest on a real console | S | The other three mysteries, songs of packages, trophies with NoTrpDrm, typing and the corners of the rear touch pad |
+| Trying the rest on a real console | S | The other three mysteries, songs of packages, typing and the corners of the rear touch pad |
 | Shorter stops | M | About 0.3 s at most when Kit enters a place of the story for the first time, 0.6 s for the large test place, and 1.3 s when packages are switched on or off. Textures could be prepared on a second core. |
 | Interrupted saves | S | If the console switches off while saving, accept the `.new` file |
 

@@ -107,7 +107,7 @@ These trophies stay on the console. The PlayStation Network does not know this g
 
 The number in brackets is the error of the console. Trophy 0 is the platinum one, the others count from 1 in the order of the table above.
 
-**Tested** in the emulator Vita3K, with the list, without it, and with one that is too short. On a real console, trophies were missing once, because the plugin was not set up correctly.
+**Tested** in the emulator Vita3K, with the list, without it, and with one that is too short. On a real console, trophies unlock and show up in the Trophies app. They were missing there once, because the plugin was not set up correctly.
 
 ## Changing them
 

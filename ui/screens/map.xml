@@ -1,12 +1,55 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- The place where Kit is, seen from above. Its spots say what is there. Pictures, spots and lines are those of the original, Map.sdf and Dialogs_Map.lua. -->
 <screen min-height="720" movie="Map*" on-back="back_to_area()">
+  <script><![CDATA[
+    -- For each picture of Map.tbf: the name of the line about the whole place, then its spots. A spot is the name of its line and its place in the
+    -- picture, which has 256 x 192 pixels: left, top, width and height.
+    local MAPS = {
+      [2] = { "BackyardLabel", { "TrapHouse", 45, 126, 160, 64 }, { "TrapToFrontYard", 0, 134, 45, 48 }, { "ChickenCoop", 216, 58, 40, 64 }, { "TrapToFrontYard", 210, 148, 46, 44 } },
+      [3] = { "DownstairsLabel", { "Kitchen", 180, 17, 64, 64 }, { "LivingRoom", 32, 81, 96, 96 }, { "DiningRoom", 180, 89, 64, 96 }, { "SleepingPorch", 0, 15, 128, 64 } },
+      [4] = { "UpstairsLabel", { "HowardsBedroom", 25, 86, 96, 96 }, { "NursesBedroom", 149, 4, 96, 64 }, { "ParentsBedroom", 30, 3, 96, 64 }, { "MiscBedroom", 158, 92, 96, 96 } },
+      [5] = { "FrontyardLabel", { "ToTheSchool", 192, 114, 64, 32 }, { "TrapHouse", 81, 7, 128, 64 }, { "ToRuthiesHouseRoad", 28, 0, 32, 64 }, { "ToDowntown", 28, 136, 64, 56 }, { "ToHoboJungle", 0, 118, 28, 32 } },
+      [6] = { "HoboJungleLabel", { "ToRuthiesHouse", 64, 0, 128, 64 }, { "BackToMyHousePath", 128, 128, 128, 64 } },
+      [7] = { "DowntownLabel", { "BackToMyHouseThroughResidential", 0, 43, 32, 64 }, { "ResidentialArea", 214, 48, 42, 64 } },
+      [8] = { "RuthiesHouseLabel", { "DeadEnd", 0, 0, 60, 21 }, { "DeadEnd", 128, 0, 128, 60 }, { "ToHoboJungle", 0, 21, 16, 32 }, { "BackToMyHouse", 0, 134, 64, 58 } },
+      [9] = { "RogersNeighborhoodLabel", { "ToMainDowntown", 0, 26, 110, 64 }, { "BackToMyHouse", 118, 0, 64, 40 }, { "DeadEnd", 103, 136, 64, 56 } },
+      [10] = { "SchoolLabel", { "DeadEnd", 226, 0, 30, 64 }, { "DeadEnd", 170, 152, 63, 40 }, { "BackToMyHouse", 0, 6, 61, 32 }, { "DeadEnd", 94, 0, 64, 32 } },
+      [11] = { "SchoolInteriorLabel", { "Classroom", 0, 24, 64, 64 }, { "Gym", 64, 100, 128, 92 }, { "Stage", 192, 55, 64, 128 } },
+      [12] = { "MrHugosLabel", { "ToMainDowntown", 0, 56, 64, 64 }, { "DeadEnd", 192, 56, 64, 64 } },
+      [13] = { "AtticLabel", { "ToHallway", 29, 46, 64, 64 } },
+    }
+    _G.Dialogs = {}
+    DialogLoad("Dialogs_Map.lua")
+    local number
+    picture, number = place_picture(LuaVar.AreaCurrent)
+    local map = number and MAPS[number] or {}
+    spots = { unpack(map, 2) }
+    -- What is written below the picture: about the spot that has the focus, or about the place
+    function line() return str(Dialogs[spots[focus] and spots[focus][1] or map[1]]) end
+    function wide() return math.min(1000, (H - squeeze(330, 260)) * 4 / 3) end
+    function pixels(n) return n * wide() / 256 end
+  ]]></script>
+  <on key="map" do="ui.back()"/>
   <fill color="shade/0.6"/>
-  <box align="center" width="{math.min(1000, (H - squeeze(330, 200)) * 4 / 3)}" height="100%">
+  <box x="{(W - wide()) / 2}" right="40" height="100%">
     <text y="{squeeze(50, 16)}" font="type" size="48" color="gold" shadow="true" text="{place_title(LuaVar.AreaCurrent)}"/>
-    <column y="{squeeze(130, 90)}" width="100%">
-      <photo picture="{place_picture(LuaVar.AreaCurrent)}"/>
-      <item x="-20" y="{squeeze(40, 30)}" width="140" height="60" on-click="ui.back()"><text x="20" y="10" font="semi" size="36" color="gold" shadow="true">BACK</text></item>
+    <column y="{squeeze(130, 84)}">
+      <photo picture="{picture}" width="{wide()}">
+        <item each="s in spots" x="{pixels(s[2])}" y="{pixels(s[3])}" width="{pixels(s[4])}" height="{pixels(s[5])}">
+          <fill if="focused" color="gold/0.15"/>
+          <frame if="focused" color="gold" thickness="3"/>
+          <box if="not focused" align="center" valign="middle" width="14" height="14">
+            <fill color="black/0.55"/>
+            <fill x="3" y="3" width="8" height="8" color="cream"/>
+          </box>
+        </item>
+      </photo>
+      <text y="{squeeze(30, 22)}" width="{math.min(1000, W - (W - wide()) / 2 - 60)}" wrap="true" size="30" color="cream" shadow="true" text="{line()}"/>
     </column>
+    <item autofocus="true" x="-20" bottom="{squeeze(24, 12)}" width="140" height="60" skin="{focused and 'marked'}" on-click="ui.back()"><text x="20" y="10" font="semi" size="36" color="gold" shadow="true">BACK</text></item>
   </box>
-  <menu-hints/>
+  <hints>
+    <hint if="spots[1]" action="walk" text="Look at a spot"/>
+    <hint action="back" text="Back"/>
+  </hints>
 </screen>

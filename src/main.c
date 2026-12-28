@@ -200,6 +200,7 @@ static void key_event(const SDL_KeyboardEvent *k) {
     case SDL_SCANCODE_F: In.first_person = true; break;
     case SDL_SCANCODE_J: In.journal = true; break;
     case SDL_SCANCODE_I: In.inventory = true; break;
+    case SDL_SCANCODE_M: In.map = true; break;
     case SDL_SCANCODE_L: In.log = true; break;
     case SDL_SCANCODE_T: In.solve = true; break;
     case SDL_SCANCODE_F11: window_toggle(); break;
@@ -217,6 +218,7 @@ static void pad_event(const SDL_GamepadButtonEvent *b) {
     case SDL_GAMEPAD_BUTTON_WEST: In.journal = true; break;
     case SDL_GAMEPAD_BUTTON_BACK: In.log = true; break;
     case SDL_GAMEPAD_BUTTON_LEFT_STICK: In.solve = true; break;
+    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: In.map = true; break;
     case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: In.inventory = true; In.nav_tab = -1; break; /* pages in menus */
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: In.nav_tab = 1; break;
     case SDL_GAMEPAD_BUTTON_DPAD_UP: In.nav_y = -1; break;

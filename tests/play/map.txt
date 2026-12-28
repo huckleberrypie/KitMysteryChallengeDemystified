@@ -1,0 +1,34 @@
+# The map: from the button and from the pause menu, on both floors of the house and outside. Kit stands where she was when it closes.
+start 3
+go Attic
+press rightstick
+wait 30
+expect movie == "Map" and V.AreaCurrent == "Attic"
+press dpup
+press dpdown
+press rightstick
+wait 30
+expect movie ~= "Map"
+
+# The hallway is on two floors
+go Hallway
+expect V.Flag_UpstairsMap and not V.Flag_DownstairsMap
+press rightstick
+wait 30
+expect movie == "Map"
+back
+press leftshoulder
+wait 30
+back
+expect V.Flag_UpstairsMap and not V.Flag_DownstairsMap
+go Livingroom
+go Hallway
+expect V.Flag_DownstairsMap and not V.Flag_UpstairsMap
+press start
+choose MAP
+wait 30
+expect movie == "Map"
+choose BACK
+wait 30
+expect movie ~= "Map" and V.AreaCurrent == "Hallway"
+go Diningroom

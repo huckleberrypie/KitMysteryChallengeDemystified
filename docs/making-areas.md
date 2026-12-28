@@ -331,7 +331,7 @@ New spots, doors and traps cannot be added to a place of the game yet.
 
 ## The picture for the map
 
-`map="plaza.png"` in `<area>` names a picture in `ui/`. Kit's map shows it while she is in your place. It is shaped 4:3, and 512 × 384 pixels are enough. The one of the plaza is the scene in Blender, seen from above: `map_picture` in `samples/meme_plaza.py`, in the repository of the tools. Without `map`, a general picture is shown.
+`map="plaza.png"` in `<area>` names a picture in `ui/`. Kit's map shows it while she is in your place. It is shaped 4:3, and 512 × 384 pixels are enough. The one of the plaza is the scene in Blender, seen from above: `map_picture` in `samples/meme_plaza.py`, in the repository of the tools. Without `map`, a general picture is shown. The lines about single spots exist only on the maps of the game.
 
 ## Test it
 

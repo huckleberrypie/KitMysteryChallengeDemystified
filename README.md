@@ -306,11 +306,14 @@ This is how the controls are set at first. Options, Controls offers two other ki
 | F | Y | Look through Kit's eyes |
 | Hold Z or the middle mouse button | Hold LT | Look closely, and aim at things |
 | J, I | X, LB | Clue book, evidence |
+| M | Right stick button (R3) | Map |
 | T | Left stick button (L3) | Solve mode |
 | L | Select (View, Back) | Past conversations |
 | Esc | Start | Pause |
 | Esc, Tab | B, LB and RB | In menus: back, change the page |
 | F11, Alt+Enter | | Window or full screen |
+
+The map shows the place where Kit is, from above. Point at a spot, or go to it with the D-pad, to read what is there.
 
 In the chicken coop, eggs are dragged with the mouse. With the keyboard or a controller, move the golden arrow, then pick up and put down with E or A. Running with an egg breaks it.
 

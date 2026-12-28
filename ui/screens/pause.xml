@@ -5,6 +5,7 @@
     <menu-item text="RESUME" on-click="ui.close()"/>
     <menu-item text="CLUE BOOK" on-click="ui.call('ObjectivesShow()')"/>
     <menu-item text="EVIDENCE" on-click="ui.call('InventoryShow()')"/>
+    <menu-item text="MAP" on-click="ui.call('MapShow()')"/>
     <menu-item text="CONVERSATIONS" on-click="ui.open('conversations')"/>
     <menu-item text="OPTIONS" on-click="ui.open('options')"/>
     <menu-item text="{hud.visiting and 'LEAVE FREE PLAY' or 'LEAVE CASE'}" on-click="ui.call('LoadGameShow()')"/>

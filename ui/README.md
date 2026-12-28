@@ -102,7 +102,7 @@ The game's own variables and functions can be used directly, for example `LuaVar
 | `frame`, `triangle` | An outline with `thickness`; a triangle with `point="left"`, `right`, `up` or `down` |
 | `graph` | Bars side by side, for the profiler: `<graph levels="{...}" color="gold" to="red"/>`. Each letter of `levels` is one bar, from a space (nothing) to `~` (as high as the element). `color` is for low bars, `to` for high ones. |
 | `group` | Has no effect of its own. Gives several elements one `if` or `each`. |
-| `on` | A direct child of `<screen>`: `<on key="log" if="..." do="..."/>`. Keys: `menu`, `back`, `journal`, `inventory`, `log`, `solve`, `look`, `advance` (Enter, Space, E or the A button: goes on in a conversation). |
+| `on` | A direct child of `<screen>`: `<on key="log" if="..." do="..."/>`. Keys: `menu`, `back`, `journal`, `inventory`, `map`, `log`, `solve`, `look`, `advance` (Enter, Space, E or the A button: goes on in a conversation). |
 | `backdrop` | The place behind a menu: `model`, `camera`, `hide` (nodes whose names begin like this), and the camera's position `eye` and target `at`. `enter-eye` and `enter-at` say where it comes from. `blur="14"` makes the place blurred, 0 or nothing sharp; it changes smoothly from one screen to the next. Without this element, the last place stays. |
 
 ## Position and size
@@ -209,7 +209,7 @@ Requests such as `ui.finish` are carried out after the handler has ended.
 | `yes(flag)`, `clamp(v, low, high)` | Whether a flag of the scripts is set; a number kept between two others |
 | `sharp(units)` | How many pixels high to draw an SVG file that is shown this many units high, in steps from 128 to 2048. More pixels than needed only cost time and memory, a drop shadow above all. |
 | `squeeze(roomy, tight)`, `low()` | For the interface size: a number between `roomy` (`H` is 1080) and `tight` (`H` is 720); whether `H` is less than 900 |
-| `back_to_area()`, `place_title(name)`, `place_picture(name)`, `PLACES` | Ends a screen that was opened from an area; name of a place and its picture on the map; the list of both |
+| `back_to_area()`, `place_title(name)`, `place_picture(name)`, `PLACES` | Ends a screen that was opened from an area; name of a place; its picture on the map, and the number of it if it is one of the original; the list of both. The spots on the pictures are in `map.xml`. |
 | `CASES`, `case_name(n)`, `case_picture(n)`, `ending_picture(n)` | The six cases, their names and paintings. `n` can also be the id of a package. |
 | `user_case(id)` | The mystery of this package from `ui.cases`, or `nil`. Without `id`: the one that is played at the moment. |
 | `open_user_case(case)` | Begins a mystery of `ui.cases`, goes on with it, or shows its ending if it is solved |

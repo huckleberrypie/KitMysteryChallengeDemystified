@@ -9,15 +9,23 @@
       Downtown = { "Downtown", 7 }, FrontYard = { "Front Yard", 5 }, GeneralStore = { "General Store", 7 }, Hallway = { "Hallway", 3 },
       HoboJungle = { "Hobo Jungle", 6 }, Livingroom = { "Living Room", 3 }, MrHugosBlock = { "Mr. Hugo's Block", 12 }, RogerStreet = { "Roger's Street", 9 },
       RuthieStreet = { "Ruthie's Street", 8 }, School_Class = { "Classroom", 11 }, School_Hall = { "School Hall", 11 }, School_Outside = { "School Grounds", 10 },
-      School_Stage = { "School Stage", 11 }, SleepingPorch = { "Sleeping Porch", 3 }, Testroom = { "Test Room", 5 }, Testroom2 = { "Test Room 2", 5 },
+      School_Stage = { "School Stage", 11 }, SleepingPorch = { "Sleeping Porch", 3 }, Testroom = { "Test Room" }, Testroom2 = { "Test Room 2" },
     }
     local by_name = {}
     for name, place in pairs(PLACES) do by_name[name:lower()] = place end
     -- The scripts are not strict about capitals: "LivingRoom", "Livingroom". ui.places are those of the packages.
     local function place(name) name = str(name):lower() return ui.places[name] or by_name[name] end
     function place_title(name) local p = place(name) return p and p[1] or str(name) end
-    -- For the map: a picture of Map.tbf, or one that a package brings
-    function place_picture(name) local p = place(name) p = p and p[2] or 5 return type(p) == "number" and "menus/Map.tbf#" .. p or p end
+    -- For the map: a picture that a package brings, or one of Map.tbf and its number. A place that has none gets the front yard, without a number.
+    function place_picture(name)
+      name = str(name):lower()
+      local new, p = ui.places[name], by_name[name]
+      if new and type(new[2]) == "string" then return new[2] end
+      local number = p and p[2]
+      -- The hallway is on two floors. The scripts note on which one Kit is.
+      if p == PLACES.Hallway and yes(LuaVar.Flag_UpstairsMap) and not yes(LuaVar.Flag_DownstairsMap) then number = 4 end
+      return "menus/Map.tbf#" .. (number or 5), number
+    end
 
     CASES = {
       -- picture: the painting on the title screen, last: the last painting of the ending
@@ -183,7 +191,7 @@
       { "walk", "W A S D", "leftxy", "Walk" }, { "run", "Shift", "rightshoulder", "Run" }, { "use", "E", "s", "Look, talk, pick up" },
       { "turn", "Hold right mouse", "rightxy", "Look around" }, { "look", "F", "n", "Look through Kit's eyes" },
       { "closer", "Z", "lefttrigger", "Hold to look closely, and aim at things" },
-      { "journal", "J", "w", "Clue book" }, { "inventory", "I", "leftshoulder", "Evidence" }, { "solve", "T", "leftstick", "Solve mode" }, { "log", "L", "back", "Past conversations" },
+      { "journal", "J", "w", "Clue book" }, { "inventory", "I", "leftshoulder", "Evidence" }, { "map", "M", "rightstick", "Map" }, { "solve", "T", "leftstick", "Solve mode" }, { "log", "L", "back", "Past conversations" },
       { "menu", "Esc", "start", "Pause" },
       -- in menus
       { "choose", "Enter", "s" }, { "back", "Esc", "e" }, { "page", "Tab", "rightshoulder" },

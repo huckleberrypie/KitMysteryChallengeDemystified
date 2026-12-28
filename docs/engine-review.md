@@ -93,7 +93,7 @@ What each screen must do, taken from the ActionScript in the SDF files:
 | Question… | Data in the `Questions` table: 11 multiple choice, 4 typed |
 | Trunk | Sets `LuaVar.PlayerActor`. `KitBirthday` can be chosen once `Flag_GotGreenDress` is set, `KitScooter` once `Flag_GotOrangeDress` is set: Aunt Millie sews them from the empty feed sacks. The orange dress of the flag is `KitScooter`, not `KitOrange`, which Kit has from the start. |
 | Failure | `ErrorDisplay()` prints the message that `ErrorInit()` has chosen. For read and write errors, `ErrorPostFadeIn()` stops the DS for good. After a failed save at a door, `StateNext` is `FailedWrite` and must be changed, or `main.lua` shows the screen again. |
-| Map | Shows a picture only, no travel |
+| Map | Shows a picture of the place, no travel. Tapping a spot in it shows a line of `Dialogs_Map.lua`. In the hallway, `Flag_UpstairsMap` and `Flag_DownstairsMap` decide which floor it is. |
 
 ## Oddities in the original scripts
 

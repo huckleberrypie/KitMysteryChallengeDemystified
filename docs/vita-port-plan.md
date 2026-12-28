@@ -22,7 +22,7 @@ It belongs to the [native client](../README.md) and extends the [roadmap](native
 |---|---|
 | VitaSDK's GCC compiles the game | Zig compiles and links it. VitaSDK gives the C library, SDL, vitaGL and the packing tools. |
 | Players need `libshacccg.suprx` | They do not. The package has four compiled shaders: three simple ones, and one that moves people and animals, see the [sixth round](#measured-on-a-real-console). |
-| Solve Mode and the closer look need other places, because L2 and L3 are missing. The rear touch pad stays unused. | The corners of the rear touch pad are L2, R2, L3 and R3. R3 has no function yet, as on a PC. |
+| Solve Mode and the closer look need other places, because L2 and L3 are missing. The rear touch pad stays unused. | The corners of the rear touch pad are L2, R2, L3 and R3. R3 opens the map, as on a PC. |
 | Button pictures from a folder `ui/buttons/vita` | The PlayStation pictures that were there already |
 | A scale of about 1.3 for text | The whole interface grows, to 150 % at first. It is an option on every system, see [Interface size](../ui/README.md#interface-size). |
 | Hide options without a meaning | The shared code asks what a system has, see `system` in [ui/README.md](../ui/README.md). Resolution, anti-aliasing and mouse are left out. |

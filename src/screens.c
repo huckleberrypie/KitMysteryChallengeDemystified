@@ -305,7 +305,7 @@ static bool right_button(void) {
 /* The closer look begins when Kit is free to go, and a remark about what she sees does not end it. A camera of the scripts does. */
 static bool closer_look(void) { return In.closer && G.phase == PH_RUN && !G.cam.attached && (G.cam.close || !t_cb.active); }
 static void game_tick(void) {
-    if (In.menu || In.back || In.log || In.solve || In.journal || In.inventory || In.first_person) { publish(); gui_keys(layer[0]); work(); if (nlayer > 1 || !in_game) return; }
+    if (In.menu || In.back || In.log || In.solve || In.journal || In.inventory || In.map || In.first_person) { publish(); gui_keys(layer[0]); work(); if (nlayer > 1 || !in_game) return; }
     if (In.first_person) G.cam.switched = !G.cam.switched;
     bool right = right_button(); G.cam.close = closer_look(); G.cam.first_person = G.cam.switched || right || G.cam.close;
     static char shown[64]; if (G.phase == PH_FADEIN || G.phase == PH_ONLOAD) { if (strcmp(G.area, shown)) area_title(G.area); snprintf(shown, sizeof shown, "%s", G.area); }

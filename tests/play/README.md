@@ -44,6 +44,7 @@ The step that fails is often not the one with the mistake. Here Kit had not talk
 | `mystery6-wrong-answers.txt` | Every riddle gets a wrong answer first |
 | `lilac.txt`, `lilac-wrong-proof.txt` | The sample mystery `lilac`, straight to the ending, and with every mistake first. They need `--mod zig-out\bin\mods\lilac` and the [sample packages](../../README.md#mods). |
 | `closer-look.txt` | Mystery 2 up to the door outside, then the twelve things that A gets only with the closer look (LT) |
+| `map.txt` | Opens the map with its button and from the pause menu: in the attic, and on both floors of the hallway |
 | `achievements.txt` | Not a walkthrough either: sets what the achievements ask for with `do`, one after the other, and looks that each comes then and not before |
 | `doors.txt` | Not a walkthrough: where each door leads. `go` finds its way with it. |
 
@@ -74,6 +75,7 @@ One step per line. Lines that start with `#` are comments.
 | `prove A \| B \| C` | Choose three pieces of evidence, as they are called on the screen, and present them |
 | `choose TEXT` | Choose this item on any other screen |
 | `back` | Press B |
+| `press BUTTON` | Press another button of the controller, for example `press rightstick`. The names are those of SDL. |
 | `ends N` | The ending of mystery N (or the id of a package) has to come, then its score page, and the mystery has to be marked as solved |
 | `leave` | Out of the mystery through the pause menu. `start N` then reads the notebook again. |
 | `expect CODE` | Fail unless this Lua condition is true. `V` stands for `LuaVar`. |

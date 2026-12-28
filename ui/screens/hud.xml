@@ -7,6 +7,7 @@
   <on key="solve" if="hud.control" do="LuaVar.ConfrontationStarting = yes(LuaVar.ConfrontationStarting) and 0 or 1 SolveMode_OnTap()"/>
   <on key="journal" if="hud.control" do="ui.call('ObjectivesShow()')"/>
   <on key="inventory" if="hud.control" do="ui.call('InventoryShow()')"/>
+  <on key="map" if="hud.control" do="ui.call('MapShow()')"/>
 
   <!-- the name of a thing stands on the thing itself, and with the closer look below the dot -->
   <row if="hud.prompt" x="{hud.closer and W / 2 or hud.x}" y="{hud.closer and H / 2 + 150 or hud.y - (hud.mouse and 60 or 30)}" pivot="0.5 0" keep="60 20 112 20" height="48" gap="16" padding="{opt.hints and not hud.mouse and '0 16 0 12' or '0 16'}">
@@ -22,11 +23,12 @@
     <fill x="2" y="2" width="6" height="6" color="cream"/>
   </box>
 
-  <hints if="hud.control and not dialog.visible and (not hud.closer or yes(LuaVar.ConfrontationStarting) or yes(LuaVar.Flag_ObjectivesButtonShowing) or yes(LuaVar.Flag_InventoryButtonShowing))">
+  <hints if="hud.control and not dialog.visible">
     <hint if="yes(LuaVar.ConfrontationStarting)" action="solve" text="Leave Solve Mode"/>
     <hint if="not hud.closer" action="closer" text="Look closely"/>
     <hint if="yes(LuaVar.Flag_ObjectivesButtonShowing)" action="journal" text="Clue book"/>
     <hint if="yes(LuaVar.Flag_InventoryButtonShowing)" action="inventory" text="Evidence"/>
+    <hint action="map" text="Map"/>
   </hints>
 
   <fill color="black" opacity="{hud.fade}"/>

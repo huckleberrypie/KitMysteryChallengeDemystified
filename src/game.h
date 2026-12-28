@@ -69,7 +69,7 @@ typedef struct {
 } FollowCam;
 
 typedef struct {
-    bool up, down, left, right, run, first_person, interact, back, menu, journal, inventory, log, advance, solve, closer; /* closer: is held */
+    bool up, down, left, right, run, first_person, interact, back, menu, journal, inventory, map, log, advance, solve, closer; /* closer: is held */
     float ax, ay, look_x, look_y;
     float mx, my; bool click, held, rclick, mouse_moved; float wheel;
     float turn, tilt;          /* mouselook, in turns: to the left, down */

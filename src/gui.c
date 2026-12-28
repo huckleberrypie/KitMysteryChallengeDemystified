@@ -31,7 +31,7 @@ static const struct { const char *name; int id, lua; } ATTRS[] = {
     { "on-right", A_RIGHTKEY, 3 }, { "on-drag", A_DRAG, 3 }, { "on-back", A_BACK, 3 }, { "on-open", A_OPEN, 3 }, { "on-type", A_TYPE, 3 }, { "typing", A_TYPING, 2 }, { "on-tick", A_TICK, 3 }, { "do", A_DO, 3 }, { "key", A_KEY, 0 }, { "movie", A_MOVIE, 0 }, { "ready-in", A_READY, 0 }, { "ready-music", A_READYMUSIC, 0 },
     { "model", A_MODEL, 0 }, { "camera", A_CAMERA, 0 }, { "hide", A_HIDE, 0 }, { "eye", A_EYE, 0 }, { "at", A_AT, 0 }, { "enter-eye", A_ENTER_EYE, 0 }, { "enter-at", A_ENTER_AT, 0 }, { "blur", A_BLUR, 0 },
     { "type", A_ACTOR, 1 }, { "clip", A_CLIP, 1 }, { "turn", A_TURN, 1 }, { "levels", A_LEVELS, 1 } };
-static const struct { const char *name; size_t off; } KEYS[] = { { "menu", offsetof(Input, menu) }, { "back", offsetof(Input, back) }, { "journal", offsetof(Input, journal) }, { "inventory", offsetof(Input, inventory) }, { "log", offsetof(Input, log) },
+static const struct { const char *name; size_t off; } KEYS[] = { { "menu", offsetof(Input, menu) }, { "back", offsetof(Input, back) }, { "journal", offsetof(Input, journal) }, { "inventory", offsetof(Input, inventory) }, { "map", offsetof(Input, map) }, { "log", offsetof(Input, log) },
     { "solve", offsetof(Input, solve) }, { "look", offsetof(Input, first_person) }, { "advance", offsetof(Input, advance) } };
 
 /* ---- what the files hold ---- */
@@ -171,7 +171,7 @@ static void link(Set *s, XmlNode *n) {
         if (a->id == A_SCALE && strcmp(v, "inside")) wrong(s, n, a->line, "scale can only be \"inside\"");
         if (a->id == A_SRC || (a->id == A_PARAM && (strstr(v, ".tbf") || strstr(v, ".png") || strstr(v, ".svg") || strstr(v, ".dstex") || strstr(v, ".bin")))) { char f[96]; snprintf(f, sizeof f, "%.*s", (int)strcspn(v, "#"), v); if (!vfs_exists(f) && !gui_there(f)) wrong(s, n, a->line, "there is no picture %s", v); }
     }
-    if (n->tag == E_ON) { bool ok = false; for (int i = 0; i < COUNT(KEYS); i++) ok |= !strcmp(xml_get(n, "key", ""), KEYS[i].name); if (!ok) wrong(s, n, n->line, "<on> needs the name of a key: menu, back, journal, inventory, log, solve, look or advance"); }
+    if (n->tag == E_ON) { bool ok = false; for (int i = 0; i < COUNT(KEYS); i++) ok |= !strcmp(xml_get(n, "key", ""), KEYS[i].name); if (!ok) wrong(s, n, n->line, "<on> needs the name of a key: menu, back, journal, inventory, map, log, solve, look or advance"); }
     for (XmlNode *c = n->child; c; c = c->next) link(s, c);
 }
 /* m: the package, or NULL for the folder ui. The id of a package stands in front of its messages. */

@@ -223,7 +223,7 @@ pub fn build(b: *std.Build) void {
         .{ "mystery6-wrong-answers", "clicks" }, .{ "mystery2", "classic" },             .{ "mystery3", "classic" },
         .{ "mystery4", "classic" },              .{ "mystery5", "classic" },             .{ "mystery6", "classic" },
         .{ "closer-look", "clicks" },            .{ "closer-look", "classic" },          .{ "closer-look", "buttons" },
-        .{ "mystery2-orange-dress", "clicks" },  .{ "achievements", "clicks" },
+        .{ "mystery2-orange-dress", "clicks" },  .{ "achievements", "clicks" },          .{ "map", "clicks" },
         .{ "lilac", "clicks" },                  .{ "lilac", "classic" },                .{ "lilac-wrong-proof", "clicks" },
     };
     for (plays) |p| {

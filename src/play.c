@@ -436,7 +436,7 @@ void play_tick(void) {
     if (at.t > 30 * 60 * 6) { fail("Nothing happens any more%s%s.", t_cb.active ? "; the script waits for " : "", t_cb.active ? t_cb.what : ""); return; }
     if (G.errors) { fail("A script has stopped with an error."); return; }
     /* A thing that Kit has bumped into can open a screen of its own only if a tap does so; everything else is a surprise. */
-    bool menu = is("choose") || is("answer") || is("prove") || is("start") || is("ends") || is("leave") || is("back") || is("expect") || is("shot") || is("do") || is("note");
+    bool menu = is("choose") || is("answer") || is("prove") || is("start") || is("ends") || is("leave") || is("back") || is("expect") || is("shot") || is("do") || is("note") || is("wait") || is("press");
     if (!screen_in_game() && !menu && !((is("tap") || is("look") || is("stand")) && at.pressed) && screen_name()[0]) { if (++at.presses > 90) fail("The screen %s has opened, and no step deals with it.", screen_name()); return; }
     if (is("go")) do_go();
     else if (is("tap") || is("look") || is("stand")) do_tap();
@@ -449,6 +449,7 @@ void play_tick(void) {
     else if (is("ends")) do_ends();
     else if (is("until") || is("if") || is("end")) do_block();
     else if (is("back")) { if (screen_in_game() && !G.paused) { if (at.begun) done(); else fail("No screen is open."); } else if (!at.begun) { pad_press("b"); at.begun = true; } }
+    else if (is("press")) { if (screen_in_game() && !G.paused && listen()) return; pad_press(w); done(); at.wait = 4; }
     else if (is("expect")) { if (screen_in_game() && listen()) return; if (play_true(w)) done(); else fail("This is not so."); }
     else if (is("do")) { script_eval(w); done(); } /* for experiments: a step that no player can do */
     else if (is("wait")) { if (at.t >= SDL_atoi(w)) done(); }

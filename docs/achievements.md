@@ -86,15 +86,28 @@ If the launcher is slow or gone, the lines wait, and the game goes on. The code 
 
 ## Trophies of the PS Vita
 
-The Vita gives trophies only to games that Sony has signed. The plugin [NoTrpDrm](https://github.com/Rinnegatamante/NoTrpDrm) removes this limit for homebrew:
+The Vita gives trophies only to games that Sony has signed. The plugin [NoTrpDrm](https://github.com/Rinnegatamante/NoTrpDrm) removes this limit for homebrew. It runs on system software 3.60, 3.65, 3.67 and 3.68, and on no other:
 
 1. Copy `NoTrpDrm.suprx` to `ux0:tai`.
-2. Add the line `ux0:tai/NoTrpDrm.suprx` below `*main` in the `config.txt` of taiHEN.
-3. Restart the console and start the game. The log, `ux0:data/kit-mystery/log.txt`, has to say `trophies: ready`.
+2. Add the line `ux0:tai/NoTrpDrm.suprx` below `*main` in the `config.txt` of taiHEN. That is `ux0:tai/config.txt`, or `ur0:tai/config.txt` if the first one does not exist.
+3. Restart the console and start the game. The log, `ux0:data/kit-mystery/log.txt`, has to say `trophies: ready, the system has 0 of 14`. The first number is how many are unlocked already.
 
 The trophies are then in the Vita's own list, with a fourteenth: the platinum trophy **Demystified** for all others. Without the plugin, the game shows its own notices, as on a PC. If you install it later, the trophies you have earned already come at the next start.
 
-**Tested** in the emulator Vita3K, with and without the list. Not yet on a console.
+These trophies stay on the console. The PlayStation Network does not know this game, so do not expect them in your online profile.
+
+**If a trophy is missing in the Trophies app,** close the app, open it again, and look into the log:
+
+| The log says | Meaning |
+|---|---|
+| `trophy 3: unlocked, the system has 3 of 14 now` | The console has accepted it. The numbers are those of the console. |
+| `trophies: none, they need the plugin` ... | The plugin is not running: check the three steps above. The notices you see are those of the game. |
+| `trophies: none, the system did not take their list` | The plugin runs, but the console did not accept the list |
+| `warning: the system refused trophy 3` | The console did not accept this one. The game tries again at the next start, and shows its own notices until then. |
+
+The number in brackets is the error of the console. Trophy 0 is the platinum one, the others count from 1 in the order of the table above.
+
+**Tested** in the emulator Vita3K, with the list, without it, and with one that is too short. On a real console, trophies were missing once, because the plugin was not set up correctly.
 
 ## Changing them
 

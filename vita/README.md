@@ -7,6 +7,7 @@ The game itself is the same as on a PC: everything in `src` and `ui` is shared. 
 | File | What it does |
 |---|---|
 | `build.zig` | `zig build vita`: compiles the game and packs the `.vpk` |
+| `get-sdk.sh` | Gets the VitaSDK of the releases on Linux, see [Building](#building) |
 | `src/start.c` | Where the program begins: folders, log, and what the system does not have |
 | `src/window.c` | The screen, and the start of vitaGL |
 | `src/gl.c` | The part of OpenGL that `src/gfx.c` uses |
@@ -47,6 +48,14 @@ zig build vita -Dvitasdk=FOLDER
 ```
 
 FOLDER is the one with `bin` and `arm-vita-eabi` in it. Without `-Dvitasdk`, the variable `VITASDK` counts. The result is `zig-out/kit-mystery-VERSION-vita.vpk`. It contains no files of the game.
+
+`vdpm` gets the newest versions. `gl.c` depends on how vitaGL behaves, so a newer one than that of the releases has to be tried on a console first. On 64-bit Linux, [get-sdk.sh](get-sdk.sh) gets exactly the versions of the releases, and checks each download:
+
+```
+sh vita/get-sdk.sh FOLDER
+```
+
+[GitHub](../README.md#builds-on-github) builds the package this way, too. To move to newer versions, change the addresses and checksums in the script.
 
 ## How it stays out of the shared code
 

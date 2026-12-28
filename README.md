@@ -149,7 +149,7 @@ To see a changed texture in the game, put it into `gamedata` with the folder and
 |---|---|
 | Windows x86_64 | Built and tested |
 | Linux x86_64 | Built from Windows as a [package](#packages), never run |
-| macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. Never tried. |
+| macOS | Cannot be cross-built without Apple's SDK. Build it on a Mac, or pass the SDK paths that the SDL package asks for. [GitHub](#builds-on-github) tries to build it. Nobody has played it there. |
 | PlayStation Vita | Built from Windows as a [package](vita/README.md) and played to the end in the emulator Vita3K. Runs on a real console with 60 frames per second, and three of the six mysteries have been tested there |
 | Android | Planned |
 | iOS | Same as macOS |
@@ -176,6 +176,17 @@ The PS Vita has a command of its own, `zig build vita`. It needs VitaSDK, see [v
 Always give the target, and do not pass on the programs in `zig-out/bin`. A plain `zig build` uses everything that your processor can do, so they may crash on another PC.
 
 `VERSION` is the one in `build.zig.zon`. Change it there for each release. Whatever is in `package/windows` or `package/linux` goes into that package.
+
+### Builds on GitHub
+
+After each push to `main`, and for each pull request, GitHub makes the packages for Windows, Linux and the PS Vita by itself. Changes that only touch documents are left out. The packages are on the "Actions" page of the repository: open a run and look under "Artifacts". The button "Run workflow" starts one by hand. What it does is in [build.yml](.github/workflows/build.yml).
+
+- **Tested there:** `zig build test`, and whether the packed programs for Windows and Linux start and can convert a texture.
+- **Not tested there:** everything that needs the files of the game, because those must never be uploaded. Run `zig build check play` on your own PC before a release.
+- **macOS** is a trial: the game is built and tested, but there is no package, and a failure does not count.
+- **Nothing is released by itself.** Releases are still made by hand.
+
+If you change the version of Zig, change it in `build.yml`, too.
 
 ### Launchers
 

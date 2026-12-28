@@ -5,6 +5,7 @@
 #define OGG_IMPL
 #define VORBIS_IMPL
 #define OV_EXCLUDE_STATIC_CALLBACKS
+#include <stdint.h> /* on a Mac, libogg uses its types without asking for them */
 #include "minivorbis.h"
 #include "ogg.h"
 #include <SDL3/SDL.h>

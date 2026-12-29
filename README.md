@@ -103,7 +103,7 @@ To get them, put that repository beside this folder under the name `mods`, and b
 
 How to make packages is in the [modding guide](docs/modding-guide.md). For models you need the Blender add-on in the [WebfootDSTools](https://github.com/huckleberrypie/WebfootDSTools) repository.
 
-Additional sample mods can be found here in [this Google Drive folder](https://drive.google.com/drive/folders/1kbEjt_vnZ6VlKdEDEWfChuCwUTjqrmru?usp=sharing).
+Additional sample mods can be found here in [this Google Drive folder](https://drive.google.com/drive/folders/1kbEjt_vnZ6VlKdEDEWfChuCwUTjqrmru?usp=sharing). Download the folders then copy them all to the /mods directory. Start the game, enable them through the Mods menu, and you should be good to go.
 
 ## Logos at the start
 

@@ -1,6 +1,7 @@
 # Kit Mystery Challenge: Demystified
 
 [![Get it on RecompLauncher](https://recomplauncher.com/assets/press/launcher/badge-dark.svg)](https://recomplauncher.com/game/kitmysterychallengedemystified)
+[![State of the build](https://github.com/huckleberrypie/KitMysteryChallengeDemystified/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/huckleberrypie/KitMysteryChallengeDemystified/actions/workflows/build.yml)
 
 *Some people would like to forget that this game exists. I'd rather it stayed playable.*
 

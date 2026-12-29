@@ -7,7 +7,7 @@
 
 Fan-made cross-platform port of *American Girl: Kit Mystery Challenge!*, a Nintendo DS-exclusive game originally released in 2008 by Webfoot Technologies and THQ to tie in with American Girl's [Kit Kittredge doll](https://americangirl.wiki.gg/wiki/Kit_Kittredge) and associated collection.
 
-The engine seeks to reimplement Webfoot's DS game engine and its associated file formats (.dss, .dstex...) and runs natively on the platforms it is built on; no DS hardware emulation is involved. See Docs folder or the sections below for details.
+The port seeks to reimplement Webfoot's DS game engine and its associated file formats (.dss, .dstex...) and runs natively on the platforms it is built on; no DS hardware emulation is involved. See Docs folder or the sections below for details.
 
 **This port DOES NOT include any copyrighted game files. You need to supply your own ROM from a legally-obtained cartridge.** *Kit Mystery Challenge* carts may be a little hard to come by on the secondary market but you might be able to [search one off eBay](https://www.ebay.com/sch/1249/i.html?_nkw=kit+mystery+challenge+ds&_from=R40&LH_TitleDesc=1&_fcid=1) which shouldn't be that expensive. Copy the ROM to where you saved the game, run `kit-extract.exe PATH\TO\GAME.nds --gamedata-pak` and it will create a `gamedata` folder for you with the `FileSystem.pak` already prepared. Run the game, and enjoy.
 

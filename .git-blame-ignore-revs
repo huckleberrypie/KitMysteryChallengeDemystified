@@ -1,0 +1,5 @@
+# Commits that only change the layout of the code. The "Blame" view on GitHub leaves them out.
+# For git on your own PC: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the C sources in Google's style
+488fca80f0aa54f5c4a73b95124844ce16e2b9d0

@@ -84,7 +84,7 @@ On Windows you can also drop the ROM or `FileSystem.pak` on `kit-extract.exe`. I
 
 Packages can replace models, textures, texts, screens and scripts, and add places, people, outfits and whole mysteries. They are folders or zip files in `mods`, and all of them are off until the player switches them on in the main menu under **Mods**.
 
-Three samples show what is possible. They have a repository of their own:
+Three samples show what is possible. They can be found at the [WebfootMods](https://github.com/huckleberrypie/WebfootMods) repository:
 
 | Sample | What it does |
 |---|---|
@@ -101,7 +101,9 @@ To get them, put that repository beside this folder under the name `mods`, and b
 - A notebook has all six mysteries solved. Then every place is open, with the people of any mystery. The two test rooms that Webfoot left in the game are among them.
 - A package with a place of its own is switched on. Until the six are solved, only such places are in the list.
 
-How to make packages is in the [modding guide](docs/modding-guide.md). For models you need the Blender add-on in the [repository of the tools](#not-in-this-repository).
+How to make packages is in the [modding guide](docs/modding-guide.md). For models you need the Blender add-on in the [WebfootDSTools](https://github.com/huckleberrypie/WebfootDSTools) repository.
+
+Additional sample mods can be found here in [this Google Drive folder](https://drive.google.com/drive/folders/1kbEjt_vnZ6VlKdEDEWfChuCwUTjqrmru?usp=sharing).
 
 ## Logos at the start
 

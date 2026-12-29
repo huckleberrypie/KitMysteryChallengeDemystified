@@ -1,0 +1,10 @@
+# Google's style for the C sources. To format a file: clang-format -i FILE
+BasedOnStyle: Google
+# The order of headers matters in some files, for example in src/ogg.c.
+SortIncludes: Never
+IncludeBlocks: Preserve
+# "char *p" everywhere, instead of what is more frequent in each file
+DerivePointerAlignment: false
+PointerAlignment: Right
+# Shaders and help texts are easier to read and to search in one piece.
+BreakStringLiterals: false

@@ -433,6 +433,8 @@ The exit code is 0 only if there was no failure and no script error.
 | `src/icon.c`, `src/kit.rc` | Icon, name and version of the programs on Windows; `icon.c` only runs during the build |
 | `package/` | What is only in the [packages](#packages) for Windows and Linux, and the program that packs them |
 
+The C sources follow [Google's style](https://google.github.io/styleguide/cppguide.html#Formatting), with the few exceptions in [.clang-format](.clang-format). Format a file before you commit it: `clang-format -i src/area.c`, or "Format Document" in Visual Studio Code with the C/C++ extension. `third_party` is left alone.
+
 ## Documents
 
 | For | Documents |

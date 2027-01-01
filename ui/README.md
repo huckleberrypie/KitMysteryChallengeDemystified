@@ -122,6 +122,8 @@ If nothing is given, an element is as wide as its parent and as high as its cont
 
 An `image` with `scale="inside"` is as large as its place allows and keeps its proportions. With only a `height`, `width="fit"` does the same.
 
+The question screen reads each question's `_Background` field to show the original illustration for Mystery 6's paper route (`PaperRoute1` to `PaperRoute4`), baseball (`Baseball`), coloured books (`Musicals`) and skates (`Skates`) puzzles. The picture and answer panel are centered vertically together, so short prompts keep the illustration aligned with the answers.
+
 Every element can have a `skin` and an `opacity` from 0 to 1. A colour is a name from the theme or `#rrggbb` or `#rrggbbaa`. `gold/0.5` is half transparent and `gold*0.6` is darker.
 
 ### Interface size

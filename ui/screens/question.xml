@@ -8,6 +8,31 @@
     options = {}
     if not typing then for i = 1, tonumber(Questions[q .. "_OptionCount"]) or 0 do options[i] = str(Questions[q .. "_Option_" .. i]) end end
 
+    local backgrounds = {
+      PaperRoute1 = "menus/questionmultiplechoice.tbf#3",
+      PaperRoute2 = "menus/questionmultiplechoice.tbf#3",
+      PaperRoute3 = "menus/questionmultiplechoice.tbf#3",
+      PaperRoute4 = "menus/questionmultiplechoice.tbf#3",
+      Baseball = "menus/questionmultiplechoice.tbf#4",
+      Musicals = "menus/questionmultiplechoice.tbf#5",
+      Skates = "menus/questionmultiplechoice.tbf#6",
+    }
+    picture = backgrounds[str(Questions[q .. "_Background"])]
+    IMAGE_WIDTH, IMAGE_HEIGHT = 256, 192
+    local last_w, last_h
+    function measure()
+      if W == last_w and H == last_h then return end
+      last_w, last_h = W, H
+      wide = picture and (W >= 1280 or low()) or false
+      column_width = wide and math.min(squeeze(1000, 850), W - 430) or math.min(squeeze(1000, 1200), W - 80)
+      scale = picture and math.min(
+        wide and (W - column_width - 160) / IMAGE_WIDTH or (W - 120) / IMAGE_WIDTH,
+        wide and (H - 200) / IMAGE_HEIGHT or (H - 630) / IMAGE_HEIGHT
+      ) or 0
+      question_size = wide and squeeze(36, 28) or 36
+    end
+    measure()
+
     -- Kit writes on a typewriter, as in the original: one sound for spaces and Backspace, three for the other keys. A keyboard on the
     -- screen sends the whole answer at once, and that is heard as one stroke.
     function strike(c)
@@ -46,28 +71,31 @@
     end
   ]]></script>
   <fill color="shade/0.6"/>
-  <column align="center" x="40" right="40" max-width="{squeeze(1000, 1200)}" y="{squeeze(130, 20)}" padding="{squeeze(50, 24)} 46 {squeeze(66, 18)} 46" gap="{squeeze(6, 0)}" skin="paper">
-    <text x="14" right="14" wrap="true" size="36" color="ink" text="{str(Questions[q .. '_Text'])}"/>
-    <box if="typing" x="14" right="14" y="34" height="84">
-      <row x="10" gap="2"><text font="type" size="44" color="ink" text="{reply or answer}"/><fill if="not reply and 0.5 > time % 1" width="3" height="44" color="red"/></row>
-      <fill y="50" height="3" color="ink"/>
-    </box>
-    <item each="i, text in options" y="{i == 1 and squeeze(34, 16) or 0}" height="50" on-click="give(text)">
-      <fill if="focused" color="gold/0.55"/>
-      <text x="18" y="6" font="semi" size="34" color="ink" text="{text}"/>
-    </item>
-    <item if="typing" height="50" on-click="give(answer)">
-      <fill if="focused" color="gold/0.55"/>
-      <text x="18" y="6" font="semi" size="34" color="red">Answer</text>
-    </item>
-    <item if="typing and ui.keyboard() and (reply or answer ~= '')" height="50" on-click="write()">
-      <fill if="focused" color="gold/0.55"/>
-      <text x="18" y="6" font="semi" size="34" color="red">Write again</text>
-    </item>
-    <item y="{#options == 0 and not typing and 34 or 0}" height="50" on-click="ui.back()">
-      <fill if="focused" color="gold/0.55"/>
-      <text x="18" y="6" font="semi" size="34" color="red">Never mind</text>
-    </item>
-  </column>
+  <row align="center" x="{measure() or 40}" right="40" y="{picture and 0 or squeeze(130, 20)}" bottom="{picture and 0 or false}" gap="{picture and 80 or 0}">
+    <photo if="picture" valign="{picture and 'middle' or 'top'}" width="{IMAGE_WIDTH * scale}" height="{IMAGE_HEIGHT * scale}" picture="{picture}"/>
+    <column align="center" x="{picture and 0 or (W - 80 - column_width) / 2}" valign="{picture and 'middle' or 'top'}" width="{column_width}" padding="{squeeze(50, 24)} 46 {squeeze(66, 18)} 46" gap="{squeeze(6, 0)}" skin="paper">
+      <text x="14" right="14" wrap="true" size="{question_size}" color="ink" text="{str(Questions[q .. '_Text'])}"/>
+      <box if="typing" x="14" right="14" y="34" height="84">
+        <row x="10" gap="2"><text font="type" size="44" color="ink" text="{reply or answer}"/><fill if="not reply and 0.5 > time % 1" width="3" height="44" color="red"/></row>
+        <fill y="50" height="3" color="ink"/>
+      </box>
+      <item each="i, text in options" y="{i == 1 and squeeze(34, 16) or 0}" height="50" on-click="give(text)">
+        <fill if="focused" color="gold/0.55"/>
+        <text x="18" y="6" font="semi" size="34" color="ink" text="{text}"/>
+      </item>
+      <item if="typing" height="50" on-click="give(answer)">
+        <fill if="focused" color="gold/0.55"/>
+        <text x="18" y="6" font="semi" size="34" color="red">Answer</text>
+      </item>
+      <item if="typing and ui.keyboard() and (reply or answer ~= '')" height="50" on-click="write()">
+        <fill if="focused" color="gold/0.55"/>
+        <text x="18" y="6" font="semi" size="34" color="red">Write again</text>
+      </item>
+      <item y="{#options == 0 and not typing and 34 or 0}" height="50" on-click="ui.back()">
+        <fill if="focused" color="gold/0.55"/>
+        <text x="18" y="6" font="semi" size="34" color="red">Never mind</text>
+      </item>
+    </column>
+  </row>
   <menu-hints/>
 </screen>
